@@ -1,5 +1,5 @@
 /* Dungeons and Degenerates — js/ui/screens/party_select.js
- * Party select: roster of every hero (h19: all twenty are available from the start — the count is the registry's; the
+ * Party select: roster of every hero (h21: all twenty-two are available from the start — the count is the registry's; the
  * lock UI only shows for a hero def with an unlock condition, none today), a details panel (portrait, blurb, role,
  * complexity, stats, passive, basic, signature, starting skills and skill pool with tooltips), four party slots,
  * difficulty picker, "Roll for Party" and Start → DD.Run.newRun(heroIds, difficulty). Remembers the last party.
@@ -11,9 +11,11 @@
   const FLAG_LABEL = { flying: ['🪽', 'Flying', 'Ignores height, pits, liquids and terrain cost.'], hop: ['🐇', 'Hop', 'Can climb 2 levels in one step.'], large: ['🐘', 'Large', 'A big target. Hard to miss.'], immovable: ['🗿', 'Immovable', 'Cannot be pushed or pulled.'] };
   const EMPTY_SEAT = ['Empty Chair', 'Bring Snacks', 'Seat Reserved', 'Probably Late'];
   // the classic 4-column roster holds a 4 × 4 grid; a bigger registry switches to the wider `.many` grid (CSS), and
-  // h19's twenty (19 or 20) sit in rows of five, `.fives` (5 × 4 = 20 at every width, no ragged last row)
+  // h19's twenty (19 or 20) sit in rows of five, `.fives` (5 × 4 = 20 at every width, no ragged last row); h21's
+  // twenty-two (21 to 24) sit in rows of six, `.sixes` (6 × 4 at every width: four rows at 1024 px, not five)
   const GRID4_CAP = 4 * 4;
   const FIVES = [19, 20];
+  const SIXES = [21, 22, 23, 24];
 
   let st = null; // { selected: [], focus, difficulty, refs }
 
@@ -219,11 +221,12 @@
           [diff, UI.button('Back', function () { UI.show('title'); }, { cls: 'ghost', icon: '←', hotkey: 'Escape', showKey: false })]));
 
         // V3: more heroes than a 4 × 4 grid holds take a wider grid: 5 columns below 1280 px wide, 6 above (6 × 3
-        // for 17 and 18). h19: twenty heroes (and 19 on the way there) fill 5 × 4 at every width; 21 or more go back
-        // to 6 columns from 1280 px (6 × 4) and 5 below (5 × 5)
+        // for 17 and 18). h19: twenty heroes (and 19 on the way there) fill 5 × 4 at every width. h21: twenty-two
+        // (21 to 24) fill 6 × 4 at every width (6, 6, 6, 4: four rows below 1280 px too, so the art stays readable)
         const many = ids.length > GRID4_CAP;
         const body = el('div.ps-body', { class: many ? 'many' : null });
-        const roster = el('div.ps-roster', { class: many ? ['many', FIVES.indexOf(ids.length) >= 0 ? 'fives' : ''] : null, dataset: { n: String(ids.length) } });
+        const cols = FIVES.indexOf(ids.length) >= 0 ? 'fives' : SIXES.indexOf(ids.length) >= 0 ? 'sixes' : '';
+        const roster = el('div.ps-roster', { class: many ? ['many', cols] : null, dataset: { n: String(ids.length) } });
         if (!ids.length) {
           roster.appendChild(el('div.empty-state', null, el('div.es-icon', null, '🪑'), el('div', null, 'No heroes have shown up to Session Zero yet.')));
         }

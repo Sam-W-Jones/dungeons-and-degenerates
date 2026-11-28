@@ -852,6 +852,18 @@
     t.eq(errorsSince(p0).length, 0, 'no swallowed errors');
   });
 
+  // QA (S2): the heroes tab follows the roster order of party select and the Hall, not the registry's
+  T.suite('sprites: gallery heroes tab is in the roster order (DD.UI.HERO_ORDER), unlisted heroes last', function (t) {
+    const G = DD.Gallery, order = DD.UI && DD.UI.HERO_ORDER;
+    if (!G || !Array.isArray(order)) { t.skip('no DD.Gallery or DD.UI.HERO_ORDER'); return; }
+    const ids = G.resolve('heroes').sections[0].items.map(function (i) { return i.id; });
+    const ranked = ids.filter(function (id) { return order.indexOf(id) >= 0; });
+    t.eq(ranked.join(','), order.filter(function (id) { return ids.indexOf(id) >= 0; }).join(','), 'the listed heroes in HERO_ORDER order');
+    const firstUnlisted = ids.findIndex(function (id) { return order.indexOf(id) < 0; });
+    t.ok(firstUnlisted < 0 || ids.slice(firstUnlisted).every(function (id) { return order.indexOf(id) < 0; }), 'heroes the order does not list come after the ones it does');
+    if (ids.indexOf('benedick') >= 0 && ids.indexOf('rasma') >= 0) t.ok(ids.indexOf('rasma') < ids.indexOf('benedick'), 'Rasma before Benedick');
+  });
+
   // ---- render / HUD polish (wf10): hand positions for overlays, claws, add-on overlays that survive any look -----
   T.suite('sprites: overlays get g.hands (claws, rings, held props) and unit.overlays survive any look', function (t) {
     const S = DD.Sprites;

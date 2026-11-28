@@ -1,6 +1,6 @@
 /* Dungeons and Degenerates — js/core/namespace.js
- * Global namespace, content registries (V3: cameos), narration (V3: act variants), the campaign length
- * (DD.finalAct) and after-load hooks.
+ * Global namespace, content registries (V3: cameos; h21: quest kinds and the DD.Quests stand-in), narration (V3: act
+ * variants), the campaign length (DD.finalAct) and after-load hooks.
  * Loaded FIRST (see js/manifest.js). At load time every other file may only:
  *   - attach things to window.DD
  *   - call DD.register*(), DD.registerNarration(), DD.afterLoad()
@@ -63,7 +63,7 @@
   DD.defs = {
     heroes: {}, skills: {}, statuses: {}, items: {}, consumables: {}, enemies: {}, summons: {},
     terrain: {}, objects: {}, surfaces: {}, encounters: {}, events: {}, scars: {}, passives: {}, narration: {},
-    cameos: {},
+    cameos: {}, questKinds: {},
   };
 
   function register(kind, def, required, defaults) {
@@ -218,8 +218,58 @@
     },
   };
 
+  /**
+   * h21: a kind of quest a hero's kit can start (ARCHITECTURE §3.14; Priscilla's sidequests, Master Dorkhai's jobs).
+   * Registers at load time like any def; DD.Quests (js/engine/quests.js, §5.12) tracks, dispatches, shows and prices
+   * the records it starts.
+   */
+  DD.registerQuestKind = function (def) {
+    return register('questKinds', def, ['owner', 'source', 'name'], function () {
+      return { icon: '📜', public: false, keep: false, hooks: {} };
+    });
+  };
+
+  /**
+   * h21: a stand-in for DD.Quests until js/engine/quests.js (QUESTS) assigns the real one (ARCHITECTURE §5.12; the
+   * DD.Cameo precedent). Every call answers with nothing (null / [] / 0 / false): no record is started, nothing is
+   * tracked, priced or reported (stub === true). registerKind writes the same map as DD.registerQuestKind.
+   */
+  DD.Quests = {
+    stub: true,
+    ROUNDS: { normal: 5.5, elite: 7, boss: 9.5 },   // the shared rounds-left table (addendum-quests §10.1)
+    STATUSES: ['open', 'done', 'failed', 'expired', 'void', 'withdrawn', 'over'],
+    // the hooks the qst_board rule dispatches to a kind (onObjectDestroyed joins only with RULES' Q5, deferred)
+    HOOKS: ['onAnyDeath', 'onTakeDamage', 'onHealed', 'onStatusApplied', 'onStatusRemoved', 'onDowned', 'onTurnStart',
+      'onTurnEnd', 'onSkillUsed', 'onRoundStart'],
+    start: function () { return null; },
+    announce: function () { return false; },
+    progress: function () { return false; },
+    complete: function () { return false; },
+    close: function () { return false; },
+    closeAll: function () { return 0; },
+    list: function () { return []; },
+    holding: function () { return []; },
+    pinnedOn: function () { return []; },
+    byUid: function () { return null; },
+    anyOpen: function () { return false; },
+    unit: function () { return null; },
+    ownerOf: function () { return null; },
+    roundsLeft: function () { return 0; },
+    rows: function () { return []; },
+    rowOf: function () { return null; },
+    marksOf: function () { return []; },
+    diff: function () { return []; },
+    gainOf: function () { return 0; },
+    endValue: function () { return 0; },
+    tally: function () { return 0; },
+    report: function () { return null; },
+    kind: function (id) { return DD.getQuestKind(id); },
+    registerKind: function (def) { return DD.registerQuestKind(def); },
+  };
+
   // ---- lookups ------------------------------------------------------------------
   DD.getCameo = function (id) { return DD.defs.cameos[id] || null; };
+  DD.getQuestKind = function (id) { return DD.defs.questKinds[id] || null; };
   DD.getHero = function (id) { return DD.defs.heroes[id] || null; };
   DD.getSkill = function (id) { return DD.defs.skills[id] || null; };
   DD.getStatus = function (id) { return DD.defs.statuses[id] || null; };

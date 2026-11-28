@@ -737,3 +737,82 @@ The HUD half of QA-BIZ-6 (`docs/notes/rules.md` "h19 QA fixes (Nov 20)" Requests
   - "hud: h19 polish — ARCHITECTURE documents the h19 hooks and fields the code has …" (reads ARCHITECTURE.md through the
     page, as the ui review suite does; 13 assertions).
   `bash tools/test.sh "suite=hud: h19&isolate=heroes/biz,heroes/gus"`: 8 suites, 0 failures.
+
+## h21 — Priscilla and Master Dorkhai: the order and the 22-card fit (H21-SEATS, Nov 24)
+
+READY: h21 seats
+
+Plan `.tmp/h21/plan.md` §1.4, D2, D15 (META-UI pieces; the renderer's seats are in `render-world.md` "h21"). Nothing
+here needs the two heroes registered: every list tolerates a registered or an unregistered id (`UI.heroIds()`).
+
+### What the player sees
+- **Order** (`UI.HERO_ORDER`, plan D2): `…, 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'benedick'`: the user's
+  order, after h19's three and before Benedick, who still arrives last (obviously).
+- **Party select** (`party_select.js` `SIXES = [21, 22, 23, 24]`, `css/style.css` `.ps-roster.many.sixes`): **option B
+  kept** (plan D15). 21 to 24 heroes sit in rows of six at every width: 22 = 6, 6, 6, 4. At 1024×640 that is four rows
+  of taller cards (~107 px wide, portraits readable) instead of option A's 5 × 5 with ~25 px art. "Master Dorkhai" and
+  "Professor Marbles" wrap to two lines inside their cards; Betty's 46-character role takes three lines and is not
+  clamped (the fit suite's cut-text check passes at 1024×640 with the worst-case clones). 17, 18 and 25+ keep V3's grid
+  (6 columns from 1280 px, 5 below); 19 and 20 keep `.fives`. The `.ps-body.many` details panel is unchanged (its stat
+  boxes stay inside at every size; the fit suite checks it).
+- **Hall roster** (`hall.js`, `.hall-heroes.crowd`): no change. 22 = 4, 4, 4, 4, 4, 2 in the six rows (24 seats); 22 and
+  23 fit at the four sizes. Comments say twenty-two.
+- **Tavern recruit pick**: no change. 22 − 4 = 18 recruits = five rows of the four compact columns (19 with a 23rd);
+  both fit at the four sizes, in the roster's display order. CSS comment updated; `tavern.js` untouched (its h19 review
+  comment is historical and the sort already reads `UI.heroIds()`).
+
+### Card worst case (re-check if a builder lengthens a string)
+`padHeroes` reads the worst case from the registry. Today: Betty's 46-char role, Professor Marbles' 17-char name,
+Benedick's 25-char race and 21-char class, Syllamin's 23-char epithet. The addenda's strings beat none of them:
+"Master Dorkhai" 14, "Priscilla" 9; roles 41 ("Frost & errands · a sidequest every fight") and 40 ("Quest-giver · pays
+in seals · still swings"); classes "Wizard (Apprentice)" 19 and "Guildmaster" 11; races "Goblin" / "Human"; epithets
+"the Fetching" / "the Grizzled" 12. A longer one becomes the new worst case automatically.
+
+### Deviations
+- None from the plan.
+
+### Requests
+- None.
+
+### Tests (`tests/ui_tests.js`)
+- `H21_HEROES = ['priscilla', 'dorkhai']` beside `H19_HEROES`; the hero-order suite asserts they sit right after h19's
+  three, in the user's order, and right before Benedick (the V3 "last in UI.HERO_ORDER" and the h19 asserts unchanged).
+- The real-page fit suite pads to 21, 22 and 23 (was ≤ 21) at 1024×640, 1280×720, 1600×900 and 1920×1080: party
+  select, the Hall and the tavern recruit pick, nothing clipped or off screen, no scrolling. New assert: 21-24 heroes
+  get `.sixes`, 6 computed columns and 4 rows.
+- `bash tools/test.sh "suite=ui: v2"`: 7 suites, 334 assertions, 0 failures (the fit suite 224).
+- Shots (every URL `debug=1`, read): the real party select at 1024×640 (20 heroes, `.fives`, unchanged), and a scratch
+  harness (`.tmp/h21/seats/harness.html` + `shot.sh`, sources `tools/chrome_slot.sh`) that registers stand-ins under
+  the two ids with the addenda's identity strings (Sparrow's / Hjalmar's art): party select, the Hall and the title at
+  the four sizes (`.tmp/h21/seats/png/`). 22 cards in 6 × 4, every name and role inside its card; the Hall 4 × 6.
+- Full `bash tools/test.sh` (Nov 24): 1420 suites, 180136 assertions ok, 8 failures, all in four boss voice suites
+  (`boss_gardener`, `boss_league`, `boss_galbraith`, `boss_coven`: named lines for Priscilla / Master Dorkhai checked
+  while the two are unregistered), i.e. H21-VOICE's files in flight, none from these files; 0 "Error in" lines.
+
+### Review (h21) — review:shared, Nov 24
+
+With both hero files landed the real page has 22 REAL cards, so no stand-in harness was needed.
+- **Party select** (`tools/shot.sh "debug=1&screen=partySelect"`, 1024×640 and 1280×720, read): `.sixes`, 6 × 4 (6,
+  6, 6, 4), in the order …, Phat Gus, Priscilla, Master Dorkhai, Benedick (last). Nothing clipped; "Master Dorkhai"
+  and "Professor Marbles" wrap to two lines inside their cards; the details panel stays inside the frame. Priscilla's
+  card reads as a hero (blue wizard hat, glasses) and not as Sparrow's hood. D15 option B holds: four rows of readable
+  art at 1024 px.
+- **Hall** (`screen=hall&tab=heroes`, 1024×640, read): 4, 4, 4, 4, 4, 2, every name, class and role inside its card,
+  no scrolling, "0 / 22" on the Records tab.
+- **Tavern recruit pick** (scratch harness `.tmp/h21/review-shared/harness/tavern.html` + `shot.sh`, sources
+  `tools/chrome_slot.sh`; debug page, silent; 1024×640, read): 18 recruits in five rows of four, the roster's order,
+  Priscilla the Fetching and Master Dorkhai the Grizzled between Phat Gus and Benedick, nothing clipped, no scrolling.
+- **Fit suite with the real 22** (`ui: v2 — party select and the hall roster fit …`): PASS, 116 assertions (22 real, 23
+  padded) at the four sizes; the order suite PASS (Priscilla, Master Dorkhai right after h19's three and before
+  Benedick).
+- No defect found; no change to the seats files.
+
+## h21 QA fixes (render-ui)
+- PRI-04 / Q1: tracker rows wrap (`.hq-row` flex-wrap, `.hq-task` basis 7.5em); a long errand is read in full, the progress drops to its own line when needed.
+- Q4: identical rows in a section get ` #1`, ` #2` (span.hq-num inside the task) in `renderQuests`.
+- Q2 / S1: under 1180 px the card name is .76rem; the first card's tag has room (party panel starts .45rem higher, tag top -.78rem).
+- PRI-05: in combat `.ui-toasts` starts at 8.2rem (under the objective banner).
+- S2: gallery heroes in `DD.UI.HERO_ORDER`. S4: title seats Gus [3, 0], Priscilla [4, 0], Dorkhai stays [0, 2] (Gus's tail no longer covers him).
+
+### Requests
+- js/engine/quests.js (Q5): head marks stack with HEAD_GAP = 20 but are drawn at MARK_SCALE 1.6, so two marks on a large unit overlap; raise HEAD_GAP to about 28 (the renderer does not draw them).

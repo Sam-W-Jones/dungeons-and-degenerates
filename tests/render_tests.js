@@ -3051,14 +3051,16 @@
   }, { tags: ['render'] });
 
   // ---- h19 (H19-SEATS, plan D2 / D3): Rasma, Biz and Phat Gus at the campfire, before Benedick --------------------
-  T.suite('render: title campfire (h19) — Rasma [6, 2], Biz [0, 4] and Phat Gus [0, 1] sit down before Benedick, each in his own chair, whoever has registered', function (t) {
+  T.suite('render: title campfire (h19) — Rasma [6, 2], Biz [0, 4] and Phat Gus [3, 0] sit down before Benedick, each in his own chair, whoever has registered', function (t) {
     const r = R();
     if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
     const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
-    t.eq(O.slice(O.indexOf('pebbles')).join(','), 'pebbles,rasma,biz,gus,benedick', 'the fallback order: Pebbles, then the user\'s order (Rasma, Biz, Phat Gus), then Benedick, last (obviously)');
+    // h21: Priscilla and Master Dorkhai sit down after Phat Gus, before Benedick (their seats: the h21 suite below)
+    t.eq(O.slice(O.indexOf('pebbles')).join(','), 'pebbles,rasma,biz,gus,priscilla,dorkhai,benedick',
+      'the fallback order: Pebbles, then the user\'s order (Rasma, Biz, Phat Gus; h21: Priscilla, Master Dorkhai), then Benedick, last (obviously)');
     if (DD.UI && Array.isArray(DD.UI.HERO_ORDER)) t.eq(DD.UI.HERO_ORDER.join(','), O.join(','), 'the fallback order is UI.HERO_ORDER, id for id');
     t.ok(S.length >= O.length, 'a seat for every hero of the order (' + S.length + ' seats, ' + O.length + ' heroes)');
-    const want = { rasma: [6, 2, 1], biz: [0, 4, 0], gus: [0, 1, 1], benedick: [4, 6, 0] };
+    const want = { rasma: [6, 2, 1], biz: [0, 4, 0], gus: [3, 0, 1], benedick: [4, 6, 0] };
     Object.keys(want).forEach(function (id) {
       const s = S[O.indexOf(id)], w = want[id];
       t.eq(s && s.join(','), w[0] + ',' + w[1], id + '\'s seat: [' + w[0] + ', ' + w[1] + ']');
@@ -3094,7 +3096,7 @@
     const after = order.filter(function (id, i) { return i > order.indexOf('pebbles') && DD.defs.heroes[id] && gone.indexOf(id) < 0; });
     after.forEach(function (id) {
       const s = S[order.indexOf(id)];
-      t.eq(seatOf(seats, id), s[0] + ',' + s[1], 'without ' + gone.join(', ') + ': ' + id + ' keeps his own seat [' + s.join(', ') + ']');
+      t.eq(seatOf(seats, id), s[0] + ',' + s[1], 'without ' + gone.join(', ') + ': ' + id + ' keeps the same seat [' + s.join(', ') + ']');
     });
     t.ok(seats.every(function (s) { return gone.indexOf(s.id) < 0; }), 'the heroes taken away are not drawn');
     const listedSeat = seats.filter(function (s) { return order.indexOf(s.id) >= 0; });
@@ -3103,6 +3105,62 @@
     if (!after.length) t.log('none of Phat Gus and Benedick is registered here: the kept-seat check had nobody to move');
     const back = shot();
     if (DD.defs.heroes.benedick) t.eq(seatOf(back, 'benedick'), '4,6', 'Benedick on the path again with everyone back');
+  }, { tags: ['render'] });
+
+  // ---- h21 (H21-SEATS, plan D2 / D3): Priscilla and Master Dorkhai at the campfire, before Benedick ----------------
+  T.suite('render: title campfire (h21) — Priscilla [4, 0] at the back of the fire, Master Dorkhai [0, 2] beside Hjalmar, Benedick still on the path; nobody moves while they register', function (t) {
+    const r = R();
+    if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
+    const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
+    t.eq(O.slice(O.indexOf('gus')).join(','), 'gus,priscilla,dorkhai,benedick', 'the fallback order: Phat Gus, Priscilla, Master Dorkhai, then Benedick, last');
+    t.eq(O.length, 22, 'the fallback order lists the 22 heroes');
+    t.ok(S.length >= O.length, 'a seat for every hero of the order (' + S.length + ' seats, ' + O.length + ' heroes)');
+    const want = { priscilla: [4, 0, 1], dorkhai: [0, 2, 1] };
+    Object.keys(want).forEach(function (id) {
+      const s = S[O.indexOf(id)], w = want[id];
+      t.eq(s && s.join(','), w[0] + ',' + w[1], id + ': seat ' + O.indexOf(id) + ' is [' + w[0] + ', ' + w[1] + ']');
+      const tile = s && r.titleTile(s[0], s[1]);
+      t.ok(tile && tile.t === 'grass' && tile.h === w[2] && !tile.obj, id + ': grass, height ' + w[2] + ', nothing on it (' + JSON.stringify(tile) + ')');
+      t.ok(s && Math.max(Math.abs(s[0] - 3), Math.abs(s[1] - 3)) >= 2, id + ': out of the fire and its inner ring');
+    });
+    const pri = S[O.indexOf('priscilla')], dor = S[O.indexOf('dorkhai')], hj = S[O.indexOf('hjalmar')];
+    t.ok(pri && pri[0] + pri[1] < 6, 'Priscilla sits at the back of the fire (behind it on screen: ' + (pri && pri[0] + pri[1]) + ' < 6)');
+    t.ok(dor && hj && Math.abs(dor[0] - hj[0]) === 1 && Math.abs(dor[1] - hj[1]) === 1, 'Master Dorkhai sits diagonal to Hjalmar (' + (dor && dor.join(',')) + ' by ' + (hj && hj.join(',')) + ')');
+    t.eq(O.indexOf('benedick'), O.length - 1, 'Benedick is still last');
+    t.eq(S[O.indexOf('benedick')] && S[O.indexOf('benedick')].join(','), '4,6', 'Benedick\'s seat (index ' + O.indexOf('benedick') + ') is still [4, 6] on the path');
+    // seats are keyed to the order index: the two registering (or not) moves nobody else. Without the real heroes the
+    // suite seats stand-ins under their ids (a copy of Hjalmar's def) and takes them away again
+    const UI = DD.UI;
+    const order = UI && Array.isArray(UI.HERO_ORDER) && UI.HERO_ORDER.length ? UI.HERO_ORDER : O;
+    const ids = ['priscilla', 'dorkhai'];
+    const shot = function () { r.invalidate(); const res = r.renderTo(canvas(640, 360), { scene: 'title', width: 640, height: 360 }); return (res && res.seats) || []; };
+    const seatMap = function (seats) { const m = {}; seats.forEach(function (s) { m[s.id] = s.x + ',' + s.y; }); return m; };
+    const kept = {};
+    ids.forEach(function (id) { kept[id] = DD.defs.heroes[id]; });
+    const base = DD.defs.heroes.hjalmar || DD.defs.heroes[Object.keys(DD.defs.heroes)[0]];
+    let withTwo, withoutTwo;
+    const before = DD.problems.length;
+    try {
+      ids.forEach(function (id) { if (!kept[id] && base) DD.defs.heroes[id] = Object.assign({}, base, { id: id }); });
+      withTwo = seatMap(shot());
+      ids.forEach(function (id) { delete DD.defs.heroes[id]; });
+      withoutTwo = seatMap(shot());
+    } finally {
+      ids.forEach(function (id) { if (kept[id]) DD.defs.heroes[id] = kept[id]; else delete DD.defs.heroes[id]; });
+      r.invalidate();
+    }
+    if (base) {
+      t.eq(withTwo.priscilla, '4,0', 'Priscilla sits at [4, 0]');
+      t.eq(withTwo.dorkhai, '0,2', 'Master Dorkhai sits at [0, 2]');
+      t.ok(!('priscilla' in withoutTwo) && !('dorkhai' in withoutTwo), 'without them their chairs stay out of the picture');
+      const listed = Object.keys(withoutTwo).filter(function (id) { return order.indexOf(id) >= 0; });
+      const moved = listed.filter(function (id) { return withTwo[id] !== withoutTwo[id]; });
+      t.eq(moved.length, 0, 'every other hero of the order keeps the same seat whether or not the two have registered (' + listed.length + ' checked)' + (moved.length ? ': ' + moved.join(', ') : ''));
+      if (DD.defs.heroes.benedick) t.ok(withTwo.benedick === '4,6' && withoutTwo.benedick === '4,6', 'Benedick on the path either way');
+    }
+    t.eq(DD.problems.length, before, 'no problems logged while seating them');
+    const back = seatMap(shot());
+    ids.forEach(function (id) { if (kept[id]) t.eq(back[id], want[id][0] + ',' + want[id][1], id + ' back in the chair'); });
   }, { tags: ['render'] });
 
   // ---- V3 QA fixes (render-ui cluster) -------------------------------------------------------------------------------

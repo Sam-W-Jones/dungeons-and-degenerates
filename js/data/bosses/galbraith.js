@@ -303,6 +303,10 @@
     ['biz', 'Galbraith\'s Grand Disassembly, Biz. Do hold still.'],
     // [h19 review:shared] not "Eldritch powers, Phat Gus? …": Svammiel's roast of him opens with those words
     ['gus', 'Weird woods magic, Phat Gus? Quaint. I have TENURE in eldritch.'],
+    // h21 (addendum-priscilla §20.4, addendum-dorkhai §20.4); "Just" added: Svammiel's roast of her opens with "An
+    // APPRENTICE, Priscilla?" and the villains never borrow his opening words
+    ['priscilla', 'Just an apprentice, Priscilla? I GRADE apprentices. You fail.'],
+    ['dorkhai', 'Master Dorkhai, your quests lack footnotes. Rejected.'],
   ];
   /** A named line about `about` (or any hero in this fight), '' when none fits. Cosmetic RNG. */
   function namedLine(about) {

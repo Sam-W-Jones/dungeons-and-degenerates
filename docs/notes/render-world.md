@@ -1094,3 +1094,46 @@ path at [4, 6], nobody in the flames. No change needed here.
 QA-BIZ-2 (`overlay.moves`: the landing tile and an arrow, `drawMoves`, `renderTo(...).landings`) and
 gus-hpbar-covers-face (the selected / acting unit's head box in the widget layout, `renderTo(...).heads`) in
 `renderer.js`; qa-rasma-1 (`beamShooter`) in `fx_render.js`; details, requests and tests: `hud-v2.md` "h19 QA fixes".
+
+## h21 — the campfire seats for Priscilla and Master Dorkhai (H21-SEATS, Nov 24)
+
+Plan `.tmp/h21/plan.md` §1.4, D2, D3 (RENDER-WORLD pieces; the META-UI lists are in `ui-v2.md` "h21").
+
+### Summary
+- **Fallback order** (`HERO_ORDER`): `…, 'gus', 'priscilla', 'dorkhai', 'benedick'` (22), id for id `UI.HERO_ORDER`.
+- **Seats** (`TITLE_SLOTS`, 22): two inserted before Benedick's: **Priscilla [3, 0]** (index 19; grass, height 1, no
+  object: `TITLE_TER[0][3]` is `g`, the moss is [2, 0] under the rock) at the back of the fire, reading her master's
+  note by its light; **Master Dorkhai [0, 2]** (index 20; grass, height 1) diagonal to Hjalmar's [1, 1], the old man on
+  a log beside him. Benedick moves to index 21 and keeps **[4, 6]** on the path. Facing from the existing rule:
+  Priscilla looks west, Master Dorkhai east (as Hjalmar). The fallback [4, 0] was not needed.
+- Seats are keyed to the order index (h19), so nobody moves while the two register: until they do their chairs stay
+  empty (test heroes the order does not list may take them in the test page).
+
+### Deviations
+- None from the plan.
+
+### Requests
+- None.
+
+### Tests (`tests/render_tests.js`)
+- "render: title campfire (h19) — …": the fallback tail pin is now `'pebbles,rasma,biz,gus,priscilla,dorkhai,benedick'`
+  (the kept-seat message no longer says "his").
+- New "render: title campfire (h21) — Priscilla [3, 0] at the back of the fire, Master Dorkhai [0, 2] beside Hjalmar,
+  Benedick still on the path; nobody moves while they register" (19 assertions): the tail `gus,priscilla,dorkhai,
+  benedick`, 22 in the order, `S.length >= O.length`; both seats on grass, height 1, no object, outside the fire's
+  inner ring; Priscilla behind the fire on screen (x + y < 6); Dorkhai diagonal to Hjalmar; Benedick last at [4, 6];
+  rendered with the two seated (stand-ins under their ids while unregistered) and without them, every other hero of the
+  order keeps the same seat and Benedick stays on the path; no problems logged.
+- `bash tools/test.sh "suite=render: title"` (3 suites, 44 assertions) and `"suite=render: V3"` (3 suites, 152): 0
+  failures.
+- Shots: the title with 22 at the fire (`.tmp/h21/seats/png/title_{1024,1280,1600,1920}.png`, scratch harness with
+  stand-ins, read): Priscilla beside the rock at the back, Master Dorkhai and Hjalmar side by side on the top-left
+  edge, Benedick on the path, nobody in the flames.
+
+### Review (h21) — review:shared, Nov 24
+
+The title with the real 22 (`tools/shot.sh "debug=1&screen=title"` at 1280×720 and 1920×1080, 4000 ms; the campfire
+cropped and enlarged, read): every hero seated, nobody in the fire; Priscilla beside the rock on [3, 0] at the back of
+the fire; Master Dorkhai on [0, 2] in front of the signpost, on Hjalmar's screen row with Phat Gus's squirrel between
+them (the only free tile next to Hjalmar's [1, 1]: [1, 0] bush, [0, 0] tree, [2, 1] / [1, 2] taken); Benedick on the
+path. `render: title campfire (h21)` and the V3 / h19 campfire suites PASS with both registered. No change.

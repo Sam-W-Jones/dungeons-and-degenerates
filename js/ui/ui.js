@@ -132,9 +132,10 @@
   };
   UI.SLOTS = { weapon: { name: 'Weapon', icon: '🗡️' }, armor: { name: 'Armor', icon: '🛡️' }, trinket: { name: 'Trinket', icon: '💍' } };
   // V3: Benedick, the 17th hero, arrives last (obviously). h19: Rasma, Biz and Phat Gus (the user's order) sit down
-  // before he gets there. An id here that is not registered is ignored (UI.heroIds).
+  // before he gets there, and h21's Priscilla and Master Dorkhai (the user's order) after them. An id here that is not
+  // registered is ignored (UI.heroIds).
   UI.HERO_ORDER = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'buga', 'sparrow', 'slate', 'corelos',
-    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'benedick'];
+    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'benedick'];
   const MAX_LEVEL = 10;
 
   // ---- tiny utils -------------------------------------------------------------------------------------------------

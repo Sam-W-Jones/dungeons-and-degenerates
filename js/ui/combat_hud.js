@@ -1430,7 +1430,7 @@
 .hud-vbtn.hv-compass.turned .hv-rose { box-shadow: inset 0 0 0 1px var(--gold-4), 0 0 7px 1px rgba(243,211,138,.55); }
 .static-ui .hud-vbtn .hv-needle { transition: none; }
 
-.hud-party { position: absolute; left: var(--hg); top: 4.05rem; width: var(--hl); display: flex; flex-direction: column; gap: .38rem; pointer-events: none; max-height: calc(100% - 4.5rem); overflow-y: auto; overflow-x: visible; padding: .1rem .2rem .3rem 0; scrollbar-width: none; }
+.hud-party { position: absolute; left: var(--hg); top: 3.3rem; width: var(--hl); display: flex; flex-direction: column; gap: .38rem; pointer-events: none; max-height: calc(100% - 3.75rem); overflow-y: auto; overflow-x: visible; padding: .85rem .2rem .3rem 0; scrollbar-width: none; }
 .hud-party::-webkit-scrollbar { display: none; }
 .hud-card { --hc: #c9a24f; position: relative; pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .55rem; row-gap: .2rem; align-items: center; padding: .4rem .55rem .42rem .5rem; border-radius: 10px; cursor: pointer; background: linear-gradient(180deg, rgba(58,38,24,.95), rgba(28,18,11,.96)); border: 1px solid rgba(198,156,75,.35); box-shadow: inset 0 1px 0 rgba(255,230,170,.08), 0 4px 12px rgba(0,0,0,.45); transition: border-color .15s ease, box-shadow .15s ease, transform .12s ease, filter .25s ease; }
 .hud-card::before { content: ''; position: absolute; left: -1px; top: .55rem; bottom: .55rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--hc); }
@@ -1449,7 +1449,7 @@
 .hc-status { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem; padding-top: .1rem; }
 .hc-status:empty { display: none; }
 .hc-status .status-chip, .hi-status .status-chip { width: 1.4rem; height: 1.4rem; font-size: .8rem; border-radius: 5px; }
-.hc-tag { position: absolute; right: .45rem; top: -.5rem; padding: 0 .42em; border-radius: 4px; font-size: .58rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; line-height: 1.6; color: #fff; background: #8f2421; border: 1px solid #ff9d90; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.hc-tag { position: absolute; right: .45rem; top: -.78rem; padding: 0 .42em; border-radius: 4px; font-size: .58rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; line-height: 1.6; color: #fff; background: #8f2421; border: 1px solid #ff9d90; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
 .hc-tag.stun { background: #6a4a10; border-color: #ffd36a; }
 .hc-tag.ready { background: #2d6a33; border-color: #a6ec9f; }
 .hud-card .ap-pips { gap: 2px; }
@@ -1806,6 +1806,8 @@
   .hud-skill.act { width: 3.9rem; }
   .hud-end { min-width: 11rem; }
   .hud-log { width: 15.5rem; }
+  .hc-name { font-size: .76rem; gap: .25rem; }
+  .hc-name .hc-n { letter-spacing: -.01em; }
 }
 @media (max-height: 680px) {
   .hud-log .hl-list { max-height: 7.5rem; }
@@ -1838,6 +1840,38 @@
 .hi-intent .hii-hint { font-size: .74rem; font-weight: 700; color: #ffe7a3; }
 .hud-skill .hs-bleep { position: absolute; left: -.3rem; right: -.3rem; top: 1.5rem; z-index: 2; transform: rotate(-11deg); padding: .05rem 0; text-align: center; font-family: var(--f-display); font-weight: 900; font-size: .62rem; line-height: 1.3; letter-spacing: .2em; color: #ff7ad9; background: #0b0508; border: 1px solid #ff7ad9; box-shadow: 0 2px 6px rgba(0,0,0,.7), 0 0 8px rgba(255,90,200,.35); pointer-events: none; }
 .hud-skill.bleeped .hs-icon { filter: blur(1.5px) grayscale(.6); }
+
+/* ---- h21: the quest tracker under the combat log (top / max-height set by placeQuests) ------------------------------ */
+.hud-quests { position: absolute; top: 17rem; right: var(--hg); width: 17.6rem; display: flex; flex-direction: column; min-height: 0; padding: .38rem .45rem .42rem; pointer-events: auto; z-index: 2; overflow: hidden; }
+.hud-quests .hq-head { flex: 0 0 auto; display: flex; align-items: center; gap: .4rem; padding: 0 .2rem; font-family: var(--f-display); font-weight: 800; font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-3); cursor: pointer; user-select: none; white-space: nowrap; }
+.hud-quests .hq-count { font-family: var(--f-body, inherit); font-size: max(10px, .62rem); font-weight: 700; letter-spacing: .04em; text-transform: none; padding: .02rem .34rem; border-radius: 999px; color: #2a180a; background: linear-gradient(180deg, #ffe7a3, #d7a94e); }
+.hud-quests .hq-toggle { margin-left: auto; font-size: .8rem; color: var(--text-3); transition: transform .2s ease; }
+.hud-quests.collapsed .hq-toggle { transform: rotate(-90deg); }
+.hud-quests.collapsed .hq-list { display: none; }
+.hud-quests .hq-list { flex: 1 1 auto; min-height: 0; max-height: 26rem; overflow-y: auto; overflow-x: hidden; margin-top: .25rem; display: flex; flex-direction: column; gap: .2rem; padding: 0 .15rem 0 .1rem; scrollbar-width: thin; }
+.hud-quests .hq-sec { display: flex; flex-direction: column; gap: .06rem; flex: 0 0 auto; }
+.hud-quests .hq-gtitle { display: flex; align-items: center; gap: .3rem; margin-top: .08rem; font-family: var(--f-display); font-weight: 800; font-size: max(10px, .64rem); letter-spacing: .1em; text-transform: uppercase; color: var(--gold-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-quests .hq-gname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hud-quests .hq-gsub { margin: -.05rem 0 .06rem 1.25rem; font-size: max(10px, .66rem); font-style: italic; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-quests .hq-row { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: .28rem; padding: .04rem .3rem; border-radius: 4px; font-size: max(11px, .8rem); line-height: 1.32; white-space: normal; cursor: default; }
+.hud-quests .hq-row:hover { background: rgba(255,231,163,.08); }
+.hud-quests .hq-row.new { animation: hud-rise .25s ease-out both; }
+.hud-quests .hq-icon { flex: 0 0 auto; width: 1.15em; text-align: center; }
+.hud-quests .hq-who { flex: 0 0 auto; white-space: nowrap; font-weight: 800; color: var(--text); }
+.hud-quests .hq-sep { flex: 0 0 auto; color: var(--text-3); }
+.hud-quests .hq-task { flex: 1 1 7.5em; min-width: 0; overflow-wrap: anywhere; }
+.hud-quests .hq-num { color: var(--text-3); font-weight: 700; }
+.hud-quests .hq-prog { flex: 0 0 auto; margin-left: auto; padding-left: .3rem; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.hud-quests .hq-row.t-done .hq-prog, .hud-quests .hq-row.t-done .hq-task { color: #ffd34d; }
+.hud-quests .hq-row.t-done .hq-prog { font-weight: 800; }
+.hud-quests .hq-row.t-bad .hq-prog, .hud-quests .hq-row.t-bad .hq-task { color: #e0453a; }
+.hud-quests .hq-row.t-bad .hq-prog { font-weight: 800; }
+.hud-quests .hq-row.t-grey .hq-task, .hud-quests .hq-row.t-grey .hq-prog { color: var(--text-3); }
+.hud-quests .hq-row.st-expired .hq-task { text-decoration: line-through; }
+.hud-quests .hq-row.exit { pointer-events: none; animation: hud-quest-exit 1.2s ease-in both; }
+@keyframes hud-quest-exit { 0% { opacity: 1; } 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(10px); } }
+@media (max-width: 1180px) { .hud-quests { width: 15.5rem; } }
+.static-ui .hud-quests .hq-row.new, .static-ui .hud-quests .hq-row.exit { animation: none; }
 `;
 
   function injectCss() {
@@ -2066,6 +2100,7 @@
     });
     DD.UI.tooltip(E.logHead, '<div class="tt"><div class="tt-desc">Everything that happened, plus the DM\'s running commentary. Click to fold.</div></div>', { pos: 'left' });
     if ((DD.Storage.get('hud', {}) || {}).logCollapsed) E.log.classList.add('collapsed');
+    buildQuests();
     // bottom: (deployment: the big roll button) + hint + action bar + end cluster
     E.hint = el('div.hud-hint');
     E.rollCta = DD.UI.button('Roll for Initiative!', function () { doRoll(); }, { cls: 'primary hud-rollcta hud-hidden', icon: '🎲', tooltip: function () { return rollTip(); } });
@@ -2113,6 +2148,7 @@
     root.appendChild(E.party);
     root.appendChild(E.inspect);
     root.appendChild(E.log);
+    root.appendChild(E.quests);
     root.appendChild(E.bottom);
     root.appendChild(E.ribbon);
     root.appendChild(E.rollScrim);
@@ -2124,6 +2160,187 @@
     root.addEventListener('contextmenu', function (e) { e.preventDefault(); onRightClick(); });
     // HUD buttons never take keyboard focus: Space and Enter belong to the game, and a focused button would fire again
     root.addEventListener('mousedown', function (e) { const b = e.target && e.target.closest ? e.target.closest('button') : null; if (b) e.preventDefault(); });
+  }
+
+  // ---- h21 quest tracker (H1-H2, H4; addendum-quests §8) --------------------------------------------------------------
+  // ONE panel under the combat log listing DD.Quests.rows(s): sections by each record's group (first-start order), one
+  // row per record (icon · who in the holder's colour · task · progress). Built only once the fight has a record; a
+  // closing row that is not kept plays a 1.2 s exit with DD.Quests.rowOf's label. No pronoun for a holder anywhere.
+  const QUEST_EXIT_MS = 1200;
+  function questsApi() { const Q = DD.Quests; return Q && !Q.stub && typeof Q.rows === 'function' ? Q : null; }
+  function questPanelOn() { return !!(M && M.els && M.els.quests && !M.els.quests.classList.contains('hud-hidden')); }
+  function buildQuests() {
+    const E = M.els;
+    E.qCount = el('span.hq-count', null, '0 open');
+    E.qHead = el('div.hq-head', null, el('span.hq-title', null, '📋 Quests'), E.qCount, el('span.hq-toggle', null, '▾'));
+    E.qList = el('div.hq-list.scroll');
+    E.quests = el('div.hud-quests.panel.slim.hud-hidden', null, E.qHead, E.qList);
+    E.qHead.addEventListener('click', function () {
+      const c = !E.quests.classList.contains('collapsed');
+      E.quests.classList.toggle('collapsed', c);
+      DD.Storage.set('hud', Object.assign({}, DD.Storage.get('hud', {}), { questsCollapsed: c }));
+      sound('click');
+      if (M) { M.qSig = null; M.avoid = null; placeQuests(); }
+    });
+    DD.UI.tooltip(E.qHead, '<div class="tt"><div class="tt-desc">Sidequests and jobs in this fight: who holds each one and how far along it is. Hover a row for the details. Click to fold.</div></div>', { pos: 'left' });
+    if ((DD.Storage.get('hud', {}) || {}).questsCollapsed) E.quests.classList.add('collapsed');
+    // folding the log moves the panel up at once (the tick re-checks a few times a second anyway)
+    E.logHead.addEventListener('click', function () { if (M) { M.avoid = null; placeQuests(); } });
+  }
+  /** Re-render the panel when its rows, the fold or the exits change. */
+  function renderQuests() {
+    const E = M.els, s = S(), Q = questsApi();
+    if (!E.quests || !s) return;
+    if (M.qState !== s.id) { M.qState = s.id; M.qExit = {}; M.qLast = null; M.qSig = null; M.qSeen = {}; }
+    const any = !!Q && (DD.safe('HUD quest list', Q.list, Q, [s]) || []).length > 0;
+    if (!any) {
+      if (!E.quests.classList.contains('hud-hidden')) { E.quests.classList.add('hud-hidden'); M.qSig = null; M.avoid = null; }
+      return;
+    }
+    const rows = DD.safe('HUD quest rows', Q.rows, Q, [s]) || [];
+    const t = now(), live = {};
+    rows.forEach(function (r) { live[r.uid] = 1; });
+    // rows that just left the list (a closed record whose kind does not keep it): the exit, with the closing label
+    (M.qLast || []).forEach(function (prev) {
+      if (live[prev.uid] || M.qExit[prev.uid]) return;
+      const q = Q.byUid(s, prev.uid);
+      const r = q && q.status !== 'open' ? DD.safe('HUD quest rowOf', Q.rowOf, Q, [q, s]) : null;
+      M.qExit[prev.uid] = { row: r || Object.assign({}, prev, { progress: '—', tone: 'grey' }), until: t + QUEST_EXIT_MS, at: prev.at };
+      later(function () { if (M && M.qState === s.id) { M.qSig = null; renderQuests(); placeQuests(); } }, QUEST_EXIT_MS + 60);
+    });
+    for (const uid in M.qExit) if (live[uid] || M.qExit[uid].until <= t) delete M.qExit[uid];
+    // where each row stood inside its section (an exit goes back there)
+    const inSec = {};
+    M.qLast = rows.map(function (r) { const k = r.group.key; inSec[k] = (inSec[k] || 0) + 1; return Object.assign({}, r, { at: inSec[k] - 1 }); });
+    const shown = rows.map(function (r) { return { r: r, exit: false }; });
+    Object.keys(M.qExit).sort(function (a, b) { return M.qExit[a].at - M.qExit[b].at; }).forEach(function (uid) {
+      const x = M.qExit[uid], key = x.row.group && x.row.group.key;
+      let first = -1, n = 0;
+      for (let i = 0; i < shown.length; i++) if (shown[i].r.group.key === key) { if (first < 0) first = i; n++; }
+      shown.splice(first < 0 ? shown.length : first + Math.min(x.at || 0, n), 0, { r: x.row, exit: true });
+    });
+    const open = (DD.safe('HUD quest list', Q.list, Q, [s, { open: true }]) || []).length;
+    const collapsed = E.quests.classList.contains('collapsed');
+    if (E.quests.classList.contains('hud-hidden')) { E.quests.classList.remove('hud-hidden'); M.avoid = null; }
+    const sig = [open, collapsed, shown.map(function (x) {
+      const r = x.r, g = r.group || {};
+      return [r.uid, x.exit, g.key, g.title, g.sub, g.icon, r.icon, r.who, r.short, r.color, r.text, r.progress, r.tone, r.status, !!r.stuck].join('|');
+    }).join('¦')].join('§');
+    if (sig === M.qSig) return;
+    M.qSig = sig;
+    E.qCount.textContent = open + ' open';
+    E.qList.innerHTML = '';
+    // identical rows (three WANTED goblins) get a running number so each can be told apart
+    const dupKey = function (r) { return [r.group && r.group.key, r.icon, r.who, r.short, r.text].join('|'); };
+    const dupTotal = {}, dupSeen = {};
+    shown.forEach(function (x) { if (!x.exit) { const k = dupKey(x.r); dupTotal[k] = (dupTotal[k] || 0) + 1; } });
+    let sec = null;
+    shown.forEach(function (x) {
+      const r = x.r, g = r.group || { key: '?', title: '', sub: '' };
+      if (!sec || sec.key !== g.key) {
+        sec = { key: g.key, node: el('div.hq-sec') };
+        sec.node.dataset.group = String(g.key);
+        sec.node.appendChild(el('div.hq-gtitle', null, el('span.hq-gicon', null, g.icon || '📜'), el('span.hq-gname', null, g.title || '')));
+        if (g.sub) sec.node.appendChild(el('div.hq-gsub', null, g.sub));
+        E.qList.appendChild(sec.node);
+      }
+      const isNew = !x.exit && !M.qSeen[r.uid];
+      M.qSeen[r.uid] = 1;
+      const dupNum = function (x) {
+        const k = dupKey(x.r);
+        if (x.exit || dupTotal[k] < 2) return null;
+        dupSeen[k] = (dupSeen[k] || 0) + 1;
+        return el('span.hq-num', null, ' #' + dupSeen[k]);
+      };
+      const who = el('b.hq-who', null, String(r.short || r.who || ''));
+      if (r.color) who.style.color = r.color;
+      const row = el('div.hq-row.t-' + (r.tone || 'open') + '.st-' + (r.status || 'open') + (x.exit ? '.exit' : '') + (isNew ? '.new' : ''), null,
+        el('span.hq-icon', null, String(r.icon || '📜')), who, el('span.hq-sep', null, '·'), el('span.hq-task', null, String(r.text || ''), dupNum(x)),
+        el('span.hq-prog', null, String(r.progress || '')));
+      row.dataset.uid = String(r.uid);
+      if (!x.exit) {
+        DD.UI.tooltip(row, function () { return questTip(r.uid, r); }, { pos: 'left' });
+        // H4: hovering a row focuses its subject (else its holder) like the inspect panel does; a click inspects it
+        const focusOn = r.subject != null ? r.subject : r.holder;
+        if (focusOn != null) {
+          row.addEventListener('mouseenter', function () { if (M && byId(focusOn)) { M.focusUi = focusOn; applyFocus(); } });
+          row.addEventListener('mouseleave', function () { if (M && M.focusUi === focusOn) { M.focusUi = null; applyFocus(); } });
+          row.addEventListener('click', function () { const u = byId(focusOn); if (M && u && !u.dead) clickTracker(u); });
+        }
+      }
+      sec.node.appendChild(row);
+    });
+  }
+  /** The row tooltip: the kind's tip(q, s) lines (title line first, escaped; { text, italic } lines in italics). */
+  function questTip(uid, r) {
+    const s = S(), Q = questsApi(), q = Q && s ? Q.byUid(s, uid) : null, k = q ? Q.kind(q.kind) : null;
+    let lines = k && typeof k.tip === 'function' ? DD.safe('quest ' + q.kind + ' tip', k.tip, k, [q, s]) : null;
+    if (typeof lines === 'string') lines = lines.split('\n');
+    if (!Array.isArray(lines) || !lines.length) {
+      lines = [String(r.icon || '') + ' ' + String(r.text || ''),
+        (r.holder == null ? 'Any ally can claim it.' : 'Holder: ' + String(r.who || '?') + '.') + ' Progress: ' + String(r.progress || '—') + '.'];
+    }
+    const text = function (l) { return l && typeof l === 'object' ? String(l.text == null ? '' : l.text) : String(l == null ? '' : l); };
+    // italic: a { text, italic: true } line, a quoted note ("…" / “…”) or its signature line ("— …")
+    const italic = function (l) {
+      if (l && typeof l === 'object') return !!l.italic;
+      const x = String(l == null ? '' : l).trim();
+      return /^["“][\s\S]*["”]$/.test(x) || /^— /.test(x);
+    };
+    let html = '<div class="tt"><div class="tt-title">' + esc(text(lines[0])) + '</div>';
+    for (let i = 1; i < lines.length; i++) {
+      const l = lines[i];
+      if (!text(l)) continue;
+      html += '<div class="' + (italic(l) ? 'tt-flavor' : 'tt-desc') + '">' + esc(text(l)) + '</div>';
+    }
+    return html + '</div>';
+  }
+  /**
+   * Under the combat log (the same right edge and width, a --hg gap; up when the log folds). Its list scrolls once it
+   * would reach the end panel (or the skill bar / Roll button where they share the column).
+   */
+  function placeQuests() {
+    const E = M && M.els;
+    if (!E || !E.quests || !questPanelOn() || !E.quests.isConnected) return;
+    const qr = E.quests.getBoundingClientRect();
+    if (!(qr.width > 0) || !(E.log.offsetHeight > 0) || !E.quests.offsetWidth) return;
+    // layout px (style.top) vs screen px (rects): the HUD may be scaled (k screen px per layout px)
+    const k = qr.width / E.quests.offsetWidth || 1;
+    const gap = parseFloat(window.getComputedStyle(E.quests).right) || 8;
+    const top = Math.round(E.log.offsetTop + E.log.offsetHeight + gap);
+    const topScreen = qr.top + (top - E.quests.offsetTop) * k;
+    // the panels below it in its column: the end panel, the skill bar where it reaches this far right, the Roll button
+    const op = E.quests.offsetParent;
+    let limit = Math.max(op ? op.getBoundingClientRect().bottom : 0, window.innerHeight || 0);
+    [E.end, E.bar, E.rollCta].forEach(function (n) {
+      if (!n || !n.isConnected || n.classList.contains('hud-hidden')) return;
+      const r = n.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.right <= qr.left || r.left >= qr.right || r.top <= topScreen) return;
+      limit = Math.min(limit, r.top);
+    });
+    const maxH = Math.max(0, Math.floor((limit - topScreen) / k - gap));
+    const ts = top + 'px', ms = maxH + 'px';
+    if (E.quests.style.top !== ts || E.quests.style.maxHeight !== ms) { E.quests.style.top = ts; E.quests.style.maxHeight = ms; M.avoid = null; }
+  }
+  /** The panel as shown (tests / console): { shown, collapsed, count, sections: [{ key, title, sub, rows }] }. */
+  function questsModel() {
+    const E = M.els;
+    if (!E.quests) return null;
+    return {
+      shown: questPanelOn(), collapsed: E.quests.classList.contains('collapsed'), count: E.qCount.textContent,
+      sections: Array.prototype.map.call(E.qList.querySelectorAll('.hq-sec'), function (sec) {
+        const t = sec.querySelector('.hq-gname'), sub = sec.querySelector('.hq-gsub');
+        return {
+          key: sec.dataset.group, title: t ? t.textContent : '', sub: sub ? sub.textContent : '',
+          rows: Array.prototype.map.call(sec.querySelectorAll('.hq-row'), function (n) {
+            const tone = (n.className.match(/\bt-(\w+)/) || [])[1] || '';
+            const pick = function (c) { const x = n.querySelector(c); return x ? x.textContent : ''; };
+            return { uid: n.dataset.uid, icon: pick('.hq-icon'), who: pick('.hq-who'), task: pick('.hq-task'), progress: pick('.hq-prog'), tone: tone,
+              exit: n.classList.contains('exit'), text: pick('.hq-icon') + ' ' + pick('.hq-who') + ' · ' + pick('.hq-task') + ' ' + pick('.hq-prog') };
+          }),
+        };
+      }),
+    };
   }
 
   // ---- top bar ----------------------------------------------------------------------------------------------------
@@ -2187,7 +2404,9 @@
    * re-renders the chips whenever a rule's name or desc changes (the goats' "📝 Verse 2/3 → Betty").
    */
   function ruleChips(s) {
-    return (s.rules || []).filter(Boolean).map(function (r) {
+    // [h21 H2] a rule with tracker: true (DD.Quests' qst_board) gets no chip once the quest panel is up (before: its chip
+    // is the tracker)
+    return (s.rules || []).filter(function (r) { return r && !(r.tracker && questPanelOn()); }).map(function (r) {
       const label = ruleLabel(r);
       const chip = el('span.hud-chip.rule' + (r.cheat ? '.cheat' : '') + (r.next ? '.next' : ''), null,
         r.cheat ? el('span.rl-cheat', null, '😈') : null, el('span.rl-name', null, label));
@@ -2220,7 +2439,7 @@
     // V3 (E7): a rule's live name / desc is part of the signature, so its chip refreshes when content rewrites it
     const sig = [round, ph.cls, ph.text, ph.who, ph.pos, ob.text, ob.flavor, enc.name, encShort(enc), kindLabel(s), s.kind,
       (s.rules || []).filter(Boolean).map(function (r) { return [r.id, r.turns, r.icon, r.name, ruleDesc(r), !!r.cheat, !!r.next].join('|'); }).join('¦'),
-      (s.reinforcements || []).map(function (w) { return w.round + ':' + w.done; }).join(','), s.round, autoplayOn(), s.difficultyName].join('§');
+      (s.reinforcements || []).map(function (w) { return w.round + ':' + w.done; }).join(','), s.round, autoplayOn(), s.difficultyName, questPanelOn()].join('§');
     M.els.auto.classList.toggle('hud-hidden', !autoplayOn());
     M.els.speed.querySelector('.btn-label').textContent = speedLabel();
     if (sig === M.topSig) return;
@@ -4414,7 +4633,7 @@
       if (r.width < 2 || r.height < 2) return;
       out.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, soft: !!soft });
     };
-    add(E.round); add(E.track); add(E.obj, true); add(E.tr); add(E.log); add(E.bar); add(E.end);
+    add(E.round); add(E.track); add(E.obj, true); add(E.tr); add(E.log); add(E.quests); add(E.bar); add(E.end);
     Array.prototype.forEach.call(E.party.children, function (n) { add(n); });
     return out;
   }
@@ -4850,10 +5069,12 @@
   /** Redraw panels + overlay from the current memoized data (cheap; used on hover/mode changes). */
   function refreshView() {
     if (!M || !S()) return;
+    renderQuests();   // h21 H1 (first: the qst_board chip hides once the panel is up)
     renderTop();
     renderTracker();
     renderParty();
     renderBar();
+    placeQuests();
     renderInspect();
     computeOverlay();
     renderHint();
@@ -4921,6 +5142,8 @@
     // the camera settles and units walk while a caption shows: keep it off them (a few checks a second)
     if (M.els.dm.classList.contains('show') && now() >= M.dmCheckAt) { M.dmCheckAt = now() + 400; placeDm(); }
     if (now() >= M.objCheckAt) { M.objCheckAt = now() + 350; updateObjPeek(); }
+    // h21 H1: the quest panel follows the log's height (lines arriving, folding) and the bottom panels
+    if (!(now() < M.qCheckAt)) { M.qCheckAt = now() + 250; placeQuests(); }
   }
 
   /** Per-frame cheap updates while animations play: HP/Block bars follow unit.vis. */
@@ -5059,6 +5282,8 @@
     on('windup:start', function () { M.dirty = true; });
     on('windup:cancel', function () { M.dirty = true; });
     on('hype:changed', function () { M.dirty = true; });
+    // h21 H1: a quest record started, moved or closed (real fights only)
+    ['quest:start', 'quest:progress', 'quest:done', 'quest:closed'].forEach(function (n) { on(n, function () { M.dirty = true; }); });
     on('input:tileHover', onHover);
     // map rotation: the compass follows the board; once the view settles the inspect panel re-picks its corner (the
     // peeks and the DM caption re-check on their own timers)
@@ -5284,5 +5509,14 @@
     /** Hover a tracker portrait (null clears): the board highlight + inspect panel follow. */
     hoverTracker: function (unitId) { if (!M) return; M.trackHover = unitId && unitId.id ? unitId.id : unitId || null; computeOverlay(); renderInspect(); highlightChip(); },
     clickTracker: function (unitId) { const u = byId(unitId && unitId.id ? unitId.id : unitId); if (u) clickTracker(u); },
+    // ---- h21 ----
+    /** The quest tracker as shown: { shown, collapsed, count, sections: [{ key, title, sub, rows: [{ uid, icon, who, task, progress, tone, exit, text }] }] }. */
+    quests: function () { if (!M) return null; renderQuests(); placeQuests(); return questsModel(); },
+    /** A quest row's tooltip HTML (uid), or ''. */
+    questTip: function (uid) {
+      if (!M) return '';
+      const Q = questsApi(), s = S(), q = Q && s ? Q.byUid(s, uid) : null;
+      return q ? questTip(uid, Q.rowOf(q, s)) : '';
+    },
   };
 })();

@@ -24,7 +24,8 @@
  *   raw=1                 append "== raw tallies": R<TAB>key<TAB>value lines of additive counts (runs, wins, act clears,
  *                         per hero, per healer group, bosses, encounters, lanes; the conditional heals: heal.<label>.*
  *                         and each hero's fights by kind hero.<id>.fk.<kind> and worn fights hero.<id>.worn.<item>), to
- *                         merge 100-seed pages with a sum
+ *                         merge 100-seed pages with a sum; h21: the quest tallies qst.<kind>.<fightKind>.*, qst.hero.<id>.*
+ *                         and qst.x.<owner>.* ("== quests", "== quests per hero", "== quests extras", after the heals)
  * Output (#out): campaign win rate (Wilson 95% interval) and its 3-act equivalent, act clears, levels at bosses, per-kind
  * table (party HP lost, rounds, short wins, fights with downs, signatures, Hype by source, attacks of opportunity, boss
  * wind-ups), encounter table, the gauntlet (per lane with each door's puzzle counters, by position 1..L, order
@@ -45,8 +46,9 @@
  * giver hero started (the hero the label names), fires per fight (every call with the label, 0-HP calls included), HP
  * per fight realized and of it to self / to others / to summons, the overheal (asked minus gained, share of asked), the
  * same by fight kind (regular / elite / mini / boss: per fight of that kind the hero started), and for the item-gated
- * labels (WORN: the Loyalty Card, the Jar of Tears, Canned Laughter, the Snail Mucin Serum, the Fireproof Dog Bed and,
- * h19, the Winter Coat (Built In)) the fights the hero started wearing the item, with fires and HP per worn fight.
+ * labels (WORN: the Loyalty Card, the Jar of Tears, Canned Laughter, the Snail Mucin Serum, the Fireproof Dog Bed,
+ * h19, the Winter Coat (Built In) and, h21, the Robe With a Biscuit Pocket and the Moth-Eaten Guild Coat) the fights the
+ * hero started wearing the item, with fires and HP per worn fight.
  * Stalls (balance audit, audit-4): a fight that hits the round cap is a STALL, neither a win nor a loss. timeout= only
  * decides how the run goes on; every win rate (encounters, fight kinds, bosses, lanes, the campaign, hero shares) leaves
  * stalls out of both sides, and the "== stalls" section lists each one. A run is a stalled run when its result hangs on a
@@ -182,8 +184,11 @@
   // three amplifiers that keep their old bonus over the passive's heal)
   // h19: Phat Gus's Winter Coat (Built In) adds to his stress eating (addendum-gus §12; an unknown item is never worn, so
   // the entry is inert until gus.js registers it)
+  // h21 (plan D6, wave 0): Priscilla's Robe With a Biscuit Pocket adds 3 to her biscuit and Master Dorkhai's Moth-Eaten
+  // Guild Coat 2 to his Admin Fee (addendum-priscilla §11, addendum-dorkhai §11); both items registered (h21 integrator, verified)
   const WORN = { 'lift:zarathor': 'zar_loyalty_card', 'lift:syllamin': 'syl_tear_jar', 'lift:hjalmar': 'hja_canned_laughter',
-    'lift:benedick': 'ben_mucin_serum', 'lift:pebbles': 'peb_dog_bed', 'lift:gus': 'gus_winter_coat' };
+    'lift:benedick': 'ben_mucin_serum', 'lift:pebbles': 'peb_dog_bed', 'lift:gus': 'gus_winter_coat',
+    'lift:priscilla': 'pri_biscuit_robe', 'lift:dorkhai': 'dor_guild_coat' };
   /** A label's tally: calls (0-HP ones too), HP realized, to self / others / summons / foes, overheal, by fight kind, worn. */
   function LB(label) {
     return G.lifts[label] || (G.lifts[label] = { hero: null, calls: 0, hp: 0, self: 0, others: 0, summons: 0, foes: 0, over: 0, k: {}, worn: { calls: 0, hp: 0 } });
@@ -794,6 +799,10 @@
       h.dmg += x.dmg || 0; h.kills += x.kills || 0; h.heals += x.heals || 0;
       if (u.kind === 'hero') h.taken += x.taken || 0; else h.summonDmg += x.dmg || 0;
     });
+    // h21 (S1): the quest records of this fight (DD.Quests.report; the fight-end pass has closed every record)
+    if (DD.Quests && !DD.Quests.stub) {
+      try { recordQuests(DD.Quests.report(cs), kind); } catch (e) { G.errors.push('DD.Quests.report threw: ' + e); }
+    }
     started(heroes0, kind);
     // heal pass: who ended a fight the party did not lose down (a scar, or a death at the third), and permanent deaths
     if (outcome !== 'loss') heroes1.forEach(function (u) { if (u.downed || u.dead) H(u.defId).endDown++; });
@@ -1265,6 +1274,7 @@
         (srcs ? '\n' + ''.padEnd(13) + 'top non-ally sources (column:channel:id per fight): ' + srcs : ''));
     });
     liftLines();
+    questLines();
     // the run-win share and the act-(L-1) share with intervals and the ratio to the median
     const prev = FINAL - 1;
     const sh = ids.map(function (k) { const h = G.heroes[k]; return h.runs ? h.wins / h.runs : 0; }).sort(function (a, b) { return a - b; });
@@ -1335,6 +1345,117 @@
       out.push(line);
     });
   }
+  // ---- h21 quests (S1; addendum-quests §11): DD.Quests.report(cs) of every fight ----------------------------------------
+  const QST_STATUSES = ['done', 'failed', 'expired', 'void', 'withdrawn', 'over'];
+  /** The page's quest tallies (made on first use; reset() starts a fresh G, so a fresh one). */
+  function QT() { return G.quests || (G.quests = { kinds: {}, hero: {}, x: {} }); }
+  function qstRow() { return { fights: 0, given: 0, done: 0, failed: 0, expired: 0, void: 0, withdrawn: 0, over: 0, stuck: 0, need: 0, doneRounds: 0, pay: 0 }; }
+  /** One fight's report: per kind and fight kind, per hero (held / claimed, reward uptime), the kinds' extras and tallies. */
+  function recordQuests(rep, kind) {
+    if (!rep || !rep.records) return;
+    const T = QT(), fk = kind || rep.kind || 'normal';
+    const seenKind = {}, seenHero = {}, seenOwner = {};
+    const ownerOf = function (o) { return T.x[o] || (T.x[o] = {}); };
+    rep.records.forEach(function (r) {
+      const byK = T.kinds[r.kind] || (T.kinds[r.kind] = { owner: r.owner || '?' });
+      const x = byK[fk] || (byK[fk] = qstRow());
+      if (!seenKind[r.kind + '|' + fk]) { seenKind[r.kind + '|' + fk] = 1; x.fights++; }
+      x.given++;
+      if (QST_STATUSES.indexOf(r.status) >= 0) x[r.status]++;
+      if (r.stuck) x.stuck++;
+      x.need += +r.need || 0;
+      if (r.status === 'done') { x.doneRounds += +r.doneRound || 0; x.pay += +r.pay || 0; }
+      const hero = function (id) { return T.hero[id] || (T.hero[id] = { fights: 0, held: 0, done: 0, turns: 0 }); };
+      if (r.holder) hero(r.holder).held++;
+      if (r.claimant && r.status === 'done') hero(r.claimant).done++;
+      [r.holder, r.status === 'done' ? r.claimant : null].forEach(function (id) { if (id && !seenHero[id]) { seenHero[id] = 1; hero(id).fights++; } });
+      const ow = r.owner || '?';
+      if (!seenOwner[ow]) { seenOwner[ow] = 1; inc(ownerOf(ow), '_fights'); }
+      Object.keys(r.extra || {}).forEach(function (k) { if (isFinite(r.extra[k])) inc(ownerOf(ow), k, +r.extra[k]); });
+    });
+    Object.keys(rep.uptime || {}).forEach(function (id) {
+      const u = rep.uptime[id], h = T.hero[id] || (T.hero[id] = { fights: 0, held: 0, done: 0, turns: 0 });
+      h.turns += +u.turns || 0;
+      Object.keys(u.held || {}).forEach(function (st) { inc(h, 'held:' + st, +u.held[st] || 0); });
+      // [review h21] the same uptime by fight kind (T9 reads the Gold Star in normal fights, the seals in boss fights)
+      const byK = h.k || (h.k = {}), y = byK[fk] || (byK[fk] = { turns: 0 });
+      y.turns += +u.turns || 0;
+      Object.keys(u.held || {}).forEach(function (st) { inc(y, 'held:' + st, +u.held[st] || 0); });
+    });
+    Object.keys(rep.tally || {}).forEach(function (key) {
+      const dot = String(key).indexOf('.'), ow = dot > 0 ? key.slice(0, dot) : '?', k = dot > 0 ? key.slice(dot + 1) : key;
+      if (!seenOwner[ow]) { seenOwner[ow] = 1; inc(ownerOf(ow), '_fights'); }
+      inc(ownerOf(ow), k, +rep.tally[key] || 0);
+    });
+  }
+  /** "== quests", "== quests per hero", "== quests extras" (after "== conditional heals"). */
+  function questLines() {
+    const T = QT(), kinds = Object.keys(T.kinds).sort();
+    const sumRows = function (byK) {
+      const t = qstRow();
+      KIND_COLS.forEach(function (c) { const y = byK[c[0]]; if (y) Object.keys(t).forEach(function (f) { t[f] += y[f] || 0; }); });
+      Object.keys(byK).forEach(function (k) { if (k !== 'owner' && !KIND_COLS.some(function (c) { return c[0] === k; })) Object.keys(t).forEach(function (f) { t[f] += byK[k][f] || 0; }); });
+      return t;
+    };
+    const cells = function (x) {
+      const g = Math.max(1, x.given), n = Math.max(1, x.fights);
+      return String(x.fights).padStart(6) + '  ' + r2(x.given / n).toFixed(2).padStart(11) + '  ' +
+        QST_STATUSES.map(function (st, i) { return pct(x[st], x.given).padStart(i ? [0, 7, 8, 5, 10, 5][i] : 5); }).join('  ') + '  ' +
+        pct(x.stuck, x.given).padStart(6) + '  ' + r1(x.need / g).toFixed(1).padStart(4) + '  ' + (x.done ? r1(x.doneRounds / x.done).toFixed(1) : '-').padStart(8) + '  ' +
+        r2(x.pay / n).toFixed(2).padStart(9);
+    };
+    out.push('\n== quests (fights with a quest record; per kind; normal / elite / boss rows when a kind has n >= 20)' + (kinds.length ? '' : ': none'));
+    if (kinds.length) {
+      out.push('  ' + 'kind'.padEnd(16) + 'owner'.padEnd(11) + 'fights  given/fight  done%  failed%  expired%  void%  withdrawn%  over%  stuck%  need  done rnd  pay/fight');
+      kinds.forEach(function (id) {
+        const byK = T.kinds[id], all = sumRows(byK);
+        out.push('  ' + id.padEnd(15) + ' ' + String(byK.owner).padEnd(10) + ' ' + cells(all) + (all.given && !all.need ? '  (blank notes)' : ''));
+        KIND_COLS.forEach(function (c) {
+          const y = byK[c[0]];
+          if (y && y.fights >= 20) out.push('    ' + c[1].padEnd(25) + cells(y));
+        });
+      });
+    }
+    const heroes = Object.keys(T.hero).sort();
+    out.push('== quests per hero (fights where the hero held or claimed one)' + (heroes.length ? '' : ': none'));
+    if (heroes.length) {
+      out.push('  ' + 'hero'.padEnd(11) + 'held/fight  done/fight  reward uptime (turns started holding it ÷ hero turns started after the first quest)');
+      heroes.forEach(function (id) {
+        const h = T.hero[id], n = Math.max(1, h.fights);
+        const up = Object.keys(h).filter(function (k) { return k.indexOf('held:') === 0; }).sort().map(function (k) { return k.slice(5) + ' ' + pct(h[k], h.turns); });
+        out.push('  ' + id.padEnd(10) + ' ' + (h.fights ? r2(h.held / n).toFixed(2) : '-').padEnd(12) + (h.fights ? r2(h.done / n).toFixed(2) : '-').padEnd(12) +
+          (up.length ? up.join(' · ') : '-') + ' (' + h.turns + ' turns, ' + h.fights + ' fights)');
+        // [review h21] by fight kind, for a hero holding a reward at least once and a kind with >= 20 turns started
+        if (up.length) {
+          KIND_COLS.forEach(function (c) {
+            const y = h.k && h.k[c[0]];
+            if (!y || y.turns < 20) return;
+            const uk = Object.keys(y).filter(function (k) { return k.indexOf('held:') === 0; }).sort().map(function (k) { return k.slice(5) + ' ' + pct(y[k], y.turns); });
+            out.push('    ' + c[1].padEnd(31) + (uk.length ? uk.join(' · ') : '-') + ' (' + y.turns + ' turns)');
+          });
+        }
+      });
+    }
+    const owners = Object.keys(T.x).sort();
+    out.push('== quests extras (kinds\' report() and the tallies, per fight with that owner)' + (owners.length ? '' : ': none'));
+    owners.forEach(function (ow) {
+      const x = T.x[ow], n = Math.max(1, x._fights || 0);
+      const keys = Object.keys(x).filter(function (k) { return k !== '_fights'; }).sort();
+      out.push('  ' + ow.padEnd(10) + ' ' + (keys.length ? keys.map(function (k) { return k + ' ' + r2(x[k] / n); }).join(' · ') : '-') + ' (' + (x._fights || 0) + ' fights)');
+    });
+  }
+  /** raw=1: R qst.<kind>.<fightKind>.<field>, R qst.hero.<defId>.<field>, R qst.x.<owner>.<key> (x._fights: the denominator). */
+  function questRaw(emit) {
+    const T = G.quests;
+    if (!T) return;
+    Object.keys(T.kinds).forEach(function (id) {
+      const byK = T.kinds[id];
+      Object.keys(byK).forEach(function (fk) { if (fk !== 'owner') emit('qst.' + id + '.' + fk, byK[fk]); });
+    });
+    Object.keys(T.hero).forEach(function (id) { emit('qst.hero.' + id, T.hero[id]); });
+    Object.keys(T.x).forEach(function (ow) { emit('qst.x.' + ow, T.x[ow]); });
+  }
+
   /** him / her for a hero id (the pronoun table: DD.Act.pronouns). */
   function pron(id) {
     try { return DD.Act.pronouns({ kind: 'hero', defId: id }).obj; } catch (e) { return 'them'; }
@@ -1358,6 +1479,7 @@
     // E3: per label (heal.<label>.calls / hp / self / others / summons / foes / over, .k.<kind>.*, .worn.calls / hp); the
     // denominators are the label's hero's hero.<id>.fights, .fk.<kind> and .worn.<item>
     Object.keys(G.lifts).forEach(function (k) { emit('heal.' + k, G.lifts[k]); });
+    questRaw(emit);   // h21 (S1): qst.<kind>.<fightKind>.*, qst.hero.<defId>.*, qst.x.<owner>.*
     Object.keys(G.groups).forEach(function (k) {
       const g = G.groups[k];
       emit('grp.' + k, { runs: g.runs, wins: g.wins, stalled: g.stalled, sv: g.sv, lossAt: g.lossAt, lossTo: g.lossTo });
@@ -1385,6 +1507,7 @@
     fightOutcome: fightOutcome, runOutcome: runOutcome, recordFight: recordFight, finishRun: finishRun,
     replaceIdx: replaceIdx, isShapeshift: isShapeshift, warns: warns, isProtected: isProtected, LANE_STATS: LANE_STATS, wantsBribe: wantsBribe,
     ledgerHeal: ledgerHeal, rcvColumn: rcvColumn, groupsOf: groupsOf, started: started, WORN: WORN,
+    recordQuests: recordQuests,   // h21 (S1): one fight's DD.Quests.report into the "== quests" tallies
     reset: function () { FINAL = DD.finalAct(); G = newTally(); return G; }, tally: function () { return G; },
     startRun: function (party) { G.runs++; G.actEnter[1]++; (party || []).forEach(function (id) { H(id).runs++; }); },
     reportText: function (overrides) { return reportLines(overrides || []).join('\n'); },

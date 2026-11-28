@@ -4859,13 +4859,16 @@
   // the display order (titleHeroes), so a hero who has not registered leaves his chair empty and nobody moves up
   const TITLE_SLOTS = [[2, 5], [4, 5], [1, 4], [5, 4], [1, 2], [5, 2], [2, 1], [4, 1],
     [1, 3], [5, 3], [3, 5], [3, 1], [1, 5], [5, 1], [1, 1], [5, 5],
-    // h19: Rasma standing by the water, Biz at the west edge with his toolbox, Phat Gus foraging under the tree
-    [6, 2], [0, 4], [0, 1],
+    // h19: Rasma standing by the water, Biz at the west edge with his toolbox, Phat Gus foraging at the back (his tail points at the rock)
+    [6, 2], [0, 4], [3, 0],
+    // h21: Priscilla at the back by the chest, reading her master's note; Master Dorkhai on a log beside
+    // Hjalmar's [1, 1], the ledger on his knee
+    [4, 0], [0, 2],
     [4, 6]];   // and Benedick on the path, still arriving
   // fallback when DD.UI is not loaded (same order as DD.UI.HERO_ORDER: the original ten, the newer six, h19's Rasma,
-  // Biz and Phat Gus, then V3's Benedick, who arrives last, obviously)
+  // Biz and Phat Gus, h21's Priscilla and Master Dorkhai, then V3's Benedick, who arrives last, obviously)
   const HERO_ORDER = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'buga', 'sparrow', 'slate', 'corelos',
-    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'benedick'];
+    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'benedick'];
   let titleState = null, titleHeroKey = '';
   const titleBark = { at: 4, unitId: null, text: '', until: 0 };
   let stars = null;

@@ -2763,3 +2763,146 @@ were not finished: the user stopped the pass.
     Gus 1.12, 3.29 HP PASS.
   - E (report): Ellaria's parties 45.6% (52/114) final, 54.5% (66/121) at it3, pooled 50.2% (118/235) - under the 52%
     report line, as at the Nov 20 audit; no enemy row moved.
+
+## h21 pass (Nov 25) — h21:balance: Priscilla, Master Dorkhai, their quests and the campaign (plan `.tmp/h21/plan.md` §3)
+
+**Outcome.** Master Dorkhai stays a T5n miss with his whole weak knob list spent (forced R 0.51, pool 0.61×): **stop and
+report** (plan §3.4 step 5). Priscilla passes T5n (forced 1.12, pool 1.00×) and sits on T9's floor (Gold Star 29.6% of
+her normal-fight turns, CI 28.1-31.1%). T1 24.8%, doors, stalls and heals hold; T2 35.2% is a hair over 35%; Svammiel
+78.4% (CI 72.0-83.7%) is under its 80% point at it3 only (int-it2: 82.0-83.8%). No enemy row moved: plan §3.4 step 3
+needs both new heroes in band, and Dorkhai never was. `js/data/balance.js`, `tests/balance_tests.js` and DESIGN §5 are
+unchanged; so is `DD.Quests.ROUNDS` (5.5 / 7 / 9.5): the two heroes' AutoPlay terms never pointed the same way.
+
+**Measurement.** Stock `tests/sim/sim.js` on a frozen copy of `js/` + `tests/sim/` per iteration (`.tmp/h21/bal/snap/<tag>`,
+md5 list inside; h19's `simsnap.sh`), the machine-wide Chrome slot, one 100-seed page at a time;
+`debug=1&healers=ellaria,josiah,valdris&raw=1` (+ `verbose=1` on normal pages). Raw pages `.tmp/h21/bal/it<k>/`, pooled
+with `.tmp/h21/bal/compose_it.sh` (the heal pass's `merge.awk` / `split.awk` / `rounds.awk`, the integrator's `qst.awk` /
+`fp.awk` / `lifts.awk` / `nobiz.awk`, copied to `.tmp/h21/bal/awk/` with one divide-by-zero guard). Seeds: iteration k
+normal 100000 + 1000k … +599, forced +600 … +699 (T_A = Josiah, Kiri, Marwyn; T_B = Corelos, Slate, Hjalmar), page C
++700 … +799, probes +800 … +999. Iteration 0 is the integrator's "int" (92000-92699; no file had changed since). The
+references (Betty, Mayor Buga) ran on int's 92600, the it1 probe block 101800 and it1's 101600 and are pooled (600 runs
+each, ref 19.7%); it2 / it3 read the new heroes' seats against that pool (Deviations). Rates carry Wilson 95% intervals,
+R_H a delta-method interval on its log.
+
+### What landed (all inside the addenda's knob lists, plan §3.5)
+| hero | change | it | why |
+|---|---|---|---|
+| Dorkhai | A Day's Work I need 10 → **8** (II / III were 8 already) | 1 | weak knob 1 (T5n; T8 paid share) |
+| Dorkhai | Admin Fee `FEE` 3 → **4** (6 with the coat) | 1 | weak knob 2 |
+| Dorkhai | Dead or Alive I range 5 → **6** (II and III now 7, III Marked 3: the registry gate wants every upgrade visible; after the sims, see Deviations) | 2 | weak knob 3 |
+| Dorkhai | Escort's danger clause within 2 → **3** (`DANGER`; the chance's "near" tier reads DANGER + 2) | 2 | weak knob 4 |
+| Dorkhai | a seal adds **2** a hit from his level 5 (`SEAL_LEVEL` 5, `SEAL_HI` 2: tooltip, telegraph, AoO, tally, `sealWorth`) | 3 | weak knob 5 |
+| Dorkhai | HP 30 → **32** | 3 | weak knob 6 |
+| Priscilla | `AP_WORTH` 3 → 4 (AutoPlay) | 1 | T9: her AutoPlay term first; no uptime gain (regular 26-27% forced, 25.6% pool), **back to 3** at it2 |
+| Priscilla | Mage Hand-Me-Down I range 4 → **5** (II now flicks for 4, III unchanged: the same gate; after the sims) | 2 | weak knob 1 (T9) |
+| Priscilla | Corpses need **2** always (was 3 from K ≥ 6) | 3 | weak knob 4: of knobs 2-4 the one that moves when the star lands (T9); the biscuit and the lap pay after it |
+
+Texts follow the constants: Dorkhai's passive (`liveDesc`: "+1 damage a hit per seal (2 from his level 5)", "+2 …" from
+his level 5; 53 words, the suite's cap 53), the seal tooltip, the Escort desc / chip / row tip, the coat ("6 in all"),
+the loading tip ("…2 once Master Dorkhai is level 5"); Priscilla's Mage Hand desc. DESIGN's two briefs and both hero
+notes quote the code.
+
+### Probes (not shipped: the evidence behind the order of levers, and for the lead)
+| probe (forced Dorkhai seat, T_A + T_B) | seeds | W | R vs the pooled ref 19.7% |
+|---|---|---|---|
+| base (int's code) | 92600 + 101800 | 39 / 400 (9.8%) | 0.49 |
+| no posting at all (`postValue` → −20), act 1 only (`stop=1`), T_B | 101800-101999 | act 1 cleared 85 / 200 (with posts 95 / 200; Buga 108 / 200) | — |
+| no holder pull (his kinds' `worth` 0 for A2 / A3 and `closeCost`; posting priced as before) | 101800 | 23 / 200 (11.5%; base 17 / 200) | 0.58 |
+| all six weak knobs at once | 101800 | 28 / 200 (14.0%; base 17 / 200) | 0.71 (paired refs 21.5%: 0.65) |
+| it3 + seals 2 a hit from level 1 (beyond the list) | 103800 | 22 / 200 (11.0%) | 0.56 |
+| it3 + Old School 6 and move 4 (beyond the list) | 103800 | 30 / 200 (15.0%) | 0.76 |
+
+Reading: posting is worth a little (his spare AP has nowhere better to go: with no posts he swings Old School 4.2 times a
+fight instead of 2.9 and deals 22 instead of 16 in act 1, and the party clears act 1 less often); the holders' pull is
+neutral within noise; the seals are small next to a fight (12-17 seal damage a fight). He loses where his body does:
+act 1 (34-51 of his ~90 lost runs end there, to Grimble and the Rat King), with 25 damage a fight against a hero median
+of 46 (move 3, a 1-range basic).
+
+### Iterations (forced: 200 runs a seat; normal: 600 runs)
+| it | change | Dorkhai R (W) | Priscilla R (W) | T1 | T2 | Svammiel | Dorkhai pool | Priscilla pool | Gold Star (normal) | T8 paid |
+|---|---|---|---|---|---|---|---|---|---|---|
+| int | — | 0.60 (11.0%) | 1.32 (24.0%) | 23.2% | 31.0% | 83.8% | 0.39× (8 / 97) | 1.20× | 25.3% | 47.7% |
+| 1 | D need 8, fee 4; P AP_WORTH 4 | 0.46 (9.0%; 0.29-0.72) | 1.14 (22.5%; 0.86-1.51) | 21.8% | 31.0% | 83.4% | 0.51× (11 / 106) | 1.33× | 25.6% | 50.9% |
+| 2 | D range 6, escort 3; P Mage Hand 5, AP_WORTH back to 3 | 0.28 (5.5%; 0.16-0.50) | 1.09 (21.5%; 0.82-1.46) | 22.8% | 30.7% | 82.0% | 0.55× (13 / 115) | 1.44× | 25.8% | 51.0% |
+| **3 (kept)** | D seal 2 from L5, HP 32; P Corpses 2 | **0.51 (10.0%; 0.33-0.78)** | **1.12 (22.0%; 0.84-1.49)** | **24.8%** (21.5-28.4) | **35.2%** | **78.4%** | **0.61×** (12 / 87; 8.1-22.6%) | **1.00×** (23 / 101) | **29.6%** (28.1-31.1) | **50.8%** |
+
+The it3 reading (normal 103000-103599, forced 103600, page C 103700):
+- T3: doors 97.9% (968 / 989), Svammiel 12.95 rounds; stalls 0 / 7,596; errors 0; `DD.warn` 0 on every page.
+- E: Ellaria's parties 49.2% (58 / 118; int-it2 48.0 / 52.2 / 50.9%): under the 52% line, as at v3.3 (50.2%).
+- T5h (pool, it3): Rasma 1.00×, Biz 0.98×, Phat Gus 1.17×. T6: Josiah 16.3, Ellaria 10.9, Valdris 3.4 HP a fight to others.
+- T7: done normal 76.7% (round 2.94), elite 90.2%, boss + door 86.6% (round 3.58); none under 30% (Flash-Frozen 48.6%,
+  Splinters 43.7%); over 95% (report): Corpses 97.0% (201 draws, the it3 knob), Lunchboxes 100% (52).
+- T8 (normal pages): posts 5.13 normal / 6.08 elite / 6.80 boss + door; paid 50.8% (work 58.5%, bounty 41.6%, escort
+  46.2%, pest 36.9%); seals by jobs 2.59 normal, 4.02 boss + door. Forced Dorkhai pages: boss seal uptime 34.5%, seal
+  damage 17.0 a fight (int 11.1). His damage 25.1 a fight (55% of the median); taken 20.4 (Valdris 17.5, Basanos 23.4).
+- T10: `lift:priscilla` 0.81 fires / 3.65 HP; `lift:dorkhai` 2.37 / 5.89 (regular 2.08 / 4.98); 0 to others for both.
+- Page C (Priscilla, Dorkhai, Phat Gus, Betty): 12 / 100 won.
+
+### Deviations
+- Two knob steps per iteration for Dorkhai (the plan's rule is one): he sat far outside 0.67-1.50 the whole pass, one step
+  moves R by less than its interval (±0.25), and the h19 fix pass did the same on the lead's word.
+- it2 / it3 forced seats read against the pooled references (600 runs each) instead of Betty / Buga re-run on each
+  iteration's seeds: only the new heroes' numbers moved (D10).
+- Priscilla's T9 lever skipped weak knobs 2-3 (the biscuit, the lap radius): neither moves when the star lands.
+- After it3, the registry gate ("levels I and II look identical") forced a visible II on the two range knobs: Dead or
+  Alive II / III range 6 → 7, Mage Hand-Me-Down II flick 3 → 4. Not measured (both land at level II, mid-run); the
+  auditor's gate reads the shipped tree.
+- `tests/quests_tests.js` (QUESTS' file): three Admin Fee asserts in "quests: review (h21)" read `DD.Dorkhai.feeOf(d)`
+  instead of the literal 3 (the integrator's suite already did); no other line touched.
+
+### Questions for the lead
+- **Master Dorkhai** is outside the hard band on both readings with his weak list spent. The probe that moved him most is
+  beyond the list: Old School 6 and move 4 (R ≈ 0.76 on one 200-run page) — the user's "he can handle himself in close
+  combat" reads that way; seals 2 a hit from level 1 read 0.56. A lead / user call; never a shipped hero or an enemy row.
+- **T9**: the Gold Star's 30% floor sits at the edge of what T7's "done round ≤ 3.5" allows (the star counts from her next
+  turn start); it3 reads 29.6% with 30% inside its interval.
+
+## h21 audit (Nov 28) — the independent final gate (plan §3.3; `h21:balance-audit`)
+**Verdict: issues remain.** Master Dorkhai misses T5n(a) (forced R_H 0.61) and T8's paid shares; everything else holds or
+is inside noise. No enemy row, no hero number and no test pin changed in the audit (md5 of `balance.js`, `priscilla.js`,
+`dorkhai.js`, `quests.js` identical at the first and the last page; `git status` shows no shipped hero or Ellaria file
+touched). The pass's last iteration was NOT pooled (its numbers moved after it3: Dead or Alive II / III range 7, Mage
+Hand II flick 4).
+
+Seeds (all fresh): normal 110000-110599 (6 pages, 600 runs, 7,478 fights), casual 111000, brutal 112000, forced
+113000-113099 (7 seats × T_A Josiah, Kiri, Marwyn / T_B Corelos, Slate, Hjalmar, 14 pages), page C 113200
+(`party=priscilla,dorkhai,gus,betty`), acts=3 113500. Stock `tools/sim.sh` with `healers=ellaria,josiah,valdris&raw=1&verbose=1`,
+one page at a time; raw pages and the pooled tables in `.tmp/h21/audit/` (the pass's `compose_it.sh` and awk scripts).
+Every one of the 24 pages: 0 errors, 0 `DD.warn`, overrides `none`.
+
+| # | target | reading (n, 95% CI) | verdict |
+|---|---|---|---|
+| T1 | campaign [23, 28], CI overlaps 22-28 | **26.3%** (158/600, 23.0-30.0) | PASS (v3.3 25.8%; pass it3 24.8%) |
+| T2 | act 3 cleared [28, 35] | **34.0%** (204/600, 30.3-37.9); acts=3 page 33% (25-43) | PASS |
+| T3 | Svammiel [80, 85], doors ≥ 91 (≤ 98.5 report), rounds ≤ 14.5 | Svammiel **85.4%** (158/185, 79.6-89.8), 12.41 rounds; doors 98.0% (955/974): coven 95.5, galbraith 97.4, gardener 99.0, goats 99.5, league 99.0 | doors / rounds PASS; Svammiel point 0.4 over the ceiling (inside noise: MISS by the letter); doors over the 98.5 report line: gardener, goats, league |
+| T3s | ≤ 1 stall / 1,000 fights, each replayed | 1 in 28.3k fights: seed 113066 (forced Dorkhai T_A, act-4 Galbraith door, Marwyn alone vs the crystal Encore +8 a round, `dump=1` replay reproduces it) | PASS: a pre-existing lone-survivor stall, no job, errand or AutoPlay chase in it |
+| T4 | brutal [5, 13]; casual report | brutal **7%** (7/100, 3-14); casual 79% (70-86; v3.3 73%) | PASS / report |
+| T5n(a) | forced R_H, reference ½(Betty 23.0 + Buga 18.0) = 20.5% | Priscilla **1.32** (0.98-1.77; 27.0%, 54/200); Dorkhai **0.61** (0.41-0.93; 12.6%, 25/199) | Priscilla PASS (within noise); **Dorkhai MISS** (point under 0.67) |
+| T5n(b) | pool share vs median 22.8% | Priscilla 30.0% (36/120, 22.5-38.7) = 1.32×; Dorkhai 17.2% (16/93, 10.9-26.1) = 0.75× | both PASS (within noise) |
+| T5h | Rasma, Biz, Phat Gus vs v3.3 | forced Rasma 0.85 (0.60-1.22; v3.3 0.81), Biz 1.61 (1.22-2.12; v3.3 1.50), Gus 1.17 (0.86-1.60; v3.3 1.25); pool 0.90× / 1.38× / 1.09× (v3.3 0.96 / 1.45 / 0.81) | PASS (Biz above 1.50 only inside the interval) |
+| T5o | v3.3 shares; rails ±5 points | Betty 18.6% (0.81×; v3.3 1.16×), Buga 19.0% (0.83×; 1.10×), Sparrow 22.3%, Valdris 24.2%, Syllamin 33.6%, Gus 24.8%; Betty and Buga are 5-7 points under v3.3 (n ≈ 100, CI ±9) | REPORT (noise; the forced references read Betty 1.12, Buga 0.88) |
+| E | Ellaria's parties ≥ 52% | **53.2%** (66/124, 44.5-61.8; n < 150); Josiah's parties 49.2% | PASS (n short; pass it3 49.2%) |
+| T6 | healers ≥ 2× non-healers at healing others; Priscilla / Dorkhai heal no other unit | Josiah 15.3, Ellaria 10.8, Valdris 3.4 (v3.3 3.0), best non-healer Sparrow 3.0 / Marbles 2.9; `lift:priscilla` and `lift:dorkhai` to others **0.00**; their other-heals (0.3 / 0.2 a fight) are the generic First Aid and items every hero has | PASS |
+| T7 | her errands | done normal **77.1%** (2433/3156, round 2.93), elite 83.4%, boss + door **86.7%** (85.0-88.3, round 3.84); no errand under 30% (Flash-Frozen 45.6%, Splinters 45.5%); all 14 drawn ≥ 3 and done ≥ 1 (Acorn 25 / 28 on page C); blank 0; laps 0.2%; lost 0.018, re-placed 0.003 a fight; over 95% (report): Corpses, Femurs, Lunchboxes, Ooze | PASS (boss / door sits 1.7 points over the 85% ceiling, its CI touches 85) |
+| T8 | his jobs | posts 5.23 normal (over the 5.0 report line) / 6.61 elite / 7.25 boss + door; paid **51.3%** overall (50.6-51.9): Day's Work 59.2%, bounty 42.8%, escort 39.0%, Pest 30.9%; seals paid by jobs 2.67 normal, 4.06 boss + door; his damage 53% of the median, taken 20.0 (Valdris 17.4, Basanos 25.1); every other hero holds ≥ 20 and claims ≥ 50% | **MISS**: overall 55, Day's Work 65, bounty 50, escort 45, Pest 65 (beyond noise); posts, seals, per holder PASS |
+| T9 | uptime | Gold Star normal **29.98%** (4462/14884, 29.2-30.7; normal pages 29.5%, forced 30.4%, page C 29.8%); Guild Seal, boss, forced Dorkhai pages 33.5% (32.5-34.6); seal damage 16.9 a fight (roughly 9% of party damage, by estimate: the boss-only share is not tallied); star + seal on one turn on page C: 3066 seal turns of 6511, 2312 star turns | Gold Star MISS by 0.02 point (30% inside the CI): at the floor; seals PASS |
+| T10 | the heals | `lift:priscilla` 0.81 fires, 3.66 HP (Robe worn 5.12); `lift:dorkhai` 2.46 fires, 6.18 HP (regular 5.42; coat worn 10.4) | PASS |
+| T11 | v3.3 lifts | Rasma 0.94 / 4.15 (1.00 / 4.41), Biz 0.52 / 1.34 (0.55 / 1.43), Gus 1.09 / 3.02 (1.12 / 3.29); Betty 0.83 / 1.85 | REPORT, unchanged in spirit |
+| T12 | clean, cost, D12 | 0 / 0 on 24 pages; `avg fight` reads 0 ms under virtual time, wall clock per fight Priscilla 0.65 s, Dorkhai 0.49 s, Betty 0.74 s, Buga 0.67 s (load-confounded); shipped heroes untouched | PASS |
+| T13 | page C | 9/100 won (5-16), act 3 cleared 19%; her errands 78.3% done; his jobs paid 52.2% (51.0-53.4); she held a seal on 47% of her turns and the Gold Star on 36% (the joint turn is not tallied) | REPORT |
+
+**What the averages hide.** (1) *Dorkhai's weak shape is the party without a healer and without strikers*: T_B 0/100 won,
+act 1 cleared 45 against 61 (Betty, Buga), 69 (Priscilla); T_A 25/99. With him in the party the campaign is won 17.2%,
+without him 28.0% (Priscilla: 30.0 / 25.4). (2) *Pest Control is the job nobody finishes*: 30.9% paid, 56% expire; Escort
+39.0%. Failure is free (refund), so the share says the AutoPlay still posts jobs it does not expect to see done. (3)
+*Errands*: Flash-Frozen (45.6%, 37% in normal fights) and Splinters (45.5%) are the hard ones; Corpses, Femurs, Lunchboxes,
+Ooze are freebies (95-97%); Leafy 65.7% over 67 draws. None is never drawn or never done. (4) *Degenerate loops*: none
+seen: 1 stall in 28.3k fights (not a loop), seals 3.06 a Dorkhai fight, doors 98.0% with no door under 95.5%, the star
+chain stays inside 30-49% uptime. (5) *Shipped-hero roles*: Betty's leftovers 0.83 fires, Phat Gus 1.09 fires and Valdris'
+heals to others 3.4 HP a fight all within their v3.3 bands.
+
+**Levers (the audit started no iteration).** Dorkhai T5n(a): his weak list is spent; the pass's probe beyond it, Old
+School 6 and move 4 (R about 0.76 on 200 runs), is the one that fits "handles himself in close combat" and needs a lead
+or user call. T8 paid shares: either a posting floor in AutoPlay (do not post a job whose `chance` is under the kind's
+floor: Pest, Escort, Bounty) or move the plan's paid band to what failure-is-free actually delivers (about 45-60%). T9:
+one more Priscilla step is the biscuit-free `starWorth` or a lap radius 2 → 3; the point is already inside noise.

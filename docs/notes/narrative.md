@@ -728,3 +728,145 @@ voice suites PASS 60 suites / 6855, narrative PASS 17 suites (the walk 3271 text
   belly.
 - **The picnic (gus-size-lines)**: "He feels bigger. Wiser. Mostly bigger." (narration, not his own voice) is now **"He
   feels wiser. Mostly fuller."** The review's "kept on purpose" for that line above is superseded.
+
+## h21 — heroes 21-22: Priscilla and Master Dorkhai (H21-VOICE, Nov 24)
+
+READY: h21 voice pools
+
+Every per-hero line other files carry for the two, landed before their hero files (plan D5), verbatim from the judged
+addenda: Priscilla `.tmp/h21/addendum-priscilla.md` §20, Master Dorkhai `addendum-dorkhai.md` §20 (and §16.3 for the
+counter reword). Every bubble is ≤ 70 (the suites measure them). Grant: ARCHITECTURE §1 "h21", H21-VOICE.
+
+### Files
+| File | What |
+|---|---|
+| `js/data/svammiel_lines.js` | `HEROES.priscilla` / `.dorkhai`: 6 roasts (each names its hero in exact case: "Priscilla"; "Master Dorkhai" or "Dorkhai"), 3 comebacks in the hero's own voice naming nobody (his never names Hjalmar), 1 twist reaction; act-4 only. **`svam_counter_svam_retcon` reworded** (plan D7, addendum-dorkhai §16.3) to `DM (whispering): "Every die of his you break leaves him less to rub out."`: "Master" is now a party-filter name word. |
+| `js/data/bosses/svammiel.js` | `barks.named` + "Drop the jar, Priscilla! SVAMMIEL is not a specimen!" and "No soliciting on MY floor, Master Dorkhai!" |
+| `js/data/bosses/goats.js` | `DISS` / `CLOSE` / `BACK` `.priscilla` / `.dorkhai` (4 couplets `setup|punchline`, the setup names the hero; 2 closers; 2 comebacks in the hero's voice); `BANTER` + `{ hero: 'priscilla' }` (the notes / homework). No banter for Master Dorkhai, so no line names him next to Hjalmar. |
+| `js/data/events.js` | `ev_pri_urgent_bird` "An URGENT Paper Bird" 📜 and `ev_dor_help_wanted` "Help Wanted" 📌: acts [1, 2, 3], `HERO_WEIGHT`, `hero`, `requires: withHero(id)`, 3 / 5 sentences, one free choice (20 / 30 gold), one risk / reward (50%), hints that name the hero, no named level-up, no act-4 word; her master has no name and no pronoun; Hjalmar is not named in his. The pronoun comment above the hero events now lists Priscilla. |
+| `js/data/bosses/gardener.js` / `galbraith.js` / `coven.js` (Granny Gristle) / `league.js` | one named line per new hero: the Gardener's two, Galbraith's two, Granny's two, Kelek's Priscilla line, Warduke's Master Dorkhai line (addenda §20.4). |
+| `js/data/narrator.js` | verified, not edited (below). |
+| `tests/content/svammiel_lines.js` | `ROSTER` + `priscilla: 'Priscilla', dorkhai: 'Master Dorkhai'`; `RESERVED` + both kits' reserved names (addenda §20.5); the count lint + `twenty-one|twenty-two`; `SVAM_JOKES.priscilla` / `.dorkhai` (the act-4 villains never retell Svammiel's roasts). |
+| `tests/content/narrative.js` | `HERO_EVENTS`, `HERO_NAMES` (`priscilla: 'Priscilla'`, `dorkhai: 'Master Dorkhai'`), `H21_ONE_EVENT_HEROES` (joined to the one-event check), the two events' outcome checkers (`SPEC`), `COUNT_WORDS` + `twenty-one|twenty-two`. `SHE` already had `priscilla` (the contract's). |
+| `tests/content/boss_goats.js` | `ROSTER` + the two; the HERO-7 joke split for both (below). `SHE` already had `priscilla`. |
+| `tests/content/boss_svammiel.js` | two exact-line asserts for the named barks, plus "exactly one named bark names <name>" (the `ROSTER22` lines are the contract's / integrator's, untouched). |
+| `tests/content/boss_{gardener,league,galbraith,coven}.js` | the NAMES / ROSTER maps + the two; the gardener `heroWords` regex + `Priscilla|Master|Dorkhai`. |
+
+### The joke split (`boss_goats: QA voice-8 / HERO-7`)
+Asserted both ways (present in its owner's pool, absent from the other's). Svammiel's roasts keep the gold stars, the
+hat, the jar, "eat apprentices" and the armies (Priscilla); the notice board, jurisdiction, the grey hair and "the final
+one" (Master Dorkhai). The goats' bars and closers keep the paper bird, the unpaid intern, the newt / sheep, "fetch is a
+beat", the C-minus / "see me" (Priscilla); the wax, "seasoned", the second look, the forms and "clock out" (Master
+Dorkhai). Comebacks stay outside the split, as before.
+
+### Text rules (checked by hand and by the suites)
+- Priscilla she/her everywhere; her master is always lower-case "master", never named, never given a pronoun ("her
+  master", "Priscilla's master", "My master's notes"). No line says or implies Master Dorkhai is her master.
+- Master Dorkhai he/him; every line names him "Master Dorkhai" or "Dorkhai" (both are party-filter name words); no
+  "apprentice / student / pupil / teacher / my master" in his lines. The other hero in his event is named and never
+  given a pronoun.
+- Goblins are a people: the goats' "Why is the goblin taking notes?" (the addendum's banter) is a homework joke. No line
+  jokes about her size or her being a goblin.
+- No line names another hero (the party-filter lints in svammiel_lines, boss_goats and the four boss suites); no line
+  names the two new heroes together (D11 lifts that only inside their own files).
+- "Master" elsewhere: Marbles' downed bark "Zzz... five more minutes, Master..." now plays only with Master Dorkhai in
+  the fight (accepted, plan D7; Marbles' file is frozen). Svammiel's game-side Master Die texts (the cheat's own
+  `counter` field at `svammiel.js:701`, banners, logs, the object name) are not party-filtered and stay; the cameo plays
+  the `svam_counter_svam_retcon` pool line, which is reworded.
+
+### narrator.js tips (verified, no edit)
+Both addenda's hero defs carry `flags: {}`: no hop, not immovable, no `consumableSlots`. "Professor Marbles, Betty and
+Hjalmar hop up 2 levels…", "Slate is immovable…" and the pocket tip stay true. Neither hero has summons, so the summon
+tips are unchanged. The hero files were still stubs at this run: their reviewers re-check the flags once they land.
+
+### Deviations
+- **Galbraith's Priscilla line**: the addendum's "An apprentice, Priscilla? I GRADE apprentices. You fail." opens with
+  the same three words as Svammiel's roast "An APPRENTICE, Priscilla? I eat apprentices…", and the h19 review suite
+  (`svammiel_lines: h19 review`) forbids a villain's named line from borrowing Svammiel's opening words. One word added:
+  "Just an apprentice, Priscilla? I GRADE apprentices. You fail." (61 characters).
+- **League**: addendum-dorkhai gives "The League has a union, Master Dorkhai. You're not in it." to "any member, he".
+  Warduke says it (the League's professional, as with Phat Gus's snack policy). Kelek says Priscilla's line, as the
+  addendum names him.
+- **`SPLIT.dorkhai` without "applicants"**: addendum-dorkhai §18 lists it on the goats' side, but it is in his own
+  comeback (`rap_back_dorkhai`), and the split compares Svammiel's roasts with the goats' bars and closers only.
+- **`SPLIT.priscilla` without "errands"**: Svammiel's "your master sends you on errands?" and the goats' "running errands
+  for a letter?" both say it (both verbatim). Svammiel keeps "armies", the half §20.3 gives him ("errands vs armies").
+- **The two events' checkers (`SPEC`)** are beyond the grant's list, but every event needs one, as before. The "Post the
+  jobs" checker asserts that the upgrade goes to a hero other than Master Dorkhai (unless he is alone) and that the
+  outcome names that hero.
+- **`boss_svammiel`**: besides the exact lines, each new hero's name appears in exactly one named bark.
+
+### Requests
+- **h21 integrator**: nothing of mine waits on the hero files. Once `priscilla` and `dorkhai` register, the coverage
+  loops (svammiel_lines, boss_svammiel's one-named-line loop and `ROSTER22`, boss_goats' voice, the narrative stand-ins)
+  read the registered names, which must match the lists here ("Priscilla", "Master Dorkhai"); then `PENDING_HEROES = []`.
+- **h21 integrator (DESIGN §11)**: the classic events now number 41 (24 hero events + 17 generic), as the contract wrote.
+- **HERO-DORKHAI**: the name stays `'Master Dorkhai'` (every list here and the Svammiel named bark use it).
+
+### Runs
+All on a tree where neither hero file registers yet (the coverage loops play them with fixture stand-ins under their
+real names):
+- `tools/test.sh "suite=svammiel_lines&isolate=svammiel,heroes/"`: 12 suites, 4973 assertions; the h19 review suite skips
+  with its old isolation assert (no villain or goats file in this isolate). With `,goats,gardener,galbraith,coven,league`
+  added: PASS, 12 suites, 5096 assertions, 0 failures (the SVAM_JOKES / opener check over the new named lines included).
+- `tools/test.sh "suite=narrative&isolate=events,narrator,narrative,heroes/"`: PASS, 17 suites, 16894 assertions (the
+  hero events: 169 resolutions, 92 branches).
+- `tools/test.sh "suite=boss_goats&isolate=goats,heroes/,svammiel"`: PASS, 20 suites, 766 assertions (HERO-7: 50).
+- `tools/test.sh "suite=boss_svammiel&isolate=svammiel,heroes/"`: PASS, 26 suites (3 skips as before), 736 assertions.
+- `boss_{gardener,galbraith,coven,league}` (isolate `<boss>,heroes/`): PASS, 451 / 391 / 702 / 1227 assertions.
+- Full `bash tools/test.sh`: **PASS — 1420 suites, 180118 assertions, 0 failures**, missing scripts none, 0 "Error in"
+  lines (`.tmp/h21/voice/full_test.txt`).
+
+### Review (h21) — review:shared, Nov 24
+
+Adversarial pass over the voice cluster with all 22 heroes registered (both hero files have landed; the coverage loops
+read the real defs, `heroes roasted: 11 of 22` in the cameo run). Request.md re-read at the start and the end.
+
+**Read aloud** (every new line: 12 roasts, 6 comebacks, 2 twist reactions, 2 named barks, 16 goat bars / closers /
+comebacks, 1 banter, 2 events, 8 optional named lines): affectionate, short, exact names ("Priscilla"; "Master Dorkhai"
+/ "Dorkhai"), she/her for Priscilla, her master always lower-case, nameless and pronoun-free, Master Dorkhai's comebacks
+name nobody, no line names an absent hero or the two new heroes together, no goat line pairs Master Dorkhai with
+Hjalmar, original bars with no dialect markers, no contempt for goblins (the banter is a homework joke). The retcon
+counter reword is in.
+
+**Fixed**
+- **Priscilla's comeback to Svammiel** "Hold still. I need two feathers. It's for school." → **"Hold still. I need a
+  corner of your wing. It's for school."** Svammiel's wings are graph paper (the status Wings (Graph Paper), Zarathor's
+  and Syllamin's comebacks); feathers contradicted the canon of his own fight. Same errand joke, same catchphrase.
+- **New suite** `svammiel_lines: h21 review — the shared lines for Priscilla and Master Dorkhai …` (208 assertions):
+  every text of the cluster about the two (Svammiel's pools and named barks, the goats' bars and banter, the four act-4
+  villains' named lines, both events' title / text / labels / hints / outcome literals): no capital "Master" in a
+  Priscilla line, no pronoun in a sentence about her master, the two never named together (D11), no Hjalmar in a
+  Master Dorkhai line (D12), no feathers on Svammiel. Mutation-checked in place and restored at once: "two feathers"
+  and "her Master pays 60 gold, he says" each fail it.
+
+**Checked, no change**
+- D7: the party filter is case-sensitive (`actions.js` `heroNameTests`), so lower-case "master" never
+  mutes a line; the only capital "Master" outside Dorkhai's own file and the Dorkhai lines is Svammiel's game-side
+  Master Die text (not filtered) and Marbles' accepted downed bark.
+- Twist reactions: only one hero reacts per twist (`svammiel.js` `twistExtras`), so "A new boss? …" (Sparrow, Phat
+  Gus, Master Dorkhai) never plays twice in a row.
+- Events: the stand-in convention (the hero's own pronoun even for a stand-in) matches every older hero event; hints
+  match the outcomes (the `SPEC` checkers resolve both branches).
+- narrator.js: both registered defs carry `flags: {}` (no hop, not immovable, no `consumableSlots`): every tip stays true.
+- The owners' requests in this cluster: SEATS' "the four boss voice suites fail while the heroes are unregistered" is
+  resolved (isolate `gardener,league,galbraith,coven` with no hero file: PASS, 71 suites, 2737 assertions); the
+  contract's "`twenty-one|twenty-two` in COUNT_WORDS" is in both lints.
+
+**Left as written (judgement calls, not defects)**: five act-4 lines about Priscilla open on "apprentice" (Svammiel,
+Galbraith, Kelek, the Gardener, the goats), each in its speaker's frame; Granny's two lines share "Granny has a little
+… for you" (only one plays per fight); the goats' jerky couplet ends weakly ("and that's getting cold") — verbatim from
+the addendum.
+
+**Runs**: voice suites with the full registry (`svammiel_lines, boss_svammiel, boss_goats, narrative` + the four boss
+suites): PASS, 146 suites, 26861 assertions; a partial registry (`heroes/priscilla,heroes/hjalmar` only): PASS, 75
+suites; `svammiel_lines` with the new suite: PASS, 13 suites, 5306 assertions.
+
+**Sanity sim** (`tools/sim.sh "debug=1&healers=ellaria,josiah,valdris&raw=1&seeds=100&from=91800"`, normal, 4 acts, 22
+heroes): 22/100 four-act wins (CI 15-31%), act 3 cleared 30%, doors 98% (142/145), Svammiel 22/27, 0 timeouts, 0 stalled
+runs, 0 errors, 0 DD.warn. Per-hero shares are n ≈ 18 each (noise): Priscilla 42% (19 runs), Master Dorkhai 6% (18 runs),
+passed to h21:balance as a watch item. **Full `bash tools/test.sh`: PASS — 1502 suites, 188443 assertions, 0 failures, 0
+"Error in" lines.**
+
+**For the integrator (DESIGN §6.1, not this cluster's file)**: the Priscilla bullet ends "her sidequest vs Master
+Dorkhai's quests"; the two-verbs wording is "her sidequests vs his jobs" (as the "Quests (h21)" bullet says).

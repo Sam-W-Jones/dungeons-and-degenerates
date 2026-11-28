@@ -22,10 +22,12 @@
   // v2: the heroes, all available from the start (DESIGN §3, user request), and the user's pronouns (SHE, the rest he).
   // V3: the roster itself is the registry (realHeroes()); the integrator adds a new hero here once he or she is
   // registered: Benedick, the 17th (he, the user, Nov 12); h19: Rasma, Biz and Phat Gus, the 18th-20th (all he/him, the
-  // user, Nov 18), added once all three registered (an unregistered id here skips the whole cross-content suite)
+  // user, Nov 18), added once all three registered (an unregistered id here skips the whole cross-content suite); h21:
+  // Priscilla (she/her) and Master Dorkhai (he/him), the 21st and 22nd (the user, Nov 19), added once both registered
   const ALL = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'sparrow', 'corelos', 'slate', 'buga',
-    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'benedick', 'rasma', 'biz', 'gus'];
-  const SHE = { ellaria: 1, sparrow: 1, kiri: 1 };
+    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'benedick', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai'];
+  // h21 (plan D6, D8): Priscilla is she/her (the user, Nov 19); keyed, so harmless before she registers
+  const SHE = { ellaria: 1, sparrow: 1, kiri: 1, priscilla: 1 };
   // h19 (plan D8): Biz's two constructs have no stated pronoun ("it" or none, never he / she, the user, Nov 18)
   const CONSTRUCTS = { biz: ['biz_hjalmarino', 'biz_spooder'] };
   function fullRoster() { return ALL.every(function (id) { return !!DD.getHero(id); }); }
@@ -47,7 +49,7 @@
     t.ok(REAL.length >= ALL.length && ALL.every(function (id) { return REAL.indexOf(id) >= 0; }), REAL.length + ' real heroes in the registry, every hero of the pronoun list among them');
     const unlisted = REAL.filter(function (id) { return ALL.indexOf(id) < 0; });
     if (unlisted.length) t.log('registered heroes not yet in the pronoun list ALL (integrator): ' + unlisted.join(', '));
-    t.log(REAL.length + ' heroes in the registry (20 with the full h19 content): ' + REAL.join(', '));
+    t.log(REAL.length + ' heroes in the registry (22 with the full h21 content): ' + REAL.join(', '));
     vals(DD.defs.items).forEach(function (it) { if (it.hero) t.ok(!!DD.getHero(it.hero), it.id + ': hero item names an existing hero'); });
     const encs = vals(DD.defs.encounters).filter(function (e) { return !isTest(e.id); });
     ['grimble', 'rat_king', 'lichtenstein', 'dr_iris', 'dungeon_master'].forEach(function (b) {
@@ -131,6 +133,8 @@
     // is still waiting for is logged, not failed (any other unknown hero id still fails: a typo). Benedick has landed.
     // h19 (plan D5 / D6): the voice owner landed Rasma's, Biz's and Phat Gus's events from day one; all three hero files
     // have registered, so the list is empty again (a future hero's id goes here while his event lands first)
+    // h21 (plan D5 / D6): H21-VOICE lands Priscilla's and Master Dorkhai's events before their hero files; the h21
+    // integrator emptied this list once both had registered
     const PENDING_HEROES = [];
     evs.forEach(function (e) {
       if (!e.hero) return;
@@ -162,7 +166,12 @@
       vals(DD.defs.items).filter(function (it) { return it.hero === id; }).forEach(function (it) { walkStr({ name: it.name, desc: it.desc, flavor: it.flavor }, id, it.id, 0); });
     });
     walkStr(DD.defs.narration, null, 'narration', 0);
-    const HE = /\b(he|him|his|himself)\b/i, SHE_RE = /\b(she|her|hers|herself)\b/i;
+    // h21: the pools that live outside the barks (both sides of the Hjalmar exchanges; her master's notes and the
+    // goblin-foe lines): a sentence naming exactly one hero keeps that hero's pronouns (no owner: nameless lines skip)
+    if (DD.Dorkhai && DD.Dorkhai.HJ) walkStr(DD.Dorkhai.HJ, null, 'DD.Dorkhai.HJ', 0);
+    if (DD.Priscilla) walkStr({ replies: DD.Priscilla.REPLIES, early: DD.Priscilla.EARLY, fails: DD.Priscilla.FAILS, ps: DD.Priscilla.PS,
+      blank: DD.Priscilla.BLANK_NOTE, goblins: DD.Priscilla.GOBLIN_LINES, grimble: DD.Priscilla.GRIMBLE_LINE, bosses: DD.Priscilla.BOSS_NOTES }, null, 'DD.Priscilla', 0);
+    const HE =/\b(he|him|his|himself)\b/i, SHE_RE = /\b(she|her|hers|herself)\b/i;
     let checked = 0;
     strings.forEach(function (x) {
       String(x.s).split(/(?<=[.!?…])\s+|\n/).forEach(function (sent) {
@@ -998,10 +1007,69 @@
     }
     // V3's party, then h19's (plan §2.3): Biz (two summons on his turn, the Hjalmar gag with Hjalmar there) and Phat Gus
     // (cosmetic whispers on every meal), each fight played twice with every cosmetic pool it can draw from grown by a line
+    // h21 (plan §2.3): the third party, Priscilla, Master Dorkhai, Hjalmar and Betty (her errand, his jobs and seals, the
+    // Hjalmar exchanges, Betty's Nibble), with her master's replies, the red ink, the P.S. lines, the goblin-foe lines
+    // and both sides of every Hjalmar exchange grown too; her drawn errand and every quest record must not move
     const PARTIES = [{ tag: 'v3', seed: 'int-determinism', party: fill(['betty', 'kiri', 'benedick', 'josiah']) },
       { tag: 'h19', seed: 'int-determinism-h19', party: fill(['biz', 'gus', 'hjalmar', 'josiah']) }];
+    const H21 = !!(DD.getHero('priscilla') && DD.getHero('dorkhai') && DD.Priscilla && DD.Dorkhai);
+    if (H21) PARTIES.push({ tag: 'h21', seed: 'int-determinism-h21', party: fill(['priscilla', 'dorkhai', 'hjalmar', 'betty']) });
     const lane = act4Encounters().filter(function (e) { return e.gauntlet && e.gauntlet.lane === 'goats'; }).length ? 'goats' : (act4Encounters().filter(function (e) { return e.gauntlet; })[0] || { gauntlet: {} }).gauntlet.lane;
     let party = PARTIES[0].party, runSeed = PARTIES[0].seed;
+    let lastLog = null;
+    /** h21: the quest records a fight left (kinds, statuses, def-id claimants, progress: unit ids differ between plays). */
+    function questPrint(cs) {
+      if (!DD.Quests || DD.Quests.stub) return '';
+      return DD.Quests.report(cs).records.map(function (r) { return [r.kind, r.status, r.holder, r.claimant, r.have + '/' + r.need].join(':'); }).join(' ');
+    }
+    /** h21: her drawn errand (the one quest draw on state.rng), or '' without her. */
+    function errandOf(cs) {
+      const p = cs.units.filter(function (u) { return u.defId === 'priscilla'; })[0];
+      const q = p && DD.Priscilla ? DD.Priscilla.recordOf(p, cs) : null;
+      return q ? q.kind + ' need ' + q.need : '';
+    }
+    /** h21: every literal fragment (≥ 10 characters between {placeholders}) of the cosmetic pools, to mask log lines. */
+    let FRAGS = [];
+    function collectFrags() {
+      const out = [];
+      function add(s) {
+        if (typeof s !== 'string') return;
+        // a couplet is 'bar one|bar two' (the goats): each bar is its own log line
+        s.split('|').forEach(function (part) {
+          const best = part.split(/\{[^}]*\}/).sort(function (x, y) { return y.length - x.length; })[0] || '';
+          if (best.trim().length >= 10) out.push(best.trim());
+          // a short line ("IT'S ON!") is masked only as a whole quoted speech: "<line>"
+          else if (best.trim().length >= 3 && part.indexOf('{') < 0) out.push('"' + best.trim() + '"');
+        });
+      }
+      function deep(o, d) {
+        if (d > 6 || o === null || o === undefined) return;
+        if (typeof o === 'string') { add(o); return; }
+        if (typeof o === 'object') Object.keys(o).forEach(function (k) { deep(o[k], d + 1); });
+      }
+      deep(DD.defs.narration, 0);
+      vals(DD.defs.heroes).forEach(function (h) { deep(h.barks, 0); });
+      vals(DD.defs.summons).forEach(function (sd) { deep(sd.barks, 0); });
+      vals(DD.defs.enemies).forEach(function (e) { deep(e.barks, 0); deep(e.named, 0); });
+      if (DD.Priscilla) deep([DD.Priscilla.GOBLIN_LINES, DD.Priscilla.GRIMBLE_LINE, DD.Priscilla.REPLIES, DD.Priscilla.EARLY, DD.Priscilla.FAILS, DD.Priscilla.PS], 0);
+      if (DD.Dorkhai) deep(DD.Dorkhai.HJ, 0);
+      if (DD.Gus) deep(DD.Gus.WHISPERS, 0);
+      if (DD.Biz) deep(DD.Biz.TIN_LINES, 0);
+      if (DD.Goats) deep(DD.Goats, 0);
+      // a literal cosmetic log line outside any pool (dorkhai.js: 30% on DD.rng with the Admin Fee)
+      out.push('The guild keeps ten percent. Of the glory.');
+      return out;
+    }
+    /** h21: the log without its cosmetic lines (the narrator's and the cameos', any line holding a pool fragment: whether a line
+     *  plays at all is a cosmetic DD.rng roll too): round · cls · text. */
+    function maskedLog(cs) {
+      return cs.log.filter(function (e) {
+        return !(e.cls === 'cameo' || e.cls === 'narrator' || /\b[Aa]n extra\b/.test(e.text) || FRAGS.some(function (f) { return e.text.indexOf(f) >= 0; }));
+      }).map(function (e) {
+        // an object break ends on a cosmetic quip (actions.js BREAK_QUIPS / SPELL_BREAK_QUIPS, DD.rng): keep the numbers
+        return e.round + '·' + e.cls + '·' + e.text.replace(/(: \d+ damage)\. .+$/, '$1.');
+      });
+    }
     /** One act-4 door fought by AutoPlay from a fresh run; returns what the mechanics left behind. */
     function play() {
       DD.Meta.reset(false);
@@ -1017,14 +1085,44 @@
       }
       const cs = DD.Combat.state;
       if (!cs || !cs.encounter || !cs.encounter.gauntlet) return null;
+      const errand = errandOf(cs);
       DD.AutoPlay.runBattle(40);
       if (DD.FX.flush) DD.FX.flush();
-      return {
+      lastLog = maskedLog(cs);
+      const out = {
         enc: cs.encounter.id, result: cs.result || 'open', round: cs.round, rng: cs.rng.getState(), hype: cs.hype,
         units: cs.units.map(function (u) { return [u.defId, u.hp, u.x, u.y, !!u.dead, !!u.downed].join(':'); }).join(' '),
         cheats: cs.rules.filter(function (r) { return r.cheat; }).map(function (r) { return r.id; }).join(','),
         cameos: (cs.stats && cs.stats.cameos) || 0,
         bots: cs.units.filter(function (u) { return u.kind === 'summon' && CONSTRUCTS.biz.indexOf(u.defId) >= 0; }).length,
+      };
+      if (party.indexOf('priscilla') >= 0 || party.indexOf('dorkhai') >= 0) { out.errand = errand; out.quests = questPrint(cs); }
+      return out;
+    }
+    /** h21: a classic act-1 goblin fight (the goblin-foe gag's home) from a real encounter, AutoPlay to the end. */
+    function playClassic(encId, seed) {
+      const enc = DD.getEncounter(encId);
+      if (!enc || !DD.Encounter) return null;
+      const rhs = party.map(function (id) {
+        const h = DD.getHero(id);
+        return DD.Combat.makeRunHero({ id: id, level: 3, skills: h.startingSkills.map(function (sid) { return { id: sid, level: 2 }; }) });
+      });
+      const setup = DD.Encounter.build(enc, rhs, { rng: DD.RNG('int-h21-classic:' + seed), difficulty: 'normal', act: enc.act });
+      DD.Combat.start(setup, { seed: seed, headless: true, difficulty: 'normal', kind: enc.kind });
+      const cs = DD.Combat.state;
+      const errand = errandOf(cs);
+      const barks = [], bark0 = DD.Act.bark;
+      DD.Act.bark = function (u, line) { if (u && u.side === 'enemy' && typeof line === 'string') barks.push(line); return bark0.apply(this, arguments); };
+      let r = null;
+      try { r = DD.AutoPlay.runBattle(30); } finally { DD.Act.bark = bark0; }
+      if (DD.FX.flush) DD.FX.flush();
+      lastLog = maskedLog(cs);
+      const goblinLines = (DD.Priscilla.GOBLIN_LINES || []).concat([DD.Priscilla.GRIMBLE_LINE]);
+      return {
+        enc: encId, result: (r && r.result) || cs.result || 'open', round: cs.round, rng: cs.rng.getState(), hype: cs.hype,
+        units: cs.units.map(function (u) { return [u.defId, u.hp, u.x, u.y, !!u.dead, !!u.downed].join(':'); }).join(' '),
+        errand: errand, quests: questPrint(cs),
+        gag: barks.filter(function (l) { return goblinLines.indexOf(l) >= 0 || /extra goblin line/.test(l); }).length,
       };
     }
     /** Push a line onto an array pool; the undo pops it. */
@@ -1033,12 +1131,41 @@
       arr.push(line);
       added.push(function () { arr.pop(); });
     }
+    /** h21: two masked logs agree line for line; a mismatch names the first differing line of each. */
+    function sameLog(t, got, want, msg) {
+      let i = 0;
+      while (i < Math.max(got.length, want.length) && got[i] === want[i]) i++;
+      const same = i === got.length && i === want.length;
+      t.ok(same, msg + (same ? '' : ': first difference at line ' + i + ': "' + want[i] + '" → "' + got[i] + '"'));
+    }
+    /** h21: the party's barks, the summons', her master's replies / red ink / P.S. / goblin-foe lines, every HJ exchange. */
+    function growH21(added) {
+      party.forEach(function (id) { const h = DD.getHero(id); Object.keys(h.barks || {}).forEach(function (k) { grow(h.barks[k], 'An extra hero bark (' + k + ').', added); }); });
+      vals(DD.defs.summons).forEach(function (sd) { Object.keys(sd.barks || {}).forEach(function (k) { grow(sd.barks[k], 'An extra beep (' + k + ').', added); }); });
+      const P = DD.Priscilla;
+      grow(P.GOBLIN_LINES, 'An extra goblin line, for the determinism check.', added);
+      grow(P.REPLIES, 'An extra reply from her master. Gold star.', added);
+      grow(P.FAILS, 'An extra red-ink note.', added);
+      if (P.PS && typeof P.PS === 'object') {
+        Object.keys(P.PS).forEach(function (k) {
+          const was = P.PS[k];
+          P.PS[k] = was + ' (An extra P.S.)';
+          added.push(function () { P.PS[k] = was; });
+        });
+      }
+      Object.keys(DD.Dorkhai.HJ || {}).forEach(function (k) {
+        grow(DD.Dorkhai.HJ[k], [['D', 'An extra exchange line, Hjalmar.'], ['H', 'An extra exchange reply!']], added);
+      });
+    }
+    FRAGS = collectFrags();
     runLab(function () {
       withActs(Math.max(A4, DD.finalAct()), function () {
         PARTIES.forEach(function (P) {
           party = P.party;
           runSeed = P.seed;
           const label = P.tag + ' [' + party.join(',') + ']';
+          // h21: both plays start from the same cosmetic RNG state, so only the grown pools' picks can differ
+          const cos0 = DD.rng.getState();
           const a = play();
           if (!t.ok(!!a, label + ': premise: the ' + lane + ' door was fought (' + (a && a.enc) + ', ' + (a && a.result) + ' in round ' + (a && a.round) + ')')) return;
           // add a line to every cosmetic pool the fight can draw from: Svammiel's pools, the goats' bars, every act-4 bark;
@@ -1058,11 +1185,37 @@
             if (DD.Gus) grow(DD.Gus.WHISPERS, '...an extra whisper...', added);
             if (DD.Biz) grow(DD.Biz.TIN_LINES, 'An extra tin-double line.', added);
           }
+          if (P.tag === 'h21') growH21(added);
+          const logA = lastLog;
           let b = null;
+          if (P.tag === 'h21') DD.rng.setState(cos0);
           try { b = play(); } finally { added.forEach(function (undo) { undo(); }); }
-          t.ok(added.length > 50, label + ': ' + added.length + ' cosmetic pools got an extra line (' + (added.length - before) + ' of them the party\'s, the summons\' and the h19 pools)');
-          t.eq(JSON.stringify(b), JSON.stringify(a), label + ': the same fight, bit for bit: the result, round, combat RNG state, Hype, every unit\'s HP and tile, the cheats');
+          t.ok(added.length > 50, label + ': ' + added.length + ' cosmetic pools got an extra line (' + (added.length - before) + ' of them the party\'s, the summons\' and the h19 / h21 pools)');
+          t.eq(JSON.stringify(b), JSON.stringify(a), label + ': the same fight, bit for bit: the result, round, combat RNG state, Hype, every unit\'s HP and tile, the cheats' + (a.quests !== undefined ? ', her drawn errand and every quest record' : ''));
           t.ok(a.cameos > 0, label + ': Svammiel\'s cameo played in it (' + a.cameos + ' lines)');
+          if (P.tag === 'h21') {
+            sameLog(t, lastLog, logA, label + ': the same log, line for line (' + logA.length + ' mechanics lines; cosmetic lines left out)');
+            t.ok(!!a.errand, label + ': her errand was drawn at the door (' + a.errand + ')');
+            t.log(label + ': ' + a.enc + ' ' + a.result + ' in round ' + a.round + ' · errand ' + a.errand + ' · quests ' + a.quests);
+            // the classic act-1 goblin fight: the goblin-foe gag's home (it never plays behind the act-4 doors)
+            const classic = function () { return playClassic('a1_goblin_ambush', 21021); };
+            const cos1 = DD.rng.getState();
+            const ca = classic();
+            if (t.ok(!!ca, label + ': premise: a1_goblin_ambush was fought (' + (ca && ca.result) + ' in round ' + (ca && ca.round) + ')')) {
+              const clogA = lastLog;
+              const more = [];
+              growH21(more);
+              let cb = null;
+              DD.rng.setState(cos1);
+              try { cb = classic(); } finally { more.forEach(function (undo) { undo(); }); }
+              const gags = [ca.gag, cb && cb.gag];
+              delete ca.gag;
+              if (cb) delete cb.gag;
+              t.eq(JSON.stringify(cb), JSON.stringify(ca), label + ' · a1_goblin_ambush: the same fight with ' + more.length + ' grown pools: result, round, RNG, Hype, units, her errand, every record');
+              sameLog(t, lastLog, clogA, label + ' · a1_goblin_ambush: the same log, line for line (' + clogA.length + ' mechanics lines; cosmetic lines left out)');
+              t.log(label + ' · a1_goblin_ambush: ' + ca.result + ' in round ' + ca.round + ' · errand ' + ca.errand + ' · goblin-foe lines barked ' + gags.join(' / ') + ' · quests ' + ca.quests);
+            }
+          }
           if (P.tag === 'h19') {
             t.ok(party.indexOf('biz') < 0 || a.units.indexOf(CONSTRUCTS.biz[0]) >= 0 || a.units.indexOf(CONSTRUCTS.biz[1]) >= 0,
               label + ': Biz\'s robots were on the board (' + a.bots + ' standing or scrapped at the end)');
@@ -1120,7 +1273,8 @@
     t.ok(!DD.getSkill(KEY) && !DD.getSkill(LAST) && !DD.getSkill(OTHER), 'the temporary test_ skills are gone');
     // the protected set of the 17 shipped heroes (logged, not pinned): the forgetWarning rule adds none of theirs, since
     // today only Basanos's Transform and Benedick's shell carry a warning and both are tagged 'shapeshift'
-    const NEW = ['rasma', 'biz', 'gus'];
+    // h21: Priscilla and Master Dorkhai join the logged new kits (the "17" stay v3's seventeen)
+    const NEW = ['rasma', 'biz', 'gus', 'priscilla', 'dorkhai'];
     const shipped = ALL.filter(function (id) { return NEW.indexOf(id) < 0 && !!DD.getHero(id); });
     const byTag = [], byWarn = [], added = [];
     shipped.forEach(function (hid) {
@@ -1168,6 +1322,23 @@
     if (DD.getHero('gus')) {
       const g = DD.getHero('gus');
       t.eq(g.skillPool.filter(function (id) { return S.isProtected(id, { id: 'gus', level: 1, skills: [{ id: id, level: 1 }] }); }).join(','), '', 'Phat Gus: no protected skill (nothing for the sim to keep)');
+    }
+    // h21 integrator (plan §2.3): LOGGED, never pinned (their owners and balance may move them): Mage Hand-Me-Down's
+    // string warning keeps it in any socket; Master Dorkhai's job skills speak only while one is his LAST job skill
+    if (DD.getHero('priscilla') && DD.getSkill('pri_hand')) {
+      const rh = { id: 'priscilla', level: 1, skills: [{ id: 'pri_hand', level: 1 }] };
+      t.log('priscilla: Mage Hand-Me-Down\'s forgetWarning "' + String(DD.resolve(DD.getSkill('pri_hand').forgetWarning, null, rh, '')) + '" · protected ' + S.isProtected('pri_hand', rh));
+    }
+    if (DD.getHero('dorkhai') && DD.Dorkhai && Array.isArray(DD.Dorkhai.JOB_SKILLS)) {
+      const JOBS = DD.Dorkhai.JOB_SKILLS.filter(function (id) { return !!DD.getSkill(id); });
+      const lone = JOBS.map(function (id) {
+        const rh = { id: 'dorkhai', level: 1, skills: [{ id: id, level: 1 }, { id: 'dor_old_habits', level: 1 }] };
+        return id + (S.warns(id, rh) ? ' speaks' : ' silent');
+      });
+      const pair = JOBS.length >= 2 ? { id: 'dorkhai', level: 1, skills: [{ id: JOBS[0], level: 1 }, { id: JOBS[1], level: 1 }] } : null;
+      t.log('dorkhai: ' + JOBS.length + ' job skills; as his only job skill: ' + lone.join(', ') +
+        (pair ? '; with ' + JOBS[0] + ' + ' + JOBS[1] + ' socketed: ' + (S.warns(JOBS[0], pair) || S.warns(JOBS[1], pair) ? 'a warning speaks' : 'both silent') : '') +
+        ' · "' + String(DD.resolve(DD.getSkill(JOBS[0]).forgetWarning, null, { skills: [{ id: JOBS[0] }] }, '')) + '"');
     }
     // review-contract (h19): the report's keep count names both kinds (the counter is still G.shapeshiftKept)
     if (typeof S.reportText === 'function' && typeof S.tally === 'function') {
@@ -1306,5 +1477,258 @@
     // h19:gate: match the skill's own name; the narrator's cosmetic signature pool (DD.rng) has an "unleashes" line too
     const line = DD.Combat.state.log.slice(n0).filter(function (l) { return l.text.indexOf(' unleashes ' + def.name) >= 0; })[0];
     t.ok(ok && !!line && line.text === a.biz.name + ' unleashes ' + def.name && !/!!/.test(line.text), 'logged "' + (line && line.text) + '"');
+  });
+})();
+
+// h21 (plan .tmp/h21/plan.md §2.3; addendum-quests §15.4): Priscilla's sidequests and Master Dorkhai's jobs together on
+// the ONE quest piece, with the cast their interplay rules name (Betty, Ellaria's corgis, Hjalmar). Real kits; each
+// scenario is its own sandbox and skips when a file it needs is not loaded (isolated runs).
+(function () {
+  'use strict';
+  const T = window.DD_TEST;
+  const DD = window.DD;
+  if (!T || !DD) return;
+  const A = function () { return DD.Act; };
+  const Q = function () { return DD.Quests; };
+  const S = function () { return DD.Combat.state; };
+
+  function ready(t, more) {
+    const ids = ['priscilla', 'dorkhai'].concat(more || []);
+    const miss = ids.filter(function (id) { return !DD.getHero(id); });
+    if (miss.length || !DD.Priscilla || !DD.Dorkhai || !DD.Quests || DD.Quests.stub || !DD.getEnemy('test_grunt') ||
+      !DD.getQuestKind('pri_q_corpses') || !DD.getQuestKind('dor_q_bounty')) {
+      t.skip('needs ' + (miss.join(', ') || 'the quest kinds and tests/fixtures.js') + ' (isolated run)');
+      return false;
+    }
+    return true;
+  }
+  /** A sandbox with her errand pinned (Corpses unless cfg.errand); it ends once no foe stands. */
+  function fight(cfg) {
+    DD.Priscilla.force(cfg.errand || 'pri_q_corpses');
+    try {
+      DD.Combat.sandbox(Object.assign({
+        w: 10, h: 10, seed: cfg.seed || 'int-h21', enemyAi: false, cameo: false, enemies: [],
+        objective: { type: 'custom', text: 'h21 together' },
+        encounter: { id: 'int_h21_arena', checkObjective: function (s) {
+          return s.units.some(function (u) { return u.side === 'enemy' && !u.dead && !u.downed; }) ? null : 'victory';
+        } },
+      }, cfg, { heroes: (cfg.heroes || []).map(function (h) { return Object.assign({ level: 1, skills: [] }, h); }) }));
+    } finally { DD.Priscilla.force(null); }
+    return S();
+  }
+  function hero(defId) { return S().units.filter(function (u) { return u.defId === defId && u.kind === 'hero'; })[0] || null; }
+  function foes() { return S().units.filter(function (u) { return u.side === 'enemy'; }); }
+  function specimens() { return S().grid.tiles.filter(function (tl) { return tl.obj && tl.obj.id === 'pri_specimen'; }); }
+  function slotOf(u, id) {
+    let sl = (u.skills || []).filter(function (x) { return x.id === id; })[0];
+    if (!sl) { sl = A().makeSlot(id, 1); u.skills.push(sl); }
+    return sl;
+  }
+  /** Master Dorkhai posts a job with a skill of his (AP topped up, cooldowns reset: the post itself is what's tested). */
+  function post(t, d, id, target) {
+    d.ap = 9;
+    A().resetCooldowns(d);
+    const sl = slotOf(d, id), why = DD.Combat.canUse(d, sl);
+    const ok = why === true && DD.Combat.useSkill(d, sl, target.x, target.y);
+    t.ok(ok, 'Master Dorkhai posts ' + id + ' on ' + target.name + (why === true ? '' : ' (' + why + ')'));
+    return ok;
+  }
+  function use(t, u, sl, target, label) {
+    const why = sl ? DD.Combat.canUse(u, sl) : 'no slot';
+    const ok = why === true && DD.Combat.useSkill(u, sl, target.x, target.y);
+    t.ok(ok, label + (why === true ? '' : ' (' + why + ')'));
+    return ok;
+  }
+  /** Every real lift:* heal while fn runs, as "via>defId +n". */
+  function lifts(fn) {
+    const list = [], orig = A().heal;
+    A().heal = function (src, target, n, opts) {
+      const got = orig.apply(this, arguments);
+      if (!A().simulating && opts && /^lift:/.test(String(opts.via))) list.push(String(opts.via) + '>' + (target && target.defId) + ' +' + got);
+      return got;
+    };
+    try { fn(); } finally { A().heal = orig; }
+    return list;
+  }
+  /** Run fn with every cosmetic roll passing (DD.rng.next() = 0) and every bark recorded as "defId:key-or-line". */
+  function barksWithRollsPassing(fn) {
+    const out = [], bark0 = A().bark, next0 = DD.rng.next;
+    A().bark = function (u, key) { const got = bark0.apply(this, arguments); if (got) out.push((u && u.defId) + ':' + key); return got; };
+    DD.rng.next = function () { return 0; };
+    try { fn(); } finally { A().bark = bark0; DD.rng.next = next0; }
+    return out;
+  }
+  function sealsOn(u) { return DD.Dorkhai.sealsOf(u); }
+
+  T.suite('integration: h21 — her sidequest and his jobs at once: two rows in two sections, his priscilla_job then her quest_given, one kill bags + pays the bounty to her + the Admin Fee, the final kill completes both, the fight-end pass closes the rest', function (t) {
+    if (!ready(t)) return;
+    const p0 = DD.problems.length;
+    const s = fight({ seed: 'int-h21-a', order: ['dorkhai', 'priscilla', 'test_knight'],
+      heroes: [{ id: 'dorkhai', x: 2, y: 4, hp: 20 }, { id: 'priscilla', x: 3, y: 4 }, { id: 'test_knight', x: 2, y: 7 }],
+      enemies: [{ id: 'test_grunt', x: 4, y: 4 }, { id: 'test_grunt', x: 8, y: 8 }, { id: 'test_grunt', x: 6, y: 3 }] });
+    const d = hero('dorkhai'), p = hero('priscilla'), k = hero('test_knight'), g = foes();
+    if (!t.ok(!!(d && p && k) && g.length === 3 && DD.Combat.current() === d, 'premise: his turn first, three grunts')) return;
+    const side = DD.Priscilla.recordOf(p, s);
+    t.ok(!!side && side.kind === 'pri_q_corpses' && side.status === 'open' && side.giverId === null, 'her sidequest: Corpses, open, from her absent master (no giver)');
+    // the beat order: his priscilla_job line, then her quest_given reply (the piece's announce), nothing in between
+    const beats = barksWithRollsPassing(function () { post(t, d, 'dor_days_work', p); });
+    const iJob = beats.indexOf('dorkhai:priscilla_job'), iGiven = beats.indexOf('priscilla:quest_given');
+    t.ok(iJob >= 0 && iGiven === iJob + 1, 'the beat order: his priscilla_job, then her quest_given (' + beats.join(', ') + ')');
+    const work = Q().list(s, { kind: 'dor_q_work' })[0];
+    t.ok(!!work && work.holder === p.id && work.status === 'open', 'A Day\'s Work on her (her sidequest never blocks one of his jobs)');
+    // two rows that name her, one in each section: hers first (it started at combat start), then his jobs
+    const rows = Q().rows(s);
+    const keys = rows.map(function (r) { return r.group.key; }).filter(function (key, i, a) { return a.indexOf(key) === i; });
+    t.ok(keys.length === 2 && /^pri:/.test(keys[0]) && /^dor:/.test(keys[1]), 'two sections, her sidequest\'s first (' + keys.join(' / ') + ')');
+    t.eq(rows.filter(function (r) { return r.holder === p.id; }).map(function (r) { return r.kind; }).join(','), 'pri_q_corpses,dor_q_work', 'two rows name her: her errand, his job');
+    // one kill: her own kill of the WANTED foe bags on the spot, the bounty pays her, his Admin Fee fires (once a round)
+    post(t, d, 'dor_dead_alive', g[0]);
+    const bounty = Q().list(s, { kind: 'dor_q_bounty' })[0];
+    const have0 = side.have, hp0 = d.hp;
+    const healed = lifts(function () { A().damage(p, g[0], 999); });
+    t.eq(side.have, have0 + 1, 'her own kill: bagged on the spot (' + side.have + '/' + side.need + ')');
+    t.ok(!!bounty && bounty.status === 'done' && bounty.claimant === p.id, 'the bounty paid to her');
+    t.ok(work.status === 'done' && work.claimant === p.id, 'the same deed finished A Day\'s Work (999 damage)');
+    t.eq(sealsOn(p), 2, 'two Guild Seals on her: one a job');
+    t.eq(d.hp, Math.min(d.maxHp, hp0 + DD.Dorkhai.feeOf(d)), 'the Admin Fee once (' + hp0 + ' → ' + d.hp + '), not once a job');
+    t.eq(healed.filter(function (h) { return /^lift:dorkhai>dorkhai/.test(h); }).length, 1, 'one lift:dorkhai, on himself (' + healed.join(', ') + ')');
+    t.eq(healed.filter(function (h) { return !/^lift:(dorkhai>dorkhai|priscilla>priscilla)/.test(h); }).join(','), '', 'neither heals anybody else');
+    // a kill that is not hers, far from her, drops a specimen out of her reach; then the final kill completes both
+    A().damage(k, g[1], 999);
+    t.eq(s.result || null, null, 'premise: one grunt still stands');
+    post(t, d, 'dor_dead_alive', g[2]);
+    post(t, d, 'dor_escort', k);
+    const bounty2 = Q().list(s, { kind: 'dor_q_bounty' })[1], esc = Q().list(s, { kind: 'dor_q_escort' })[0];
+    t.ok(!!bounty2 && !!esc && esc.status === 'open', 'premise: a second WANTED notice and an escort notice open');
+    const doneEarly = side.status === 'done';
+    A().damage(p, g[2], 999);
+    t.eq(s.result, 'victory', 'the last kill ended the fight');
+    t.eq(side.status, 'done', 'her sidequest done' + (doneEarly ? ' (already, need ' + side.need + ')' : ' by the final kill (' + side.have + '/' + side.need + ')'));
+    t.ok(!!bounty2 && bounty2.status === 'done' && bounty2.claimant === p.id, 'the final kill paid the second bounty to her too');
+    t.eq(esc && esc.status, 'over', 'the fight-end pass closed the escort notice nobody finished ("over")');
+    t.eq(Q().list(s, { open: true }).length, 0, 'nothing open after the pass');
+    t.ok(A().hasStatus(p, 'pri_gold_star') && sealsOn(p) === DD.Dorkhai.capOf(d), 'both rewards on her: the Gold Star and ' + sealsOn(p) + ' seals (the cap)');
+    t.eq(DD.problems.slice(p0).filter(function (x) { return /Error in|quest/i.test(x); }).join(' | '), '', 'no swallowed error or quest warning');
+  });
+
+  T.suite('integration: h21 — her Gold Star and a Guild Seal on one turn: 4 AP and +1 a hit; report(cs) of that fight (records, uptime of both rewards, the seal tally)', function (t) {
+    if (!ready(t)) return;
+    const s = fight({ seed: 'int-h21-b', errand: 'pri_q_lunchbox', order: ['dorkhai', 'priscilla', 'test_knight'],
+      heroes: [{ id: 'dorkhai', x: 1, y: 4 }, { id: 'priscilla', x: 3, y: 4 }, { id: 'test_knight', x: 1, y: 8 }],
+      enemies: [{ id: 'test_grunt', x: 4, y: 4 }, { id: 'test_grunt', x: 5, y: 6, hpMult: 3 }] });
+    const d = hero('dorkhai'), p = hero('priscilla'), g = foes();
+    if (!t.ok(!!(d && p) && g.length === 2 && DD.Combat.current() === d, 'premise: his turn first, two grunts')) return;
+    const side = DD.Priscilla.recordOf(p, s);
+    t.eq(side && side.need, 1, 'two goblins: Goblin Lunchboxes needs 1 (the spare rule)');
+    post(t, d, 'dor_dead_alive', g[0]);
+    DD.Combat.giveTurnTo(p);
+    t.eq(DD.Combat.current(), p, 'premise: her turn');
+    const hp1 = g[1].hp;
+    use(t, p, p.basic, g[1], 'Magic Missile (Singular) at the far grunt (no reward yet)');
+    const base = hp1 - g[1].hp;
+    const ap0 = p.ap;
+    A().damage(p, g[0], 999);
+    t.ok(side.status === 'done' && A().hasStatus(p, 'pri_gold_star'), 'her kill completed her errand: the Gold Star');
+    t.eq(p.ap, ap0 + 1, '"+1 AP now" on her own turn');
+    t.eq(sealsOn(p), 1, 'and the bounty\'s seal');
+    // her next turn: the star's +1 AP at her turn start, the seal's +1 on her hit
+    let guard = 0;
+    DD.Combat.endTurn();
+    while (DD.Combat.current() !== p && !s.result && guard++ < 12) DD.Combat.endTurn();
+    t.eq(DD.Combat.current(), p, 'premise: her next turn');
+    t.eq(p.ap, p.maxAp + 1, 'Gold Star + seal turn: ' + p.ap + ' AP (her ' + p.maxAp + ' + 1)');
+    const hp2 = g[1].hp, tally0 = (Q().report(s).tally['dorkhai.sealDmg'] || 0);
+    use(t, p, p.basic, g[1], 'Magic Missile (Singular) with a seal');
+    t.eq(hp2 - g[1].hp, base + 1, 'the hit deals ' + (hp2 - g[1].hp) + ' (' + base + ' + 1 for the seal)');
+    const rep = Q().report(s);
+    t.eq(JSON.stringify(JSON.parse(JSON.stringify(rep))), JSON.stringify(rep), 'report(cs) is plain data');
+    t.eq(rep.records.map(function (r) { return r.kind + ':' + r.status + ':' + r.claimant; }).join(' '), 'pri_q_lunchbox:done:priscilla dor_q_bounty:done:priscilla', 'report records (def ids)');
+    const up = rep.uptime.priscilla || { turns: 0, held: {} };
+    t.ok(up.turns >= 1 && up.held.pri_gold_star >= 1 && up.held.dor_seal >= 1, 'uptime: her turn starts held the Gold Star and a seal (' + JSON.stringify(up) + ')');
+    t.eq((rep.tally['dorkhai.sealDmg'] || 0) - tally0, 1, 'tally dorkhai.sealDmg counts the seal\'s +1 (' + JSON.stringify(rep.tally) + ')');
+    t.log('report(cs): ' + JSON.stringify({ records: rep.records.length, uptime: rep.uptime, tally: rep.tally }));
+  });
+
+  T.suite('integration: h21 — his Pest Control is paid by her Polymorph; her down withdraws his job and keeps her sidequest', function (t) {
+    if (!ready(t)) return;
+    const s = fight({ seed: 'int-h21-c', order: ['dorkhai', 'priscilla', 'test_knight'],
+      heroes: [{ id: 'dorkhai', x: 1, y: 4 }, { id: 'priscilla', x: 3, y: 4 }, { id: 'test_knight', x: 1, y: 8 }],
+      enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 8, y: 8 }, { id: 'test_grunt', x: 8, y: 1 }] });
+    const d = hero('dorkhai'), p = hero('priscilla'), g = foes();
+    if (!t.ok(!!(d && p) && DD.Combat.current() === d, 'premise: his turn first')) return;
+    const side = DD.Priscilla.recordOf(p, s);
+    post(t, d, 'dor_pest', p);
+    const pest = Q().list(s, { kind: 'dor_q_pest' })[0];
+    DD.Combat.giveTurnTo(p);
+    use(t, p, slotOf(p, 'pri_polymorph'), g[0], 'Polymorph (Newt-ish) on the near grunt');
+    t.log('the grunt\'s statuses after Polymorph: ' + (g[0].statuses || []).map(function (x) { return x.id; }).join(', '));
+    t.ok(!!pest && pest.status === 'done' && pest.claimant === p.id, 'Pest Control paid by her Polymorph (' + (pest && pest.status) + ')');
+    t.eq(sealsOn(p), 1, 'one seal on her');
+    // his next turn: a fresh job on her, then she goes down: his job comes down, her sidequest stays
+    DD.Combat.giveTurnTo(d);
+    post(t, d, 'dor_days_work', p);
+    const work = Q().list(s, { kind: 'dor_q_work' })[0];
+    A().damage(null, p, 999);
+    t.ok(p.downed && !p.dead, 'premise: she is down');
+    t.eq(work && work.status, 'withdrawn', 'his job on her: withdrawn');
+    t.eq(side.status, 'open', 'her sidequest: still open (she bags again once she is up)');
+    t.eq(sealsOn(p), 0, 'the down wiped her seal (a quest reward is lost when the hero goes down)');
+  });
+
+  T.suite('integration: h21 — Betty kills a WANTED foe that is also her corpse target: his leftovers heal him, the specimen is Nibbled, the bounty pays the killer', function (t) {
+    if (!ready(t, ['betty'])) return;
+    const s = fight({ seed: 'int-h21-d', order: ['dorkhai', 'betty', 'priscilla'],
+      heroes: [{ id: 'dorkhai', x: 2, y: 4 }, { id: 'priscilla', x: 1, y: 8 }, { id: 'betty', x: 4, y: 4 }],
+      enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 8, y: 8 }, { id: 'test_grunt', x: 8, y: 1 }] });
+    const d = hero('dorkhai'), b = hero('betty'), p = hero('priscilla'), g = foes()[0];
+    const side = DD.Priscilla.recordOf(p, s);
+    post(t, d, 'dor_dead_alive', g);
+    const bounty = Q().list(s, { kind: 'dor_q_bounty' })[0];
+    b.hp = Math.max(1, b.maxHp - 10);
+    const hp0 = b.hp, n0 = specimens().length;
+    A().damage(b, g, 999);
+    t.ok(b.hp > hp0, 'Betty\'s leftovers still heal him (' + hp0 + ' → ' + b.hp + ')');
+    t.ok(!!bounty && bounty.status === 'done' && bounty.claimant === b.id, 'the bounty pays Betty, the killer');
+    const spec = specimens().filter(function (tl) { return /\(Nibbled\)/.test(tl.obj.label || ''); })[0];
+    t.ok(specimens().length === n0 + 1 && !!spec, 'her specimen dropped Nibbled (' + (spec && spec.obj.label) + ')');
+    t.ok(side.status === 'open' && side.have === 0, 'it waits for her to bag it (it still counts)');
+  });
+
+  T.suite('integration: h21 — a corgi\'s kill of a WANTED foe pays Ellaria and drops her specimen', function (t) {
+    if (!ready(t, ['ellaria']) || !DD.Ellaria) return;
+    const s = fight({ seed: 'int-h21-e', order: ['dorkhai', 'ellaria', 'priscilla'],
+      heroes: [{ id: 'dorkhai', x: 2, y: 4 }, { id: 'ellaria', x: 4, y: 3 }, { id: 'priscilla', x: 1, y: 8 }],
+      enemies: [{ id: 'test_grunt', x: 6, y: 4 }, { id: 'test_grunt', x: 8, y: 8 }, { id: 'test_grunt', x: 8, y: 1 }] });
+    const d = hero('dorkhai'), e = hero('ellaria'), g = foes()[0];
+    const corgi = s.units.filter(function (u) { return u.defId === DD.Ellaria.CORGI && e && u.ownerId === e.id && !u.dead; })[0];
+    if (!t.ok(!!(d && e && corgi), 'premise: Ellaria\'s corgi is on the board')) return;
+    post(t, d, 'dor_dead_alive', g);
+    const bounty = Q().list(s, { kind: 'dor_q_bounty' })[0], n0 = specimens().length;
+    A().damage(corgi, g, 999);
+    t.ok(!!bounty && bounty.status === 'done' && bounty.claimant === e.id, 'the corgi\'s kill pays its owner, Ellaria (claimant ' + (bounty && bounty.claimant) + ')');
+    t.ok(sealsOn(e) === 1 && sealsOn(corgi) === 0, 'the seal goes on Ellaria, never on the corgi');
+    t.eq(specimens().length, n0 + 1, 'and the kill drops a specimen for Priscilla\'s errand');
+    t.ok(Q().rows(s).every(function (r) { return r.holder !== corgi.id; }), 'no row names the corgi as a holder');
+  });
+
+  T.suite('integration: h21 — the Hjalmar exchanges play only with both of them (his hello at his first turn start; not without Hjalmar; skipped beside Biz)', function (t) {
+    if (!ready(t, ['hjalmar'])) return;
+    const HJ = DD.Dorkhai.HJ, lines = {};
+    Object.keys(HJ).forEach(function (k) { HJ[k].forEach(function (pair) { pair.forEach(function (l) { lines[l[1]] = 1; }); }); });
+    function hello(heroes, tag) {
+      const said = barksWithRollsPassing(function () {
+        fight({ seed: 'int-h21-hj-' + tag, order: heroes.map(function (h) { return h.id; }), heroes: heroes,
+          enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
+      });
+      return said.filter(function (x) { return lines[x.slice(x.indexOf(':') + 1)]; });
+    }
+    const both = hello([{ id: 'dorkhai', x: 2, y: 4 }, { id: 'hjalmar', x: 3, y: 5 }, { id: 'priscilla', x: 1, y: 7 }], 'both');
+    t.ok(both.some(function (x) { return /^hjalmar:/.test(x); }) && both.some(function (x) { return /^dorkhai:/.test(x); }), 'with both: the hello exchange plays, a line each (' + both.join(' | ') + ')');
+    const alone = hello([{ id: 'dorkhai', x: 2, y: 4 }, { id: 'priscilla', x: 1, y: 7 }], 'alone');
+    t.eq(alone.join(' | '), '', 'without Hjalmar: no exchange line at all');
+    if (DD.getHero('biz')) {
+      const biz = hello([{ id: 'dorkhai', x: 2, y: 4 }, { id: 'hjalmar', x: 3, y: 5 }, { id: 'biz', x: 1, y: 7 }], 'biz');
+      t.eq(biz.join(' | '), '', 'with Biz beside them: the hello is skipped (one Hjalmar gag a fight start, D12)');
+    }
   });
 })();

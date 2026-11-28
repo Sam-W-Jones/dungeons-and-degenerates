@@ -113,6 +113,9 @@
       // [h19 review:shared] not "cold-blooded" (Svammiel's joke about Biz): the handyman is wanted at the cauldron
       ['biz', 'Biz, dearie! Come fix Granny\'s cauldron. It\'s only a little cursed.'],
       ['gus', 'Ooh, Phat Gus, dearie! Come closer. Granny\'s got a lovely pie dish.'],
+      // h21 (addendum-priscilla §20.4, addendum-dorkhai §20.4)
+      ['priscilla', 'Priscilla, dearie! Granny has a little errand for you. Come closer.'],
+      ['dorkhai', 'Master Dorkhai, dearie! Granny has a little job for you...'],
     ],
     cov_brine: [
       ['pebbles', 'Off! Pebbles, off! Hot dog away from my seaweed!'],

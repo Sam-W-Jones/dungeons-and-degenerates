@@ -30,6 +30,8 @@
     benedick: 'ev_ben_bistro',   // V3: the 17th hero (his event lands before his hero file: a fixture stand-in plays him until then)
     // h19, heroes 18-20 (the same landing rule, plan D5)
     rasma: 'ev_ras_finishing_school', biz: 'ev_biz_scrap', gus: 'ev_gus_picnic',
+    // h21, heroes 21-22 (the same landing rule, plan D5)
+    priscilla: 'ev_pri_urgent_bird', dorkhai: 'ev_dor_help_wanted',
   };
   // second events for Slate and Mayor Buga (DESIGN §11 offers two ideas each)
   const HERO_EXTRA = { ev_sla_sculptor: 'slate', ev_buga_toaster_cult: 'buga' };
@@ -43,13 +45,15 @@
     josiah: 'Josiah', sparrow: 'Sparrow', corelos: 'Corelos', slate: 'Slate', buga: 'Mayor Buga', kiri: 'Kiri', betty: 'Betty',
     basanos: 'Basanos', valdris: 'Valdris', hjalmar: 'Hjalmar', pebbles: 'Pebbles', benedick: 'Benedick',
     rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus',
+    priscilla: 'Priscilla', dorkhai: 'Master Dorkhai',   // h21 (plan D7: his full name, title included)
   };
   // heroes with exactly one hero event whose text features them: the v2 roster's last six, then V3's, then h19's
   const ONE_EVENT_HEROES = ['kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles'];
   const V3_ONE_EVENT_HEROES = ['benedick'];
   const H19_ONE_EVENT_HEROES = ['rasma', 'biz', 'gus'];
-  // the user's pronouns: she/her for these three, he/him for every other hero
-  const SHE = ['ellaria', 'sparrow', 'kiri'];
+  const H21_ONE_EVENT_HEROES = ['priscilla', 'dorkhai'];
+  // the user's pronouns: she/her for these four (h21: Priscilla, plan D6), he/him for every other hero
+  const SHE = ['ellaria', 'sparrow', 'kiri', 'priscilla'];
   const HE_WORDS = ['he', 'him', 'his', 'himself'];
   const SHE_WORDS = ['she', 'her', 'hers', 'herself'];
   const THEY_WORDS = ['they', 'them', 'their', 'theirs', 'themselves', 'themself'];
@@ -79,7 +83,7 @@
   const FORESHADOW = { idle_dm: [/tucks his feet up/, /Something under the table bumps/], act_clear: [/A text from "S"/],
     boss_start: [/glances at the floor/], act_intro_3: [/says it to the floor/], victory: [/checks under the table/] };
   // a number of doors or heroes written out (they come from the registry): never in act-4 text
-  const COUNT_WORDS = /\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty) (?:mini-?bosses|doors|rooms|heroes|lanes|favourites|toys)\b/i;
+  const COUNT_WORDS = /\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty-one|twenty-two|twenty) (?:mini-?bosses|doors|rooms|heroes|lanes|favourites|toys)\b/i;
   const POCKET_GOLD = 15;
   const CONSOLATION_GOLD = 30;
   const DEBT_SCAR = 'scar_owes_the_dm';   // Corelos' fine print
@@ -824,6 +828,36 @@
         c.ok(c.out.text.indexOf('push up 40 gold') >= 0, 'the outcome names the gold the roots push up');
       }),
     ],
+    // h21: heroes 21-22 (addendum-priscilla §20.1, addendum-dorkhai §20.1); neither names a level-up
+    ev_pri_urgent_bird: [
+      det(function (c) { c.healAll(0.2); c.goldIs(0); c.noLevels(); c.noFight(); c.noItems(); c.noScars(); c.noSkills(); }),
+      { branches: ['list', 'bee'], check: function (c) {
+        c.noLevels(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        if (c.gold === 60) { c.hpSame(); c.ok(c.out.text.indexOf('brings 60 gold') >= 0, 'the outcome names the master\'s 60 gold'); return 'list'; }
+        c.goldIs(0); c.hurt(c.st, 0.25); c.hpSame(c.st); return 'bee';
+      } },
+      det(function (c) {
+        c.goldIs(20); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        c.ok(c.out.text.indexOf('with 20 gold') >= 0, 'the outcome names the paper bird\'s gold');
+      }),
+    ],
+    ev_dor_help_wanted: [
+      { branches: ['medium', 'not'], check: function (c) {
+        c.noLevels(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        if (c.gold === 80) { c.hpSame(); c.ok(c.out.text.indexOf(': 80 gold') >= 0, 'the outcome names the dragon\'s 80 gold'); return 'medium'; }
+        c.goldIs(0); c.hurt(c.st, 0.3); c.hpSame(c.st); return 'not';
+      } },
+      det(function (c) {
+        const u = c.upgradeAny();
+        c.ok(u.i !== c.st || c.alive.length === 1, 'another hero trains (hero ' + u.i + '; Master Dorkhai is hero ' + c.st + ')');
+        if (u.i >= 0) c.ok(c.out.text.indexOf(DD.Run.heroName(u.i) + ' comes back') >= 0, 'the outcome names the hero who trained');
+        c.goldIs(u.gold); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars();
+      }),
+      det(function (c) {
+        c.goldIs(30); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        c.ok(c.out.text.indexOf('tips him 30 gold') >= 0, 'the outcome names the clerk\'s tip');
+      }),
+    ],
   };
 
   /** Resolve every choice of `def` from `base` over seeds until every required branch was seen; check each outcome. */
@@ -915,8 +949,8 @@
     Object.keys(HERO_EVENTS).forEach(function (hid) {
       t.ok(evs.some(function (ev) { return ev.hero === hid; }), hid + ': has a hero event');
     });
-    // the six heroes of the v2 roster have exactly one event each, and theirs is about them; so do V3's Benedick and h19's three
-    ONE_EVENT_HEROES.concat(V3_ONE_EVENT_HEROES, H19_ONE_EVENT_HEROES).forEach(function (hid) {
+    // the six heroes of the v2 roster have exactly one event each, and theirs is about them; so do V3's Benedick, h19's three and h21's two
+    ONE_EVENT_HEROES.concat(V3_ONE_EVENT_HEROES, H19_ONE_EVENT_HEROES, H21_ONE_EVENT_HEROES).forEach(function (hid) {
       const evh = evs.filter(function (ev) { return ev.hero === hid; });
       t.eq(evh.length, 1, hid + ': one event');
       if (evh[0]) t.ok(evh[0].text.indexOf(HERO_NAMES[hid]) >= 0, hid + ': the event text features ' + HERO_NAMES[hid]);

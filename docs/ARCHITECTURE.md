@@ -88,11 +88,44 @@ write changes as a "DESIGN §6 brief (h19)" block in their notes, the integrator
 | QA (`qa:rasma`, `qa:biz`, `qa:gus`, `qa:screens`, `qa:voice`; then the fixers and `h19:gate`) | the lenses: `.tmp/h19/qa/<lens>/` only (findings go to the owners); the fixers `qa-fix:core`, `qa-fix:render-ui`, `qa-fix:content` by the plan's §2.6 clusters (never Ellaria's files or one of the 17 heroes' files); the gate: any file for a blocker, `.tmp/h19/release-notes.md` |
 | Polish fixer (`fix:polish`, Nov 21: the cross-fixer requests that had not landed) | named blocks only: `js/data/heroes/biz.js` (the passive's `turnEndNote`, two comments), `js/data/heroes/gus.js` (the passive's `liveDesc`, stress eating's once a turn), `js/ui/combat_hud.js` (a preview's `ap` / `apNext` on the badge and in the hint), `js/data/bosses/galbraith.js` (the chain's hop beams), this file (the h19 hook and field lines), new suites in `tests/content/{hero_biz,hero_gus,boss_galbraith}.js` and `tests/hud_tests.js`, the matching notes and `docs/notes/h19-digest.md` §7 (polish) |
 
+**h21 (heroes 21-22 and the quest piece: Priscilla, Master Dorkhai and `DD.Quests`; v3.4; plan `.tmp/h21/plan.md` §1,
+decisions §0.3 D1-D16; specs `.tmp/h21/addendum-quests.md` (the shared piece, normative for every rule that binds the
+two kits) and `.tmp/h21/addendum-{priscilla,dorkhai}.md`; the lead's contract `docs/notes/h21-contract.md`).** The v2,
+V3 and h19 rows keep their files; h21 adds one engine owner (QUESTS, in two runs), two hero owners, and grants named
+blocks inside other owners' files (the block, never the whole file: the rest stays its owner's). None of the 20 shipped
+heroes' files changes (D12): Hjalmar's side of the exchanges with Master Dorkhai lives in `dorkhai.js`, the goblin foes'
+lines about Priscilla in `priscilla.js`. **Landing rule (D5)**: wave 0 lands the stubs, the manifests, the core quest-kind
+registry with the `DD.Quests` stand-in and every widening; H21-VOICE lands both heroes' pools, named lines and events
+from day one; H21-SEATS lands the order, the seats and the 22-card fit; QUESTS lands the API (`READY: quests API`) before
+the heroes start; the hero owners replace their stubs; the integrator adds the ids to `ALL` / `REAL` **last** (an
+unregistered id in `ALL` silently skips the cross-content suite). **One writer at a time (D13)**: the contract pastes the
+DESIGN texts and the quest sections of this file (§3.3's `quest` flag, §3.14, §5.7's quest lines, §5.12, §8.3's tracker
+line, §10.3's sim line); hero owners write any change as a "DESIGN §6 brief (h21)" block in their notes; QUESTS (both
+runs) writes a "DESIGN §4.7 (h21)" block and an "ARCHITECTURE §3.14 / §5.12 / §5.7 / §8.3 / §10.3 (h21)" block in
+`docs/notes/quests.md` for every signature, field or rule that deviates from the pasted text; the integrator re-syncs
+both docs from those blocks (this file: the h21 quest sections only); BAL updates number quotes (`ROUNDS` in §5.12
+included); the QA fixers fix text (`core` owns this file's h21 quest sections, `content` DESIGN).
+
+| h21 owner | Files (writes) |
+|---|---|
+| Lead: contract (wave 0, `h21:contract`; `h21:review-contract` owns the same files for its run) | this file (§1 h21 rows, §3.1, §3.3 the `quest` status flag, §3.14 the quest-kind registry, §5.7 the AutoPlay quest lines, §5.12 `DD.Quests`, §8.3 the tracker line, §10.3 the sim line), `docs/DESIGN.md` (§1-3 counts and pronouns, §4.7 Quests, §5 notes, §6 reserved names / Sustain / the two briefs / §6.1, §11), `js/core/namespace.js` (**the quest-kind registry and the `DD.Quests` stand-in only**: `DD.defs.questKinds`, `DD.registerQuestKind`, `DD.getQuestKind`, the `DD.Quests = { stub: true, … }` block), `js/manifest.js`, `tests/manifest.js`, `tests/core_tests.js` (the h21 manifest twin and the registry / stand-in suite), the empty valid stubs `js/engine/quests.js`, `tests/quests_tests.js`, `js/data/heroes/{priscilla,dorkhai}.js`, `tests/content/hero_{priscilla,dorkhai}.js` and the note skeletons `docs/notes/quests.md`, `docs/notes/hero-{priscilla,dorkhai}.md` (their owners replace all nine), one-line widenings (D6): `tests/content/boss_svammiel.js` (`ROSTER20` → `ROSTER22` only), `tests/content/integration.js` (`PENDING_HEROES` and `SHE` only), `tests/content/narrative.js` (`SHE` only), `tests/content/svammiel_lines.js` (`SHE_HEROES` only), `tests/content/boss_goats.js` (`SHE` only), `tests/sim/sim.js` (`WORN` and the header's WORN sentence only), `docs/notes/h21-contract.md` |
+| QUESTS, API run (`h21:quests`, wave 1: the long pole) | `js/engine/quests.js` (replaces the stub: §5.12's whole API, the `qst_board` rule and its fight-end pass, rows, the marks painter, `roundsLeft` / `diff` / `gainOf` / `endValue`, uptime, tallies, `report`; it edits no existing engine file), `tests/quests_tests.js` (replaces the stub; suites `quests: …`), `docs/notes/quests.md` (replaces the skeleton; the line `READY: quests API`) |
+| QUESTS, grants run (`h21:quests-grants`, wave 2, beside the heroes) | named blocks only: `js/engine/autoplay.js` (the A1-A3 lines: `statusGain` 0 for a `quest`-flagged status, `simGain += DD.Quests.gainOf(…)`, `restAt += DD.Quests.endValue(…)` for any acting unit) and the suites `autoplay: quests …` in `tests/autoplay_tests.js`; `js/ui/combat_hud.js` (the tracker panel H1, the chip rule H2, optional H3 / H4; its CSS in the file's injected `CSS`, so `css/style.css` is not touched) and the suites `hud: quests …` in `tests/hud_tests.js`; `tests/sim/sim.js` (the "== quests" block only: the guarded `DD.Quests.report(cs)` read in `fight()` with the tallies it feeds, the "== quests", "== quests per hero" and "== quests extras" sections after "== conditional heals", and their raw `R qst.*` lines); additive fixes in the QUESTS files above (the API is frozen after `READY: quests API`; every change logged; the line `READY: quests grants`); the scratch harness `.tmp/h21/harness/quests/{probe.html,run.sh}` |
+| H21-VOICE (`h21:voice`, wave 1: the NARRATIVE, C5, C6 and C1-C4 per-hero blocks) | in the game files, only the `priscilla` and `dorkhai` entries (and the `svam_counter_svam_retcon` reword, D7) of: `js/data/svammiel_lines.js` (`HEROES.priscilla` / `.dorkhai`), `js/data/bosses/svammiel.js` (`barks.named`: the two lines), `js/data/bosses/goats.js` (the two heroes' `rap_diss_*` / `rap_close_*` / `rap_back_*`, Priscilla's optional BANTER `{ hero: 'priscilla' }`), `js/data/events.js` (`ev_pri_urgent_bird`, `ev_dor_help_wanted`, the pronoun comment ~957), the optional one named line per new hero in `js/data/bosses/{gardener,league,galbraith,coven}.js`; `js/data/narrator.js` (verify only: a tip that turns false); in their suites, only these lists and checks: `tests/content/svammiel_lines.js` (ROSTER, RESERVED, COUNT_WORDS, `SVAM_JOKES`; never `SHE_HEROES`), `tests/content/narrative.js` (HERO_EVENTS, HERO_NAMES, `H21_ONE_EVENT_HEROES`, the SPEC checkers, COUNT_WORDS; never `SHE`), `tests/content/boss_goats.js` (ROSTER, `SPLIT`; never `SHE`), `tests/content/boss_svammiel.js` (the two exact named lines; never the `ROSTER22` lines), `tests/content/boss_{gardener,league,galbraith,coven}.js` (NAMES maps; the gardener `heroWords` regex gains `Priscilla|Master|Dorkhai`); `docs/notes/narrative.md` ("h21", the line `READY: h21 voice pools`) |
+| H21-SEATS (`h21:seats`, wave 1: the META-UI and RENDER-WORLD lists) | `js/ui/ui.js` (`UI.HERO_ORDER` only), `css/style.css` (the party select `.sixes` / Hall / tavern grids and their comments), `js/ui/screens/{party_select,hall,tavern}.js` (the 22-card fit and comments), `tests/ui_tests.js` (`H21_HEROES`, the padding to 22-23, the hero-order and roster-fit asserts), `js/render/renderer.js` (`TITLE_SLOTS`, the fallback hero order), `tests/render_tests.js` (the fallback-order tail pin, the two seats), `docs/notes/ui-v2.md` ("h21", the line `READY: h21 seats`) and `docs/notes/render-world.md` ("h21") |
+| HERO-PRISCILLA (`h21:hero-priscilla`) | `js/data/heroes/priscilla.js`, `tests/content/hero_priscilla.js`, `docs/notes/hero-priscilla.md` (replace the stubs; spec `.tmp/h21/addendum-priscilla.md`; her kinds through `DD.registerQuestKind`, every record through `DD.Quests`) |
+| HERO-DORKHAI (`h21:hero-dorkhai`) | `js/data/heroes/dorkhai.js`, `tests/content/hero_dorkhai.js`, `docs/notes/hero-dorkhai.md` (replace the stubs; spec `.tmp/h21/addendum-dorkhai.md`; his kinds through `DD.registerQuestKind`, every record through `DD.Quests`) |
+| Reviewers (`review:priscilla`, `review:dorkhai`, `review:quests`, `review:shared`) | for their run, the files of what they review: a hero's three files; `review:quests` the QUESTS files (both runs' blocks); `review:shared` the voice and seats blocks above |
+| Integrator (`h21:integrate`) | `tests/content/integration.js` (the integrator's file; h21's changes: `ALL` += the two last, `SHE` verified, `PENDING_HEROES = []`, the pronoun sweep with 22, the roster log, the determinism third party, the forget-rule twin's log, the cross-hero suite of addendum-quests §15.4), `tests/content/shared.js` (`REAL`, `HERO_PREFIX` + `pri|dor`), `tests/content/boss_svammiel.js` (`ROSTER22` stays; verify `===`), `tests/content/kit.js` (`OPT_OUT`: verify only), `tests/sim/sim.js` (everything but the "== quests" block of the QUESTS row above: WORN verify, report labels), `README.md` (no act-4 spoiler), `docs/DESIGN.md` (the two §6 subsections, §6.1, Sustain, reserved names, §4.7 re-synced), this file (the h21 quest sections only, re-synced with `docs/notes/quests.md`, D13), `docs/notes/h21-digest.md` (new) |
+| BAL (`h21:balance`, then `h21:audit`) | `js/data/balance.js`, `tests/balance_tests.js`, the **numbers and AutoPlay terms only** in `js/data/heroes/{priscilla,dorkhai}.js` (+ their suites' number asserts and sim bands), the `ROUNDS` constant in `js/engine/quests.js` (+ its pin in `tests/quests_tests.js`), DESIGN §5 quotes and the two briefs' numbers, `docs/notes/balance.md` ("h21 pass"); the auditor: the same files and the digest's numbers section |
+| QA (`qa:priscilla`, `qa:dorkhai`, `qa:quests`, `qa:screens`, `qa:voice`; then the fixers and `h21:gate`) | the lenses: `.tmp/h21/qa/<lens>/` only (findings go to the owners); the fixers `qa-fix:core`, `qa-fix:render-ui`, `qa-fix:content` by the plan's §2.6 clusters (never Ellaria's files or one of the 20 shipped heroes' files; never a balance number); the gate: any file for a blocker, `.tmp/h21/release-notes.md` |
+
 Notes/hand-offs: `docs/notes/<area>.md` (owned by that area). Never edit another area's files; if you need a change
 there, write it under **Requests** in your notes file (the lead integrates). `docs/notes/v2-digest.md` is the map of
 the whole v2 game (counts, kits, sims, open requests by owner); `docs/notes/v3-contract.md` lists the V3 contract and
 the lead's patches to the V3 plan; `docs/notes/h19-contract.md` lists the h19 contract (heroes 18-20), every owner's
-grant and the READY lines.
+grant and the READY lines; `docs/notes/h21-contract.md` lists the h21 contract (heroes 21-22 and the quest piece), the
+decisions D1-D16, every owner's grant and the READY lines.
 
 ## 2. Core (already implemented — read the source)
 
@@ -116,6 +149,10 @@ grant and the READY lines.
 - **V3 — cameos**: `DD.registerCameo(def)` / `DD.getCameo(id)` / `DD.defs.cameos` (§3.13). `DD.Cameo` starts as a core
   stand-in (`DD.Cameo.stub === true`: every call does nothing, `campaignGoesOn` already answers) so content can call it
   before `js/engine/cameo.js` lands; cameo.js **assigns** `DD.Cameo = { … }` (never `DD.Cameo || …`), §5.11.
+- **h21 — quest kinds**: `DD.registerQuestKind(def)` / `DD.getQuestKind(id)` / `DD.defs.questKinds` (§3.14). `DD.Quests`
+  starts as a core stand-in (`DD.Quests.stub === true`: every call answers null / [] / 0 / false, `registerKind` writes
+  the same map, `kind` aliases `DD.getQuestKind`, the `ROUNDS` / `STATUSES` / `HOOKS` constants) so a hero file can
+  register kinds and call it before `js/engine/quests.js` lands; quests.js **assigns** `DD.Quests = { … }`, §5.12.
 - **V3 — narration act variants**: a pool registered as `key@a<act>` (e.g. `victory@a4`) replaces `key`'s pool while
   that act is played; it uses the base key's tokens (`DD.Narrator.TOKENS[key]`). `DD.narrationAct()` → the run's act
   while a run is going on or just ended (its fights share the run state: `DD.Combat.state.run === DD.Run.state`), a
@@ -137,8 +174,9 @@ grant and the READY lines.
   color: '#e25822',                                    // UI accent
   unlock: null,                                        // null = starter; { act: N } = unlocked by first clear of act N;
                                                        // { boss: enemyId } = unlocked the first time that boss is beaten.
-                                                       // v2: every hero is null (all 20 available: V3's Benedick and
-                                                       //   h19's Rasma, Biz and Phat Gus included; DESIGN §3). Counts
+                                                       // v2: every hero is null (all 22 available: V3's Benedick,
+                                                       //   h19's Rasma, Biz and Phat Gus and h21's Priscilla and
+                                                       //   Master Dorkhai included; DESIGN §3). Counts
                                                        //   of heroes are read from the registry (DD.defs.heroes),
                                                        //   never a literal
   stats: { hp: 24, ap: 3, mov: 4, armor: 0, init: 1 }, // level-1 base; init = v2 initiative modifier (−2..+4)
@@ -152,7 +190,8 @@ grant and the READY lines.
   pronoun: undefined,                                  // optional 'he'|'she'|'it'|'they' for rule texts (DD.Act.pronouns:
                                                        //   "Slate is immovable: he can start a swap…"); heroes default to the
                                                        //   campaign's (she: Ellaria, Sparrow, Kiri; he: the rest), others 'it'.
-                                                       //   Enemies and summons may set it too
+                                                       //   Enemies and summons may set it too (h21: Priscilla sets 'she',
+                                                       //   Master Dorkhai 'he', plan D8)
   sprite: SpriteSpec,                                  // §3.11
   basic: 'zar_basic',                                  // skill id — always available, never socketed
   signature: 'zar_signature',                          // skill id — costs 100 Hype (skill.hype = 100), never socketed
@@ -274,6 +313,9 @@ mid-resolution (always re-check `unit.dead` after damage). Enemy `telegraph` tex
   showTurns: undefined,  // optional true (V3 QA): DD.UI.statusChip and the board glyph also print its turns left (§7.2, §8.1)
   showStacks: undefined, // optional true (h19, plan D9; H19-SEATS): the chip and the board glyph print the stack count
                          //   from 1 (default: from 2): Rasma's last charge, Phat Gus's one acorn. Display only
+  quest: undefined,      // optional (h21): 'reward' (a quest's payout: pri_gold_star, dor_seal) | 'mark' (a status that only
+                         //   shows a job: dor_wanted, dor_job, dor_escort). AutoPlay's generic statusGain prices it 0 (the
+                         //   quest term prices it once, §5.7); the sim counts reward uptime (§10.3). Display-neutral.
   desc: (st) => `Takes ${st.stacks} fire damage at the end of its turn.`,
   hooks: { onTurnEnd(unit, st) { ... } } }   // §5.3 hook names; status hooks receive the instance `st` as LAST arg
 ```
@@ -581,6 +623,18 @@ cheat's own `telegraphFlat` (a rule field, above); if it works through a status,
 `content_tests` reports unknown hook names. A cheat that refuses a skill does it in `Combat.canUse` (`modifyUse`, E13;
 RULES adds `modifyUse` to `content_tests`' hook list with it), never by surprise at resolution. Lines are picked with
 the cosmetic RNG (`DD.rng`), never `state.rng`.
+
+### 3.14 Quest kind — `DD.registerQuestKind(def)` (h21)
+A kind of quest a hero's kit can start (`DD.defs.questKinds`, `DD.getQuestKind(id)`): `{ id, owner, source: 'sidequest' |
+'job', public, name, icon, keep, group, row, tip, hooks, onStart, onDone, onClose, onFightEnd, stuck, potential, worth,
+closeCost, endValue, marks, paintMark, report }` (`.tmp/h21/addendum-quests.md` §3; every function receives the state it
+reads; `hooks` are §5.12's list). Registers at load time like any def; ids `<hero prefix>_q_<name>`.
+`tip(q, s)` returns lines (the HUD tooltip; the first line is the title, every line escaped): a line is a string or
+`{ text, italic: true }`; the HUD also sets a string line in italics when it is a quoted note (`"…"` / `“…”`) or a
+signature (`— …`). A kind may carry more fields of its own (Master Dorkhai's `chance(q, s)`, read by his AutoPlay prices).
+Required: `owner` (the hero def id whose kit registers it; a suite-local test kind uses `'test'`), `source`, `name`.
+Defaults: `icon '📜'`, `public false`, `keep false`, `hooks {}`. A hero file never calls `DD.Quests` at load time
+(`DD.Quests.registerKind` is only the Q0 fallback inside `DD.afterLoad`; it writes the same map).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1327,6 +1381,13 @@ against where the unit stands (`rest0`: staying put reads ≈ 0). `restAt(unit, 
 *Heal price*: `healWorth(unit, n)` = min(n, missing HP) × (1.5 when it misses more than half its max HP, else 0.8), the
 quick pass's own heal pricing; 0 at full HP, for n ≤ 0 and for a downed or dead unit. The shared definition for content
 AutoPlay terms (`aiScore` / `autoplayValue` / `autoplayEnd`); a hero file may keep a local copy.
+*Quests (h21)*: `statusGain` prices a status whose def has `quest` at 0; `simGain` adds `DD.Quests.gainOf(real, sim,
+actor)` (Δ progress × per, completion to the need, 0.5 × per for progress lying ready on the board, minus a kind's
+`closeCost` when the dry run closes a record otherwise; per = the kind's `worth` ÷ need, the reward only); `restAt` adds
+`DD.Quests.endValue(unit, x, y)` for ANY acting unit (read like `autoplayEnd`: pure, current state, `DD.safe`). Both
+quest terms are read only while the decision's fight has an OPEN record (`ctx.restQ = DD.Quests.anyOpen(state)`, read once
+per decision in `restAt`'s first call; `simGain` uses the same flag), each call through `DD.safe`, a non-finite value → 0.
+The public probe `DD.AutoPlay.restAt(unit, x, y)` includes the quest term.
 
 ### 5.8 `DD.MapGen` / `DD.Encounter` (MAPGEN)
 ```
@@ -1360,7 +1421,8 @@ Combat: §5.5. Render/input: `input:tileHover {x,y}|null`, `input:tileClick {x,y
 {unitId}`, `input:rightClick`, `input:key {key, code}`, `render:view {yaw, moving}` (the battlefield view angle changed:
 `moving: true` at most every 66 ms while it turns, then exactly one `moving: false` once it has rested 150 ms; the new
 view is already applied when it fires). UI: `ui:screen {id}`. Run: `run:changed`, `run:gold`. V3 combat events:
-`combat:ready`, `skill:used` (§5.5).
+`combat:ready`, `skill:used` (§5.5). h21 quest events (§5.12, real only): `quest:start`, `quest:progress`,
+`quest:done`, `quest:closed`.
 
 ### 5.11 `DD.Cameo` (RULES, `js/engine/cameo.js`; V3, plan §4.1) — Svammiel's cameos
 One tested place serves the twist on the DM's table, the start of every act-4 fight, the mid-fight interjections, the
@@ -1428,6 +1490,49 @@ effect and rule only. `unit:downed` also carries `killerId` / `cause`.
   = desc) folded into the cameo FX (or its own banner in his fight) → the log line "😈 Svammiel cheats: <name>. <desc>
   Reason: <reason>." → the DM's counter whisper (`svam_counter_<id>`) → `stats.cheats++`, `run.flags.cameo.cheats`.
 - **Instant mode** (`DD.FX.instant`: tests, sims, headless): the FX applies at once, zero virtual time.
+
+### 5.12 `DD.Quests` (QUESTS, `js/engine/quests.js`, h21)
+One piece for every quest (Priscilla's sidequests, Master Dorkhai's jobs): records in `state.data.quests.list` (`{ uid,
+kind, source, giverId, holder, subject, name, icon, need, have, pay, status: open | done | failed | expired | void |
+withdrawn | over, stuck, claimant, round0, doneRound, closedRound, how, data }`; `uid` = `'q' + ++seq` from a counter in
+`state.data.quests`, so a dry run's record gets the id the real one will). The calls (`js/engine/quests.js`, checked call by
+call, h21 integrator):
+```
+start(s, spec) → q             announce(q) → bool          progress(q, n, how, by) → bool (true when it completed)
+complete(q, by, how) → bool    close(q, status, how) → bool closeAll(s, filter, status, how) → n
+list(s, filter | predicate)    holding(s, unitId, source)  pinnedOn(s, unitId)   byUid(s, uid)   anyOpen(s)
+unit(s, id)                    ownerOf(u, s)               roundsLeft(s)         rows(s)         rowOf(q, s)
+marksOf(u, s)                  drawMarks(g, t, o)          diff(real, sim)       gainOf(real, sim, actor)
+endValue(u, x, y)              tally(s, key, n = 1)        report(s)             kind(id)        registerKind(def)
+stub: false · RULE_ID 'qst_board' · OVERLAY_ID 'qst_marks' · ROUNDS · STATUSES (7) · HOOKS (10)
+```
+`complete` sets `done` and the claimant FIRST, then calls the kind's `onDone` in the same hook; a unit OBJECT handed as
+`by` is looked up by id in the state the call runs on (`unit(s, by) || by`), so a kind passing a unit of another state
+(the real one inside a dry run) still pays the copy's unit. `progress` / `complete` / `close` on a closed record answer
+false (a revive never reopens one). `roundsLeft` is clamped to [1, max(`ROUNDS`)] (9.5: round 1 of a boss fight reads
+9.5). `tally` returns the new total; in a dry run it returns the current value and changes nothing. Uptime counts units
+of kind `'hero'` only (summons never count turns).
+The silent permanent rule `qst_board` (`tracker: true`; `name` `📋 Quests (n open)` and a string `desc`, one `icon who ·
+task · progress` line per row, rewritten after every change: the chip fallback of the tracker) dispatches `onAnyDeath`,
+`onTakeDamage`, `onHealed`, `onStatusApplied`, `onStatusRemoved`, `onDowned`, `onTurnStart`, `onTurnEnd`, `onSkillUsed`,
+`onRoundStart` (once a round) and one fight-end pass (`onFightEnd`, then every open record `over`) to each open
+record's kind: each engine event reaches each open record once, in start order, over a snapshot (a record started during
+a pass waits for the next event), every kind call through `DD.safe('quest <kind> <hook>')`; kind hooks get `(q, s,
+…engine args)` with `this` = the kind def (`onSkillUsed`: `(q, s, user, ctx)`). The rule also carries
+`onObjectDestroyed` (dispatched only if RULES Q5 ever fires it; `HOOKS` stays the 10). The fight-end pass runs once and
+only in real fights. `rows(s)` come ordered by section (first-start order); a row is `{ uid, kind, group: { key, title,
+sub, icon }, icon, who, short, color, text, progress, tone: open | done | bad | grey, stuck, status, holder, subject,
+mark }`; default closing labels `✓ Done`, `✗ Failed`, `Expired`, `VOID`, `Withdrawn`, `—`. Board marks: one `qst_marks`
+unit overlay (`{ id: 'qst_marks', draw }`) per marked unit, ≤ 2 marks over the head and 1 at the feet, painted shapes
+only (never text or `Math.random`), drawn only for a unit of the live combat state (portraits draw no add-on overlays,
+§7.3). Events (real only): `quest:start { uid, kind, quest }`, `quest:progress` (+ `n`, `how`), `quest:done` (+
+`claimant`, `how`), `quest:closed` (+ `status`, `how`). No RNG; nothing outlives a fight. Until the file lands, core's
+stand-in (`DD.Quests.stub`) answers every call with nothing.
+The full spec (the record, every call's contract, the dispatch rules, the fight-end pass, rows, marks, the AutoPlay
+maths, the sim report, the interplay rules) is `.tmp/h21/addendum-quests.md` §4-§13; constants `ROUNDS` (`{ normal: 5.5,
+elite: 7, boss: 9.5 }`, a BAL knob), `STATUSES`, `HOOKS`; `kind(id)` aliases `DD.getQuestKind`; `registerKind(def)` is the
+Q0 fallback only. Deviations from this text are logged in `docs/notes/quests.md` ("ARCHITECTURE (h21)") and re-synced
+here by the integrator (D13; re-synced Nov 24 through the review:quests entries).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -2076,6 +2181,17 @@ armed hint when the hero has more AP than its cost.
 `DD.HUD` adds `endTurnTip()` (the End Turn tooltip's text), `turnEndNote(unitOrId, x?, y?)` (the note for a unit of
 this turn on a tile, default where it stands) and `fitNames()` (refit the hotbar names; returns how many still had to
 break a word, `.fit-break`).
+*Quest tracker (h21)*: a panel under the combat log listing `DD.Quests.rows(s)` (sections by giver; rows icon · who ·
+task · progress; collapsible; in the board-fit avoid list); a rule with `tracker: true` gets no chip once the panel
+exists. The panel is `div.hud-quests.panel.slim` (header `📋 Quests`, a count chip `n open`, the fold `▾` remembered in
+`DD.Storage 'hud'.questsCollapsed`), shown once the fight has a record; rows use `row.short` for the holder (the full name
+is in the tooltip, the kind's `tip()`); a closing row plays a 1.2 s exit with `rowOf`'s label in its old place. Its `top`
+/ `max-height` are set by the HUD from the log's box and the end panel / skill bar / Roll button below it in the same
+column (re-checked 4× a second, on the log's fold, on every refresh). Hovering a row focuses `row.subject ?? row.holder`
+(the inspect panel's unit focus, no FX); a click goes through the initiative tracker's click. `DD.HUD.quests()` →
+`{ shown, collapsed, count, sections: [{ key, title, sub, rows: [{ uid, icon, who, task, progress, tone, exit, text }] }] }`
+and `DD.HUD.questTip(uid)` → a row's tooltip HTML (tests, probes, console). Preview badges from `diff` (H3) are not built
+(optional, plan D14): the reward chips and heal numbers previews already show are the fallback.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -2258,6 +2374,14 @@ loss (`timeout=` only decides how the run goes on); every win rate leaves stalls
 hangs on a stall's call is a stalled run (out of the campaign rate and the hero shares), and the report's
 "== stalls" section lists each one (seed, encounter, round, who was standing). The sim starts only on a page with a
 `<pre id="out">`; elsewhere `tests/sim/sim.js` just exposes its tallies as `window.DD_SIM` (the tools suite).
+*Sim (h21)*: `fight()` reads `DD.Quests.report(cs)` (guarded by `!DD.Quests.stub`; a throw goes to the errors); sections
+'== quests' (per kind, with normal / elite / boss sub-rows when n ≥ 20: given a fight, the share of each closing status,
+stuck, need, mean done round, pay a fight), '== quests per hero' (held and done a fight, reward uptime = turns started
+holding it ÷ hero turns started after the first record, plus one sub-row per fight kind `regular` / `elite` / `mini` /
+`boss` with ≥ 20 hero turns started) and '== quests extras' (the kinds' `report()` fields and the tallies), right after '== conditional heals'; raw
+`R qst.<kind>.<fightKind>.<field>`, `R qst.hero.<defId>.<field>` (+ `.fights`, `.k.<fightKind>.turns`,
+`.k.<fightKind>.held:<statusId>`) and `R qst.x.<owner>.<key>` (+ `._fights`). `DD_SIM.recordQuests(report, fightKind)`
+feeds one fight's report (tests).
 Headless Chrome only through `tools/test.sh`, `tools/shot.sh` and `tools/sim.sh` (a machine-wide cap of concurrent runs,
 `tools/chrome_slot.sh`: `.tmp/locks/max`, 2 while the user's PC must stay usable, else 3; scratch harnesses source it
 too). One run at a time, never several in the background.

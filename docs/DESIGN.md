@@ -25,9 +25,9 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
    — synergy between heroes is the fun.
 3. **Comedy everywhere.** Skill names, barks, enemy names, items, events, narration, death screens — every surface
    gets a joke, but mechanics text stays crystal clear.
-4. **One more run.** Short runs (~45–75 min), branching maps, random rewards, all 20 heroes from the first run (V3:
-   Benedick joined the sixteen of v2; h19: Rasma, Biz and Phat Gus make twenty; every count of heroes is read from the
-   registry, so another hero breaks nothing).
+4. **One more run.** Short runs (~45–75 min), branching maps, random rewards, all 22 heroes from the first run (V3:
+   Benedick joined the sixteen of v2; h19: Rasma, Biz and Phat Gus make twenty; h21: Priscilla and Master Dorkhai make
+   twenty-two; every count of heroes is read from the registry, so another hero breaks nothing).
 
 ## 2. Tone & comedy guide
 - Voice: an affectionate roast of tabletop gaming. The narrator is **The DM** — snarky, sleep-deprived, secretly
@@ -36,13 +36,16 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
   "I check for traps", murderhobos, the party splitting, the DM's pet NPC), character personality, puns,
   bureaucratic monsters (tax goblins, union kobolds, overdue-library liches), mundane problems in a fantasy world.
 - Keep it PG-13. Mild innuendo OK; no slurs, no punching down, no real-world politics. The heroes (sixteen in v2,
-  seventeen with V3's Benedick, twenty with h19's Rasma, Biz and Phat Gus) are the player's real campaign characters —
-  roast them **affectionately**; never make them pathetic or mean-spirited.
-- Pronouns are exact: **she/her** for Ellaria, Sparrow and Kiri; **he/him** for everyone else (Zarathor, Syllamin,
-  Professor Marbles, Marwyn, Josiah, Corelos, Slate, Mayor Buga, Betty, Basanos, Valdris, Hjalmar, Pebbles, V3's
-  **Benedick**, and h19's **Rasma**, **Biz** and **Phat Gus**). Biz's two mechanical summons, **Hjalmarino** (a
-  monkey) and **Spooder** (a spider), have no stated pronoun: "it", or no pronoun at all, never he or she. Lines that
-  only get a hero's name from the engine (`{hero}`) use no pronoun for them.
+  seventeen with V3's Benedick, twenty with h19's Rasma, Biz and Phat Gus, twenty-two with h21's Priscilla and Master
+  Dorkhai) are the player's real campaign characters — roast them **affectionately**; never make them pathetic or
+  mean-spirited.
+- Pronouns are exact: **she/her** for Ellaria, Sparrow, Kiri and h21's **Priscilla**; **he/him** for everyone else
+  (Zarathor, Syllamin, Professor Marbles, Marwyn, Josiah, Corelos, Slate, Mayor Buga, Betty, Basanos, Valdris, Hjalmar,
+  Pebbles, V3's **Benedick**, h19's **Rasma**, **Biz** and **Phat Gus**, and h21's **Master Dorkhai**). Biz's two
+  mechanical summons, **Hjalmarino** (a monkey) and **Spooder** (a spider), have no stated pronoun: "it", or no pronoun
+  at all, never he or she. Priscilla's master has no name and no pronoun (and is not Master Dorkhai); write around it
+  ("her master", always lower case). In Master Dorkhai's own texts an ally is "the ally" or "it", never he or she. Lines
+  that only get a hero's name from the engine (`{hero}`) use no pronoun for them.
 - **Act 4's cast (V3; the user's answers)**: Svammiel **he**; the Gardener **it** (a machine); the League of Villainy's
   Kelek, Warduke, Zarak and Zargash **he**, Skylla **she**; Grand Magister Galbraith **he**; the Coven's Granny Gristle,
   Auntie Brine and Cousin Mildred **she**; the Rapping Goats (Herd Mentality) Billy Bleatz, Lil' Kid, DJ Turnip and
@@ -60,7 +63,7 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
 - Lines are short. Barks ≤ 70 characters. Flavor ≤ 120. Event text 2–5 sentences.
 
 ## 3. Run structure & meta progression
-- **Party select**: choose 4 of the 20 heroes + difficulty (Casual / Normal / Brutal). "Roll for Party" randomizes.
+- **Party select**: choose 4 of the 22 heroes + difficulty (Casual / Normal / Brutal). "Roll for Party" randomizes.
 - **Starting kit**: every run starts with a Bucket of Ice Water in the pockets (`DD.Balance.start`: a revive for a
   downed ally). There is no generic starting heal (the user, Nov 12, D9): sustain comes from the heroes themselves (§6).
 - **Acts** (three regular acts, then V3's secret fourth below): each regular act is a branching map of 7 rows + a boss
@@ -112,8 +115,8 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
 - **Death**: a downed hero revives after combat at 1 HP with a **Scar** (comedic permanent debuff, e.g.
   "Trick Knee: −1 move", "Bruised Ego: −5% damage"). The **third** down in a run kills them permanently
   ("written out of the campaign"). All heroes downed in combat = **TPK** → game over.
-- **Unlocks (v2, user request): all 20 heroes are available from the start** (V3's Benedick and h19's Rasma, Biz and
-  Phat Gus included) — every hero def has `unlock: null`.
+- **Unlocks (v2, user request): all 22 heroes are available from the start** (V3's Benedick, h19's Rasma, Biz and
+  Phat Gus and h21's Priscilla and Master Dorkhai included) — every hero def has `unlock: null`.
   The unlock machinery (`unlock: { act }` / `{ boss }`, DD.Meta unlock lists, the act-clear unlock banner, the
   "I'm the DM's Favorite" toggle) stays in the code for possible future use but unlocks nothing today.
   (Previously: Josiah after Act 1, Sparrow after Act 2, Corelos after the DM, Mayor Buga after Grimble, Slate after
@@ -325,6 +328,19 @@ any single-target damage skill at them, §4.2 "Break things") · Protect an obje
 attacks are never aimed at it, its blasts are not so polite) · Custom (boss puzzles). Optional chests on the map give
 bonus loot.
 
+### 4.7 Quests
+**Quests (v3.4).** Two heroes deal in quests, through one quest system and one quest tracker (right side, under the
+combat log). *Sidequests* are Priscilla's own: at the start of every fight a paper bird brings her one errand from her
+absent master; the wanted things appear on the board as specimens where qualifying foes die, objects break or her master
+marked the floor, and she collects them on or next to her, by defeating the foe herself, or with her skills. Finishing
+earns HER a Gold Star (+1 AP now and at the start of each of her later turns) and a heal; missing it costs nothing but a
+red-ink "See me.". *Jobs* are Master Dorkhai's: he GIVES them to allies (a WANTED foe, a day's work, pest control, an
+escort); every job comes down at the start of his next turn, and the ally that finishes it earns a Guild Seal (+1 damage,
+2 once he is level 5, with every hit for the rest of the fight); a job that fails costs nothing, and its skill is ready
+again. A summon's work counts for its owner's job; summons never hold a quest. Priscilla can hold her sidequest and one
+of his jobs at once: one deed can count for both, and the two rewards stack. Quest rewards last the rest of the fight,
+can be dispelled like any buff and are lost when the hero goes down.
+
 ## 5. Numbers & balance targets
 | | Act 1 | Act 2 | Act 3 |
 |---|---|---|---|
@@ -393,6 +409,14 @@ enemies never telegraph.
   deals 12 (and Roots) for 2 AP and 2 acorns, and his *All You Can Eat* 3 per acorn eaten to each adjacent foe (9 with
   full cheeks) for 2 AP and every acorn he holds; Rasma's *Do Keep the Change* deals up to 15 for 2 AP with a full
   blade (6, +2 per charge left, and the enchantment's own +3; it spends every charge), cooldown 3.
+- h21's two outside these bands on purpose (level I; their notes carry the reasons): Priscilla's *Show and Tell* deals 5
+  psychic +2 for each specimen she bagged this fight (up to 11 at I, 17 at III): its top end sits above the single-target
+  band and is priced by collecting (the jar holds at most her errand's need); her *Magic Missile (Plural)* deals 3 a
+  missile (three unaimed missiles, 9 spread over up to 3 foes), below the area band; her signature *Into the Jar!* is
+  an execute (15 to every foe on or next to a tile within 5; a non-boss foe left with 10 HP or less is jarred, a goblin
+  sent home instead). Master Dorkhai's job descs run up to 40 words (the desc is the job card, against the "about 12
+  words" guideline of §6) and *Sweeten the Deal* costs 0 AP (one open job pays 1 more Guild Seal). His move 3 and armor
+  1 sit inside the bands.
 - Fights last 4–7 rounds. Expect to take damage every round; positioning, control and healing keep it fair.
 - No XP (v2): one hero levels up per won fight (§3).
 - Gold: start 60. Normal fight 12–20, elite 35–50, boss 50–70 (no per-act growth). Prices: common item 40, rare 80,
@@ -434,7 +458,19 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
     *Universal Remote*, *Extended Warranty*, *Spare Tail*. Phat Gus's (his name too): *Phat Gus*, *Incisor Decision*,
     *Don't Listen to the Trees*, *Root Canal*, *The Hollow Hungers*, *All You Can Eat*, *Down the Squirrel Hole*, *Too
     Many Eyes*, *The Tree That Isn't There*, *Hangry*, *Fine, Have One*, *The Acorn That Should Not Be*, *The Woods
-    Provide*, *Cheekful of Acorns*, *The Nom-Nom-Nomicon*, *Cheeks of Holding*, *Winter Coat (Built In)*.
+    Provide*, *Cheekful of Acorns*, *The Nom-Nom-Nomicon*, *Cheeks of Holding*, *Winter Coat (Built In)*. h21 reserves
+    its two kits' names the same way. Priscilla's (her name too): *Priscilla*, *Magic Missile (Singular)*, *Mage
+    Hand-Me-Down*, *Ray of Frost (Mild Chill)*, *Magic Missile (Plural)*, *Polymorph (Newt-ish)*, *Grease (Kitchen
+    Grade)*, *Snowball Swarm (Practice Size)*, *Misty Step (Damp)*, *Show and Tell*, *Label Maker*, *Into the Jar!*,
+    *Sidequest!*, *Gold Star*, *Labelled*, *Specimen*, *Wand of Extra Credit*, *Graded on a Curve*, *Robe With a Biscuit
+    Pocket*, and her fourteen errands: *Corpses of Enemies*, *Tails (The Long Kind)*, *A Pair of Femurs*, *Ooze,
+    Scooped*, *Something Leafy*, *One (1) Spare Eyeball*, *Brimstone, Fresh*, *Spare Parts*, *Goblin Lunchboxes*,
+    *Flash-Frozen*, *Splinters of Something*, *Floor Samples*, *A Souvenir From the Big One*, *One Acorn
+    (Squirrel-Sourced)*. Master Dorkhai's (his name too): *Master Dorkhai*, *Old School*, *Dead or Alive*, *A Day's
+    Work*, *Escort Mission*, *Pest Control*, *Sweeten the Deal*, *Morning Briefing*, *Old Habits*, *You're Fired!*,
+    *Seen It All Before*, *PAYDAY!*, *The Guild Pays*, *Admin Fee*, *Guild Seal*, *Wanted*, *On the Job*, *Under
+    Escort*, *The Grandfather Clause*, *Moth-Eaten Guild Coat*, *The Good Pen*, *Employee of the Month*, *Unimpressed*
+    (Seen It All Before's status).
 - **Sustain (D9 and Nov 18, the user: "linked to the characters themselves ... without overloading each character with
   a self-heal"; "I want everyone else brought up but by conditional healing").** No party gets a generic heal (§3).
   Healing others belongs to the healers: Ellaria, Josiah and Valdris, whose Forge Armor hammers the dents out of armor
@@ -447,10 +483,13 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
   ally kills; Betty's leftovers; Pebbles' Hot Dog, also next to a Burning foe; Hjalmar's pratfall laughs, with Canned
   Laughter adding 4; Benedick's stuck foes, with the Snail Mucin Serum adding 3; h19: Rasma's afterglow, when a sword
   strike spends his enchantment's last charge; Phat Gus's stress eating (the first Eat skill each turn with a foe next to
-  him, never on an object hit), with the Winter Coat (Built In) adding 2; Marwyn's surge, +2 per foe he Taunted; Josiah's samples from
-  Poisoned deaths) and hero items (Zarathor's Loyalty Card, Syllamin's Jar of Tears). Pool skills and items add more
-  of the same verbs (Stress Ball, Savage Bite, Five-Second Rule, Keg Stand, Leeches, the Bib, the Dog Bed). Each of
-  h19's three heals only himself (Biz never restores HP to a living robot: he tapes, scraps and reboots them).
+  him, never on an object hit), with the Winter Coat (Built In) adding 2; h21: Priscilla's Gold Star biscuit (her
+  sidequest done, once a fight: 4 + her level), with the Robe With a Biscuit Pocket adding 3; Master Dorkhai's Admin Fee
+  (once a round, when an ally finishes one of his jobs: 4), with the Moth-Eaten Guild Coat adding 2; Marwyn's surge, +2
+  per foe he Taunted; Josiah's samples from Poisoned deaths) and hero items (Zarathor's Loyalty Card, Syllamin's Jar of
+  Tears). Pool skills and items add more of the same verbs (Stress Ball, Savage Bite, Five-Second Rule, Keg Stand,
+  Leeches, the Bib, the Dog Bed). Each of h19's three and Priscilla heals only himself / herself (Biz never restores HP
+  to a living robot: he tapes, scraps and reboots them); Master Dorkhai heals only himself and never heals an ally.
   Death-saves aside, no heal reads an HP threshold (Hair Trigger only changes Basanos' form), none is a combat-start
   shield, and none of these is an aimed heal: they never revive or cleanse. Ellaria is unchanged (D11).
 - Mix of AP costs (1–3), cooldowns and one or two "big" skills with charges/long cooldowns.
@@ -459,8 +498,8 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
 
 Every brief below matches the registered kit (`js/data/heroes/<id>.js`; level-by-level texts in
 `docs/notes/v2-digest.md` §2 and each hero's notes, which win if this section ever drifts). Numbers are level I unless
-a range is shown. All 20 heroes are available from the start (§3; V3 added Benedick and h19 Rasma, Biz and Phat Gus,
-the last four below).
+a range is shown. All 22 heroes are available from the start (§3; V3 added Benedick, h19 Rasma, Biz and Phat Gus and
+h21 Priscilla and Master Dorkhai, the last six below).
 
 ### Zarathor the Bedazzled — Tiefling Warlock (he/him)
 Fire-wielding tiefling obsessed with wild magic and **bling**: gold chains, rings, a gold tooth, sunglasses indoors.
@@ -864,6 +903,65 @@ he eats lets the woods whisper, bite and stare through him. He has standards (ac
   an emergency acorn in his paws, a huge bushy tail with three eyes in the fur, dark leaves drifting upward around him
   and a green-violet murk with blinking eyes underfoot.
 
+### Priscilla the Fetching — Goblin Wizard (Apprentice) (she/her)
+h21, the 21st hero (the user, Nov 19; normative spec `.tmp/h21/addendum-priscilla.md`, the quest piece
+`.tmp/h21/addendum-quests.md`). Available from the start.
+User's brief: *a female goblin wizard. Every encounter she has a "sidequest": she is an apprentice wizard tasked by her
+master to collect certain things (corpses of enemies, etc.), and she gets a buff on completing the quest.* Her master is
+someone else (not Master Dorkhai): never named, never seen, never given a pronoun, always "her master" in lower case. A
+small, eager goblin in a wizard hat three sizes too big; every fight a paper bird brings her master's errand, and she
+lives for the gold star at the end. She is still learning her spells; she is excellent at fetching. Role: frost caster
+and errand runner. 24 HP (+4/level), move 4, init +2.
+- Passive *Sidequest!*: every fight a paper bird brings one errand from her master (14: corpses, tails, femurs, ooze,
+  something leafy, a spare eyeball, brimstone, spare parts, goblin lunchboxes, flash-frozen specimens, splinters, floor
+  samples, a souvenir off the boss, an acorn from Phat Gus). Wanted specimens appear where qualifying foes die, objects
+  break or her master marked the floor; she bags them on or next to her (within 2 when the party wins), or by defeating
+  the foe herself; goblins leave their lunchbox. Done: a *Gold Star* (+1 AP now and at the start of each of her later
+  turns, for the rest of the fight) and she heals 4 + her level. Failed: "See me." Nothing else.
+- Basic *Magic Missile (Singular)* (5, within 4). Starters: *Mage Hand-Me-Down* (1 AP, no cooldown, no sight: fetch the
+  wanted specimens on or next to a tile within 5 and flick a foe there for 3) and *Ray of Frost (Mild Chill)* (7 frost
+  within 5 and Slowed; a Wet foe freezes).
+- Pool: Magic Missile (Plural) (3 unaimed missiles of 3 at the nearest awake foes within 5), Polymorph (Newt-ish) (a
+  non-boss foe is a Sheep for its next turn), Grease (Kitchen Grade) (an Oil Slick; foes in it Slowed), Snowball Swarm
+  (Practice Size) (4 frost around a tile), Misty Step (Damp) (teleport 3, a Puddle where she stood), Show and Tell (5
+  psychic, +2 per specimen bagged), Label Maker (FRAGILE: Vulnerable, and it counts as any kind of foe for her errand).
+- Signature *Into the Jar!*: 15 to every foe on or next to a tile within 5 (no sight); each non-boss foe there left with
+  10 HP or less is jarred (a goblin is sent home instead).
+- Sustain (D9 and Nov 18): the Gold Star's biscuit (her sidequest done, once a fight); the Robe With a Biscuit Pocket
+  adds 3. Never on a kill, a death or a broken object (Betty's), never a button, never a threshold.
+- Combos: Wet foes (Rasma's Tea, Anyone?, puddles, her Misty Step) freeze under her frost; her Grease is fuel for every
+  fire in the party; per-hit buffs (Valdris' Forge Weapon) add to every missile; the party's kills drop her specimens.
+- Sprite: a small mint-green goblin in an indigo robe and a floppy wizard hat (both too big), round glasses, two braids,
+  a wand, a satchel and a specimen jar that fills as she bags; a paper bird perches on her hat until the errand is done,
+  and a gold-star sticker replaces it.
+
+### Master Dorkhai the Grizzled — Human Guildmaster (he/him)
+h21, the 22nd hero (the user, Nov 19; normative spec `.tmp/h21/addendum-dorkhai.md`, the quest piece
+`.tmp/h21/addendum-quests.md`). Available from the start.
+User's brief: *a grizzled, grey-haired guildmaster whose gameplay focuses on giving quests to other party members that
+provide them buffs, though he can handle himself in close combat if needed; lines with Hjalmar showing the two are
+familiar (how, left vague).* An old adventurer who runs the guild now and came along "to supervise". Not Priscilla's
+master. Role: quest-giver support who still swings. 32 HP (+4/level), move 3, armor 1, init +1.
+- Passive *The Guild Pays*: allies who finish his jobs earn **Guild Seals** (+1 damage with every hit per seal, 2 from his
+  level 5, attacks of opportunity too, for the rest of the fight; up to 3: Copper, Silver, Gold). A use whose jobs all
+  come down unfinished costs nothing: the skill is ready again. *Admin Fee*: once a round, a finished job heals him 4 HP.
+- Every job comes down at the start of his next turn, so each ally gets one turn at it. Jobs go to heroes only; a
+  summon's work counts for its owner. Staff can't claim: his own kill voids his bounty.
+- Basic *Old School* (5, adjacent). Starters: *Dead or Alive* (a WANTED foe that isn't a minion or a boss: whoever
+  defeats it earns a seal) and *A Day's Work* (an ally whose damage to foes plus healing of others reaches 8 earns one).
+- Pool: Escort Mission (the first other ally to end its turn next to the client with a foe near is paid), Pest Control
+  (Stun, Root, Slow, Taunt, Charm or Confuse a foe; sleep, freeze, slip and sheep count too), Sweeten the Deal (0 AP: a
+  job pays 1 more), Morning Briefing (a day's work for every ally within 2), Old Habits (7, 10 if he hasn't moved),
+  You're Fired! (4 and knocked back 2; III drops a wind-up), Seen It All Before (the next hit on him deals half; its
+  status is *Unimpressed*).
+- Signature *PAYDAY!*: every ally hero earns a Guild Seal, and so does he.
+- Combos: a bounty focuses the party (and can be Priscilla's specimen); Phat Gus's Haste on a job holder; Valdris' Forge
+  Weapon stacks with seals; Encore! lets him post again; Escort Mission on himself plus Old Habits standing still.
+- Hero items: The Grandfather Clause (seals go to 4: Employee of the Month), Moth-Eaten Guild Coat (the fee heals 2 more),
+  The Good Pen (his first job each fight is free).
+- Sprite: a stocky, grizzled grey-haired human in a sealing-wax red guild coat with a brass badge, an old sword, his
+  ledger and a little notice board strapped to his back.
+
 ### 6.1 Design notes — open overlaps (documented, not redesigned)
 Skills from the user's briefs that ended up doing nearly the same job. They are fine in play (different heroes,
 different forms); a later design pass may differentiate them. Nothing here changes the game.
@@ -916,6 +1014,32 @@ different forms); a later design pass may differentiate them. Nothing here chang
 - **Confused on the hero side (h19, plan D7)**: Phat Gus's status (three skills) and Hjalmarino's Cymbal Crash (one
   adjacent foe, never a boss). Two kits share it on purpose: a cross-hero combo (Cymbal Crash sets up Phat Gus's
   Incisor Decision), not a duplicate skill. A wild surge's Confused Duck (at random, no hero's skill) also honks a foe Confused.
+- **Priscilla (h21)** (near shapes, each distinct by its stated rider): Priscilla ≈ Sparrow (both goblin casters,
+  she/her): Sparrow pays HP, Bleeds and stabs; Priscilla runs errands, freezes and fetches; opposite looks (hood and blood
+  aura vs wizard hat, glasses and jar) and voices · Misty Step (Damp) ≈ Ethereal Step / Goblin Mode / Down the Squirrel
+  Hole / Fae Blink (teleports): hers leaves a Puddle · Polymorph (Newt-ish): the first hero skill that Sheeps (a
+  consumable and wild surges do it at random); near Cease & Desist (Stun): a Sheep can still walk · Grease (Kitchen
+  Grade): the first hero skill that lays oil (a wild surge spills some at random); near Stomping Grounds (an area
+  Slow): hers leaves fuel · Magic Missile (Plural) ≈ Haunted Volley: hers targets the nearest awake foes, can't be
+  aimed and ignores sight; Magic Missile (Singular) is a cheap spell · Ray of Frost (Mild Chill) ≈ The Cold Shoulder
+  (Rasma's frost sword): hers is a ranged spell with Slowed; both freeze Wet foes (the engine's frost rule) · Snowball
+  Swarm (Practice Size) ≈ Gold-Plated Fireball (an area at range): frost, no surface · Show and Tell: psychic like
+  Syllamin's jokes and Phat Gus's whispers; it scales with her jar · Label Maker ≈ Tacky Hex (Vulnerable): hers is 1
+  turn at I, and the label steers her sidequest · Mage Hand-Me-Down ignores sight like Kiri's arrows, for 3 damage: its
+  job is fetching · the Gold Star's +1 AP ≈ Haste (Phat Gus's Fine, Have One) / Campaign Promise / Hype Man: hers is her
+  own, earned, for the rest of the fight · specimens vs Betty's Eats Anything and leftovers, and Phat Gus's eating: she
+  collects, never eats, never heals on a death; a specimen next to Betty is Nibbled and still counts · her sidequest vs
+  his jobs (Master Dorkhai's): one engine piece; hers comes from her absent master, one a fight, she collects, the buff is
+  hers; his are given to allies, who earn the reward.
+- **Master Dorkhai (h21)** (near shapes, each distinct by its stated rider): Guild Seals ≈ Freshly Forged / Updated (+N
+  every hit): his are earned by the ally's deed, +1 a seal, all fight, on hero allies; they stack with Forge Weapon ·
+  jobs ≈ Delegate (Buga spends an ally's basic now; a job asks for a deed on the ally's own turn) · You're Fired! ≈
+  Walking Stick Whack / Hammer of Faith (a hit + push 2): no heal, III drops a wind-up · Seen It All Before ≈ In His
+  Shell (half damage): one or two hits, no AP spent beyond 1, no shell · Old Habits ≈ With All Due Respect (a big single
+  melee hit): his pays for standing still · PAYDAY! ≈ Divine Forge (party damage per hit): +1, all fight, no Block.
+- **Quests (h21)**: Priscilla's sidequests vs Master Dorkhai's jobs: one quest system, two verbs. Hers come from her
+  absent master, one a fight; she collects, the Gold Star is hers. His are given to allies, due at his next turn; the
+  ally earns the Guild Seal.
 - Other open calls: Zarathor's starters (Throw Money At It + Wild Card would put his wild magic in his hands from
   turn 1; the ui suite's POOL list moves with them); the Plot Armor Blessing keeps a walk going at 1 HP where the
   Phoenix Feather ends it.
@@ -1152,7 +1276,7 @@ teal + plum · the Rapping Goats hay gold + neon magenta over barn red (colour i
 crimson + gold with graph-paper cream.
 
 ## 11. Events & narration
-39 events in acts 1-3 (22 hero events and 17 generic, with V3's and h19's; 2–3 choices each, at least one with a
+41 events in acts 1-3 (24 hero events and 17 generic, with V3's, h19's and h21's; 2–3 choices each, at least one with a
 risk/reward trade; none grants XP — a level-up goes through the DM's rotation, and a named level-up is rare and costs
 something). **Every hero has a hero event** (only when that hero
 is in the party; Slate and Mayor Buga have two): Zarathor and a bling merchant (Glimmerjaw); Syllamin's rap battle;
@@ -1168,7 +1292,9 @@ mechanically true.
 **V3**: Benedick's hero event *Le Bistro Escargot* (acts 1-3, like every hero event). **h19**: Rasma is begged to
 teach the evening class at a goblin finishing school (*The Finishing School*), Biz goes through a scrap pile left out
 for him (*Free to a Good Home*), and Phat Gus finds a picnic laid out by the woods (*A Picnic for One (Squirrel)*);
-acts 1-3, like every hero event, each with one free choice and one risk / reward trade. **Act-4 events**
+**h21**: a paper bird brings Priscilla an urgent shopping list from her master (*An URGENT Paper Bird*), and Master
+Dorkhai finds a notice board buried in jobs nobody took (*Help Wanted*); acts 1-3, like every hero event, each with one
+free choice and one risk / reward trade. **Act-4 events**
 (`js/data/events_act4.js`, `acts: [4]`, never a fight; enough for every event stop of the gauntlet): The DM's Support
 Group, Svammiel's Suggestion Box, League Recruitment Drive, The Coven's Bake Sale, Galbraith's Book Signing, The
 Gardener's Compost Heap (optionally Herd Mentality's Merch Table). **Narration in act 4**: the DM narrates demoted and

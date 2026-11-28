@@ -586,6 +586,8 @@ b, strong { font-weight: 700; color: var(--gold-4); }
  * Toasts
  * ------------------------------------------------------------------------------------------------------------- */
 .ui-toasts { display: flex; flex-direction: column; align-items: center; gap: .45rem; padding-top: 4.6rem; }
+/* in combat the objective banner owns the top strip: toasts (a hero's note, a level-up) sit just under it */
+#ui:has(.screen-combat) .ui-toasts { padding-top: 8.2rem; }
 .toast {
   pointer-events: none; display: flex; align-items: center; gap: .55rem; max-width: min(36rem, 90vw);
   padding: .55rem 1rem; border-radius: 999px; font-size: .95rem; color: var(--text);
@@ -796,8 +798,10 @@ b, strong { font-weight: 700; color: var(--gold-4); }
 .btn.roll.rolling .btn-icon { animation: dice-roll .6s ease-out; }
 /* V3: more than sixteen heroes (party_select.js `.many`): 6 columns × 3 rows from 1280 px wide, 5 × 4 below (the
    details panel gives up a little width); the card text gets one more line, the art gives way first. h19: the twenty
-   (19 or 20, `.fives`) take rows of five at every width, 5 × 4 with no ragged last row; 21 or more go back to 6 × 4
-   from 1280 px and 5 × 5 below (the rows share the height, so the art shrinks and the text keeps its lines) */
+   (19 or 20, `.fives`) take rows of five at every width, 5 × 4 with no ragged last row. h21: the twenty-two (21 to 24,
+   `.sixes`) take rows of six at every width, 6 × 4 (6, 6, 6, 4), so 1024 px keeps four rows of taller cards instead of
+   five; 25 or more go back to 6 columns from 1280 px and 5 below (the rows share the height, so the art shrinks and
+   the text keeps its lines) */
 .ps-roster.many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; }
 .ps-roster.many .hero-card { padding: .35rem .4rem .45rem; }
 .ps-roster.many .hc-art { min-height: 2rem; }
@@ -806,6 +810,7 @@ b, strong { font-weight: 700; color: var(--gold-4); }
 .ps-roster.many .hc-role { font-size: .72rem; line-height: 1.18; -webkit-line-clamp: 4; }
 @media (min-width: 1280px) { .ps-roster.many { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .ps-roster.many.fives { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ps-roster.many.sixes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 1279px) {
   .ps-body.many { grid-template-columns: minmax(0, 1fr) minmax(19rem, 21rem); gap: 1rem; }
   /* [V3 review] the narrower details panel: the four stat boxes tighten up so "0 ARMOR" stays inside it (1024 px) */
@@ -1294,7 +1299,8 @@ b, strong { font-weight: 700; color: var(--gold-4); }
 .ro-name { font-family: var(--f-display); font-weight: 800; color: var(--gold-4); }
 .ro-role { font-size: .82rem; color: var(--text-2); }
 /* long pick lists (UI.choice with 7+ options — the tavern's recruits: every hero outside the party): four compact columns,
-   no scrolling down to 1024×640 (h19: 16 recruits at twenty heroes, 4 × 4; 17 with a 21st, a fifth row) */
+   no scrolling down to 1024×640 (h19: 16 recruits at twenty heroes, 4 × 4; 17 with a 21st, a fifth row. h21: 18 at
+   twenty-two, still five rows; 19 with a 23rd) */
 .modal-choice:not(.modal-reroll):has(.choice-list.many) { max-width: min(68rem, calc(100vw - 2.5rem)); }
 .modal-backdrop:has(.modal-choice:not(.modal-reroll) .choice-list.many) { padding: 1.25rem; }
 .modal-choice:not(.modal-reroll) .choice-list.many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
@@ -1540,7 +1546,7 @@ b, strong { font-weight: 700; color: var(--gold-4); }
 .hall-heroes.many .hh-sub, .hall-heroes.many .hh-role { line-height: 1.15; }
 /* h19: more than 4 × 5 = 20 heroes (hall.js `.crowd`): a sixth row of 4 columns. The cards keep the small type and
    portrait at every width (no 1500 px step up) and give a little more height back, so 21 fit at 1280×720 and
-   1600×900 too */
+   1600×900 too. h21: the twenty-two (and a 23rd) fill the same six rows, 4, 4, 4, 4, 4, 2 (24 seats) */
 .hall-heroes.crowd { gap: .3rem; }
 .hall-heroes.crowd .hh-card { padding: .26rem .55rem; gap: .55rem; }
 .hall-heroes.crowd .hh-card .portrait { width: 3.2rem !important; height: 3.2rem !important; }

@@ -1509,4 +1509,232 @@
     t.eq(W(k, 5), 0, 'a downed unit: 0 (these heals never revive)');
     t.eq(W(null, 5), 0, 'no unit: 0');
   });
+
+})();
+
+// ---- h21 quests (A1-A3; addendum-quests §10, §15.2): suite-local test kinds qst_t_ap_* (owner 'test') -----------------
+(function () {
+  'use strict';
+  const T = window.DD_TEST;
+  const DD = window.DD;
+  if (!T) return;
+  function S() { return DD.Combat.state; }
+  function A() { return DD.Act; }
+  function unitOf(defId, n) { return S().units.filter(function (u) { return u.defId === defId && !u.dead; })[n || 0] || null; }
+  function arena(cfg) {
+    DD.Combat.sandbox(Object.assign({
+      w: 10, h: 10, seed: 'autoplay-quests', noPlan: true, enemyAi: false, theme: 'cellar', cameo: false,
+      objective: { type: 'custom', text: 'AutoPlay test' }, encounter: { id: 'ap_quests', checkObjective: function () { return null; } },
+    }, cfg));
+    return S();
+  }
+  function hero(id, x, y, level, skills) {
+    return { id: id, x: x, y: y, level: level || 3, skills: (skills || []).map(function (s) { return typeof s === 'string' ? { id: s, level: 1 } : s; }) };
+  }
+  /** Run fn and record every real (not simulated) skill use and move: [{ who, kind, id, x, y }]. */
+  function watch(fn) {
+    const C = DD.Combat, log = [];
+    const use = C.useSkill, move = C.move;
+    C.useSkill = function (u, slot, x, y) {
+      const ok = use.apply(this, arguments);
+      if (ok && !A().simulating) log.push({ who: u.defId, kind: 'skill', id: slot && slot.id, x: x, y: y });
+      return ok;
+    };
+    C.move = function (u, x, y) {
+      const ok = move.apply(this, arguments);
+      if (ok && !A().simulating) log.push({ who: u.defId, kind: 'move', x: x, y: y });
+      return ok;
+    };
+    try { fn(); } finally { C.useSkill = use; C.move = move; }
+    return log;
+  }
+  function sane(t, label) {
+    t.ok(S().units.every(function (u) { return isFinite(u.hp) && isFinite(u.x) && isFinite(u.y); }), label + ': state sane');
+  }
+  function questsReady(t) {
+    if (!DD.Quests || DD.Quests.stub || !DD.registerQuestKind) { t.skip('DD.Quests (js/engine/quests.js) is not loaded'); return false; }
+    if (!DD.getHero('test_mage') || !DD.getHero('test_knight') || !DD.getEnemy('test_grunt') || !DD.getSkill('test_bolt')) { t.skip('needs the fixtures'); return false; }
+    return true;
+  }
+  /** Register quest kinds / statuses / skills for one suite, run fn, always delete them again. */
+  function withQuestDefs(defs, fn) {
+    const made = { questKinds: [], statuses: [], skills: [] };
+    try {
+      (defs.statuses || []).forEach(function (d) { made.statuses.push(d.id); DD.registerStatus(d); });
+      (defs.skills || []).forEach(function (d) { made.skills.push(d.id); DD.registerSkill(d); });
+      (defs.kinds || []).forEach(function (d) { made.questKinds.push(d.id); DD.registerQuestKind(d); });
+      return fn();
+    } finally {
+      made.questKinds.forEach(function (id) { delete DD.defs.questKinds[id]; });
+      made.statuses.forEach(function (id) { delete DD.defs.statuses[id]; });
+      made.skills.forEach(function (id) { delete DD.defs.skills[id]; });
+    }
+  }
+  /** The first real skill use of a turn played by AutoPlay: { id, x, y } or null. */
+  function firstShot(fn) {
+    const log = watch(fn || function () { DD.AutoPlay.takeTurn(); }).filter(function (e) { return e.kind === 'skill'; });
+    return log[0] || null;
+  }
+  /** The first decision's dry-run gain of candidate `cand` (AutoPlay trace), or null. */
+  function candGain(cand) {
+    DD.AutoPlay.trace = 'all'; DD.AutoPlay.log = [];
+    try { DD.AutoPlay.takeTurn(); } finally { DD.AutoPlay.trace = false; }
+    const c = DD.AutoPlay.log.filter(function (l) { return l.cand === cand && typeof l.gain === 'number'; })[0];
+    return c ? c.gain : null;
+  }
+
+  T.suite('autoplay: quests — A1: statusGain prices a quest reward or mark status at 0, any other status as before', function (t) {
+    if (!questsReady(t)) return;
+    const FLAG = 'qst_t_ap_flag', MARK = 'qst_t_ap_mark';
+    withQuestDefs({
+      statuses: [
+        { id: FLAG, name: 'Test Gold Sticker', icon: '⭐', type: 'buff', stacking: 'refresh', maxStacks: 1, decay: 'never', defaultTurns: -1, desc: function () { return 'A test buff.'; } },
+        { id: MARK, name: 'Test Poster', icon: '📌', type: 'debuff', stacking: 'refresh', maxStacks: 1, decay: 'never', defaultTurns: -1, desc: function () { return 'A test mark.'; } },
+      ],
+      skills: [
+        { id: 'qst_t_ap_flagme', name: 'Test Sticker', owner: 'test_mage', icon: '⭐', kind: 'buff', tags: [], ap: 1, levels: [{}], target: { type: 'self' },
+          desc: function () { return 'Gain 10 Block and Test Gold Sticker.'; }, execute: function (ctx) { A().addBlock(ctx.user, 10); A().addStatus(ctx.user, FLAG, {}, ctx.user); } },
+        { id: 'qst_t_ap_markit', name: 'Test Poster', owner: 'test_mage', icon: '📌', kind: 'utility', tags: [], ap: 1, levels: [{}],
+          target: { type: 'unit', range: [1, 30], filter: 'enemy', los: false },
+          desc: function () { return 'Deal 1 damage to a foe and pin a Test Poster on it.'; }, execute: function (ctx) { if (ctx.targetUnit) { A().damage(ctx.user, ctx.targetUnit, 1); A().addStatus(ctx.targetUnit, MARK, {}, ctx.user); } } },
+      ],
+    }, function () {
+      const gainWith = function (skill, cand, flag) {
+        DD.getStatus(skill === 'qst_t_ap_flagme' ? FLAG : MARK).quest = flag;
+        arena({ heroes: [hero('test_mage', 1, 1, 3, [skill])], enemies: [{ id: 'test_grunt', x: 9, y: 9 }] });
+        return candGain(cand);
+      };
+      try {
+        const cases = [['qst_t_ap_flagme', 'qst_t_ap_flagme > 1,1', 'a self buff', 1.5], ['qst_t_ap_markit', 'qst_t_ap_markit > 9,9', 'a debuff on a foe', 2]];
+        cases.forEach(function (c) {
+          const plain = gainWith(c[0], c[1], undefined), reward = gainWith(c[0], c[1], 'reward'), mark = gainWith(c[0], c[1], 'mark');
+          t.ok(plain !== null && reward !== null && mark !== null, c[2] + ': the exact pass priced it each time (' + [plain, reward, mark].join(' / ') + ')');
+          if (plain === null || reward === null || mark === null) return;
+          t.near(plain - reward, c[3], 0.15, c[2] + ' without a quest flag keeps its generic ' + c[3] + ' (' + plain + ' vs ' + reward + ')');
+          t.near(reward, mark, 0.05, c[2] + ': quest \'reward\' and \'mark\' both price the status at 0 (' + reward + ' / ' + mark + ')');
+        });
+      } finally {
+        delete DD.getStatus(FLAG).quest;
+        delete DD.getStatus(MARK).quest;
+      }
+    });
+  });
+
+  /** "Kill the marked foe" (need 1): any death of the subject completes it for the holder. */
+  function killMarkedKind(worth) {
+    return { id: 'qst_t_ap_kill', owner: 'test', source: 'sidequest', name: 'Test Bounty Jar', icon: '🫙',
+      hooks: { onAnyDeath: function (q, s, dead) { if (dead && dead.id === q.subject) DD.Quests.complete(q, q.holder, 'kill'); } },
+      worth: function () { return worth; } };
+  }
+  /** A public notice its giver must not fill: the giver's kill voids it (closeCost), anyone else's pays. */
+  function voidKind(cost) {
+    return { id: 'qst_t_ap_void', owner: 'test', source: 'job', public: true, name: 'Test Wanted', icon: '📌',
+      hooks: {
+        onAnyDeath: function (q, s, dead, d) {
+          if (!dead || dead.id !== q.subject) return;
+          const k = d && d.credit ? DD.Quests.ownerOf(d.credit, s) : null;
+          if (k && k.id === q.giverId) DD.Quests.close(q, 'void', 'the giver');
+          else DD.Quests.complete(q, k, 'kill');
+        },
+      },
+      worth: function () { return 0; },
+      closeCost: function (q, s, status) { return status === 'void' ? cost : 0; } };
+  }
+  function twoGrunts() {
+    arena({ heroes: [hero('test_mage', 1, 4)], enemies: [{ id: 'test_grunt', x: 3, y: 4 }, { id: 'test_grunt', x: 4, y: 7 }] });
+    const gs = S().units.filter(function (u) { return u.defId === 'test_grunt'; });
+    gs.forEach(function (g) { g.hp = 3; });   // one Magic Missile each
+    return { m: unitOf('test_mage'), near: gs[0], far: gs[1] };
+  }
+
+  T.suite('autoplay: quests — A2: a holder kills the foe its quest needs over a closer one; a giver keeps off the foe it must not kill', function (t) {
+    if (!questsReady(t)) return;
+    withQuestDefs({ kinds: [killMarkedKind(25), voidKind(30)] }, function () {
+      let sc = twoGrunts();
+      const plain = firstShot();
+      t.ok(!!plain && plain.x === sc.near.x && plain.y === sc.near.y, 'premise: without a quest the first Magic Missile kills the closer grunt (' + JSON.stringify(plain) + ')');
+      // a "kill the marked foe" record on the far grunt, held by the mage
+      sc = twoGrunts();
+      const q = DD.Quests.start(S(), { kind: 'qst_t_ap_kill', holder: sc.m, subject: sc.far });
+      t.ok(!!q && DD.Quests.anyOpen(S()), 'the record is open');
+      const shot = firstShot();
+      t.ok(!!shot && shot.x === sc.far.x && shot.y === sc.far.y, 'with the record it kills the marked (farther) grunt first (' + JSON.stringify(shot) + ')');
+      t.eq(q.status, 'done', 'and the record completed for its holder');
+      t.eq(q.claimant, sc.m.id, 'claimant: the mage');
+      // a giver whose own kill would VOID the notice on the closer grunt avoids it
+      sc = twoGrunts();
+      const v = DD.Quests.start(S(), { kind: 'qst_t_ap_void', giverId: sc.m.id, subject: sc.near });
+      t.ok(!!v && v.holder === null, 'the public notice is up (no holder)');
+      const off = firstShot();
+      t.ok(!!off && off.x === sc.far.x && off.y === sc.far.y, 'the giver shoots the other grunt first (' + JSON.stringify(off) + ')');
+      t.eq(v.status, 'open', 'its notice is still open after that shot');
+      sane(t, 'A2');
+    });
+  });
+
+  T.suite('autoplay: quests — A3: any actor ends its turn next to an escort client (DD.Quests.endValue, no autoplayEnd needed)', function (t) {
+    if (!questsReady(t)) return;
+    const kind = { id: 'qst_t_ap_stand', owner: 'test', source: 'job', public: true, name: 'Test Escort', icon: '🚩',
+      endValue: function (q, s, u, x, y) {
+        const c = DD.Quests.unit(s, q.subject);
+        return c && u.id !== c.id && Math.abs(x - c.x) + Math.abs(y - c.y) === 1 ? 8 : 0;
+      } };
+    withQuestDefs({ kinds: [kind] }, function () {
+      const scene = function () {
+        arena({ heroes: [hero('test_mage', 1, 1), hero('test_knight', 1, 6)], enemies: [{ id: 'test_grunt', x: 9, y: 9 }] });
+        return { m: unitOf('test_mage'), k: unitOf('test_knight') };
+      };
+      const next = function (u, c) { return Math.abs(u.x - c.x) + Math.abs(u.y - c.y) === 1; };
+      let sc = scene();
+      t.ok(!DD.getHero('test_mage').passive.autoplayEnd, 'premise: the mage\'s passive has no autoplayEnd');
+      t.eq(DD.Combat.current(), sc.m, 'premise: the mage\'s turn');
+      DD.AutoPlay.takeTurn();
+      t.ok(!next(sc.m, sc.k), 'premise: without the notice it does not end next to the knight (' + sc.m.x + ',' + sc.m.y + ')');
+      sc = scene();
+      DD.Quests.start(S(), { kind: 'qst_t_ap_stand', giverId: sc.k.id, subject: sc.k });
+      t.eq(DD.AutoPlay.restAt(sc.m, 1, 5) + ',' + DD.AutoPlay.restAt(sc.m, 1, 1), '8,0', 'AutoPlay.restAt reads DD.Quests.endValue for the mage');
+      t.eq(DD.AutoPlay.restAt(sc.k, 1, 5), 0, 'the client itself is worth nothing there');
+      DD.AutoPlay.takeTurn();
+      t.ok(next(sc.m, sc.k), 'with the notice the mage ends its turn next to the client (' + sc.m.x + ',' + sc.m.y + ')');
+      sane(t, 'A3');
+    });
+  });
+
+  T.suite('autoplay: quests — no record, no cost: the quest terms are never read and every decision stays the same', function (t) {
+    if (!questsReady(t)) return;
+    const Q = DD.Quests, gain0 = Q.gainOf, end0 = Q.endValue;
+    let calls = 0;
+    const play = function () {
+      arena({ heroes: [hero('test_mage', 1, 4), hero('test_knight', 2, 6)], enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 6, y: 7 }] });
+      const log = watch(function () { DD.AutoPlay.takeTurn(); DD.Combat.endTurn(); DD.AutoPlay.takeTurn(); });
+      return log.map(function (e) { return e.who + ':' + (e.id || e.kind) + '@' + e.x + ',' + e.y; }).join(' ');
+    };
+    try {
+      const base = play();
+      Q.gainOf = function () { calls++; return gain0.apply(Q, arguments); };
+      Q.endValue = function () { calls++; return end0.apply(Q, arguments); };
+      const spied = withQuestDefs({ kinds: [killMarkedKind(25)] }, play);
+      t.eq(calls, 0, 'a fight without a record never calls gainOf / endValue (ctx.restQ is false)');
+      t.eq(spied, base, 'the same two turns with a kind registered but no record: ' + base);
+      // a record that is already closed costs nothing either
+      calls = 0;
+      const closed = withQuestDefs({ kinds: [killMarkedKind(25)] }, function () {
+        arena({ heroes: [hero('test_mage', 1, 4), hero('test_knight', 2, 6)], enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 6, y: 7 }] });
+        const q = Q.start(S(), { kind: 'qst_t_ap_kill', holder: unitOf('test_mage'), subject: unitOf('test_grunt', 1) });
+        Q.close(q, 'withdrawn', 'test');
+        const log = watch(function () { DD.AutoPlay.takeTurn(); DD.Combat.endTurn(); DD.AutoPlay.takeTurn(); });
+        return log.map(function (e) { return e.who + ':' + (e.id || e.kind) + '@' + e.x + ',' + e.y; }).join(' ');
+      });
+      t.eq(calls, 0, 'a closed record: no calls either');
+      t.eq(closed, base, 'and the same decisions');
+      // with an open record the terms are read
+      calls = 0;
+      withQuestDefs({ kinds: [killMarkedKind(25)] }, function () {
+        arena({ heroes: [hero('test_mage', 1, 4)], enemies: [{ id: 'test_grunt', x: 5, y: 4 }] });
+        Q.start(S(), { kind: 'qst_t_ap_kill', holder: unitOf('test_mage'), subject: unitOf('test_grunt') });
+        DD.AutoPlay.takeTurn();
+      });
+      t.ok(calls > 0, 'an open record: the terms are read (' + calls + ' calls)');
+    } finally { Q.gainOf = gain0; Q.endValue = end0; }
+  });
 })();

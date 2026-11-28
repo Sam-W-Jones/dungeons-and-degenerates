@@ -1,12 +1,15 @@
 /* Test files loaded after the game manifest (missing ones are skipped). One file per owning area.
  * V3: content/hero_benedick.js and content/boss_goats.js ship as empty stubs (their owners replace them); the other new
  * V3 suites do not exist until their owners land them. h19: content/hero_rasma.js, hero_biz.js and hero_gus.js ship as
- * empty stubs in wave 0 (docs/notes/h19-contract.md); their hero owners replace them. */
+ * empty stubs in wave 0 (docs/notes/h19-contract.md); their hero owners replace them. h21 (docs/notes/h21-contract.md):
+ * quests_tests.js (QUESTS) after content_tests.js, content/hero_priscilla.js then hero_dorkhai.js after hero_gus.js;
+ * wave 0 ships the three as empty stubs. */
 window.DD_EXTRA_SCRIPTS = [
   'tests/fixtures.js',        // rules: test-only heroes/enemies/summons (ids prefixed "test_")
   'tests/core_tests.js',      // lead (V3): DD.finalAct and the act rows, gauntlet scaling, cameo registry, narration variants
   'tests/engine_tests.js',    // rules: grid, LOS, pathing, damage, statuses, push, turn flow, AI
   'tests/content_tests.js',   // rules: generic content validation + skill/enemy smoke + encounter auto-battles
+  'tests/quests_tests.js',    // quests (h21): DD.Quests records, dispatch, tracker rows, AutoPlay terms, the sim report
   'tests/mapgen_tests.js',    // mapgen: generation validity, layouts, encounter build
   'tests/render_tests.js',    // render-world: projection, picking, renderer smoke (headless canvas)
   'tests/sprite_tests.js',    // render-sprites: sprite painter, portraits, FX handlers
@@ -40,6 +43,8 @@ window.DD_EXTRA_SCRIPTS = [
   'tests/content/hero_rasma.js',          // h19: the 18th hero (wave 0: an empty stub; HERO-RASMA replaces it)
   'tests/content/hero_biz.js',            // h19: the 19th hero (stub first; HERO-BIZ)
   'tests/content/hero_gus.js',            // h19: the 20th hero (stub first; HERO-GUS)
+  'tests/content/hero_priscilla.js',      // h21: the 21st hero (wave 0: an empty stub; HERO-PRISCILLA replaces it)
+  'tests/content/hero_dorkhai.js',        // h21: the 22nd hero, Master Dorkhai (stub first; HERO-DORKHAI)
   'tests/content/shared.js',              // items
   'tests/content/kit.js',                 // generic skills + consumables
   'tests/content/passives.js',            // the Table of Questionable Blessings

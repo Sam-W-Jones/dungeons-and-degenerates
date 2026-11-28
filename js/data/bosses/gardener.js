@@ -370,6 +370,9 @@
     ['rasma', 'GUEST DETECTED: Rasma. GRAZING IS PROHIBITED ON THE LAWN.'],
     ['biz', '[ALERT] Biz built a smaller me. [FLATTERED] [STILL HOSTILE]'],
     ['gus', '[SQUIRREL DETECTED] Phat Gus. Acorn count: alarming. Pruning.'],
+    // h21 (addendum-priscilla §20.4, addendum-dorkhai §20.4)
+    ['priscilla', '[APPRENTICE DETECTED] Priscilla. Errand denied. Pruning.'],
+    ['dorkhai', '[GUILDMASTER DETECTED] Master Dorkhai. Paperwork: compostable.'],
   ];
   /** A named line about `about` (or any hero in this fight), '' when none fits. Cosmetic RNG. */
   function namedLine(about) {

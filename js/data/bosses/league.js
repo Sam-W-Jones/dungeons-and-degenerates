@@ -1074,6 +1074,8 @@
       ['zarathor', 'Zarathor! All that bling, and not one Staff of Power?'],
       ['ellaria', 'A druid\'s staff, Ellaria? Mine now. The corgis can stay.'],
       ['marbles', 'No staff, Professor Marbles? Then you\'re no use to me.'],
+      // h21 (addendum-priscilla §20.4: Kelek, the League's wizard)
+      ['priscilla', 'I had an apprentice once, Priscilla. ONCE.'],
     ],
     lg_warduke: [
       ['marwyn', 'Marwyn. All shouting, no invoice. Amateur.'],
@@ -1083,6 +1085,8 @@
       ['pebbles', 'A dog, Pebbles? ...No. I don\'t pet on the clock.'],
       // h19 (addendum-gus §20.4: any member, he; the League's professional)
       ['gus', 'The League of Villainy has a snack policy, Phat Gus. It\'s NO.'],
+      // h21 (addendum-dorkhai §20.4: any member, he; the professional again)
+      ['dorkhai', 'The League has a union, Master Dorkhai. You\'re not in it.'],
     ],
     lg_skylla: [
       ['zarathor', 'Two warlocks, Zarathor. Only one of us has a decent patron.'],

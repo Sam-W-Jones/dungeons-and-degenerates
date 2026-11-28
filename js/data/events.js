@@ -954,8 +954,8 @@
   });
 
   // ======================================================================================================
-  // Hero events (requires that hero alive in the party; they reward that hero). Pronouns: Ellaria, Sparrow and Kiri
-  // are she/her, every other hero he/him (DESIGN §6).
+  // Hero events (requires that hero alive in the party; they reward that hero). Pronouns: Ellaria, Sparrow, Kiri and
+  // Priscilla are she/her, every other hero he/him (DESIGN §6); Priscilla's master gets no name and no pronoun.
   // ======================================================================================================
 
   DD.registerEvent({
@@ -1950,6 +1950,102 @@
           const g = api.gold(40);
           return standIn(s) + s.name + ' leaves the picnic untouched. It is the hardest thing he has ever done. The roots push up ' + g +
             ' gold in thanks. Nobody asks whose it was.';
+        },
+      },
+    ],
+  });
+
+  // h21, heroes 21-22 (verbatim: .tmp/h21/addendum-priscilla.md §20.1, addendum-dorkhai.md §20.1). Priscilla's master
+  // stays nameless, pronoun-free and lower-case; Master Dorkhai's event names no other hero (events are not
+  // party-filtered), and neither event names a level-up (the named level-ups are full).
+  DD.registerEvent({
+    id: 'ev_pri_urgent_bird', acts: [1, 2, 3], weight: HERO_WEIGHT, icon: '📜', hero: 'priscilla',
+    title: 'An URGENT Paper Bird',
+    requires: withHero('priscilla'),
+    text: 'A paper bird drops out of the ceiling, circles twice and lands on Priscilla\'s hat. It unfolds into a note stamped ' +
+      'URGENT: her master needs potion ingredients by the end of the week, and the last line reads \'one (1) nap, taken by a hero, ' +
+      'in a jar\'. Priscilla turns to the party with enormous, hopeful eyes and an empty jar.',
+    choices: [
+      {
+        label: 'Everyone naps. For science.',
+        hint: 'Every hero heals 20% of their max HP while Priscilla jars the snoring.',
+        resolve: function (api) {
+          const s = star(api, 'priscilla');
+          api.heal(0.2);
+          return standIn(s) + 'The whole party naps in a heap while ' + s.name + ' holds the jar open. It fills with a faint, ' +
+            'contented snore. Everyone wakes up feeling much better and slightly used.';
+        },
+      },
+      {
+        label: 'Priscilla runs the rest of the list.',
+        hint: '50%: Priscilla finds everything and her master pays 60 gold. 50%: one item was \'a bee, annoyed\': Priscilla loses 25% of her max HP.',
+        resolve: function (api) {
+          const s = star(api, 'priscilla');
+          if (api.rng.chance(0.5)) {
+            const g = api.gold(60);
+            // the name, not "She": a stand-in may be a he
+            return standIn(s) + s.name + ' is back in an hour with a dragon\'s toenail, a ghost\'s sock and a jar of thunder. A ' +
+              'second paper bird brings ' + g + ' gold and one word: "Adequate." ' + s.name + ' cries a little.';
+          }
+          if (s.idx >= 0) api.damage(0.25, s.idx);
+          return standIn(s) + 'The last item was "one bee, annoyed". ' + s.name + ' gets the bee. The bee gets ' + s.name +
+            '. Both are very annoyed.';
+        },
+      },
+      {
+        label: 'Write back: "Busy. Adventuring."',
+        hint: 'Gain 20 gold: the paper bird brings it back with a note for Priscilla, \'Then buy your own jar.\'',
+        resolve: function (api) {
+          const s = star(api, 'priscilla');
+          const g = api.gold(20);
+          return standIn(s) + 'The paper bird is back in a minute with ' + g + ' gold and a note: "Then buy your own jar."';
+        },
+      },
+    ],
+  });
+
+  DD.registerEvent({
+    id: 'ev_dor_help_wanted', acts: [1, 2, 3], weight: HERO_WEIGHT, icon: '📌', hero: 'dorkhai',
+    title: 'Help Wanted',
+    requires: withHero('dorkhai'),
+    text: 'A notice board leans against the corridor wall, buried three deep in jobs nobody took: a lost cat, a haunted boot, a ' +
+      'dragon described only as medium. Master Dorkhai stops. He straightens one pin. Then another. Then he takes out his stamp.',
+    choices: [
+      {
+        label: 'Take the medium dragon job.',
+        hint: '50%: gain 80 gold. 50%: Master Dorkhai loses 30% of his max HP (it was not medium).',
+        resolve: function (api) {
+          const s = star(api, 'dorkhai');
+          if (api.rng.chance(0.5)) {
+            const g = api.gold(80);
+            return standIn(s) + s.name + ' takes the dragon job himself. The dragon was medium. The reward was not: ' + g + ' gold. ' +
+              'He stamps the notice PAID and pins it back up, out of spite.';
+          }
+          if (s.idx >= 0) api.damage(0.3, s.idx);
+          return standIn(s) + s.name + ' takes the dragon job himself. It was not medium. He files a strongly worded complaint from ' +
+            'the floor.';
+        },
+      },
+      {
+        label: 'Post the jobs for the rookies.',
+        hint: 'Another hero in the party upgrades a skill (Master Dorkhai, if he is alone).',
+        resolve: function (api) {
+          const s = star(api, 'dorkhai');
+          const others = aliveIdx(api).filter(function (i) { return i !== s.idx; });
+          const idx = others.length ? api.rng.pick(others) : s.idx;
+          const other = { idx: idx, name: idx >= 0 ? api.heroName(idx) : s.name };
+          return standIn(s) + s.name + ' rewrites the easy jobs in plain language and hands them out. ' + other.name + ' comes back ' +
+            'scuffed, proud and a little wiser. ' + upgradeFor(api, idx);
+        },
+      },
+      {
+        label: 'Just tidy the board.',
+        hint: 'Gain 30 gold. Master Dorkhai has never looked happier.',
+        resolve: function (api) {
+          const s = star(api, 'dorkhai');
+          const g = api.gold(30);
+          return standIn(s) + s.name + ' sorts the board by deadline, then by smell. A clerk nobody noticed before tips him ' + g +
+            ' gold. He has never looked happier. It is unsettling.';
         },
       },
     ],

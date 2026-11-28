@@ -6,6 +6,9 @@
  * stubs (their owners replace them); the other new V3 files do not exist until their owners land them (skipped meanwhile).
  * h19 (heroes 18-20, docs/notes/h19-contract.md): heroes/rasma.js, biz.js and gus.js load after benedick.js, in the
  * user's order; wave 0 ships them as empty stubs (their hero owners replace them).
+ * h21 (heroes 21-22 and the quest piece, docs/notes/h21-contract.md): js/engine/quests.js (DD.Quests) loads in the engine
+ * block after cameo.js and before autoplay.js; heroes/priscilla.js then dorkhai.js load right after gus.js (the user's
+ * order). Wave 0 ships all three as empty stubs (QUESTS, HERO-PRISCILLA and HERO-DORKHAI replace them).
  */
 window.DD_MANIFEST = [
   // core (lead)
@@ -24,6 +27,7 @@ window.DD_MANIFEST = [
   'js/engine/ai.js',
   'js/engine/combat.js',
   'js/engine/cameo.js',       // V3: DD.Cameo (Svammiel's cameos: triggers, budget, cheats, routing)
+  'js/engine/quests.js',      // h21: DD.Quests (sidequests and jobs: records, dispatch, tracker rows, AutoPlay terms)
   'js/engine/autoplay.js',
   // engine (mapgen)
   'js/engine/mapgen.js',
@@ -73,6 +77,8 @@ window.DD_MANIFEST = [
   'js/data/heroes/rasma.js',      // h19: the 18th hero (wave 0 ships an empty stub; HERO-RASMA replaces it)
   'js/data/heroes/biz.js',        // h19: the 19th hero, with Hjalmarino and Spooder (stub first; HERO-BIZ)
   'js/data/heroes/gus.js',        // h19: the 20th hero, Phat Gus (stub first; HERO-GUS)
+  'js/data/heroes/priscilla.js',  // h21: the 21st hero (wave 0 ships an empty stub; HERO-PRISCILLA replaces it)
+  'js/data/heroes/dorkhai.js',    // h21: the 22nd hero, Master Dorkhai (stub first; HERO-DORKHAI)
 
   // enemies + encounters
   'js/data/enemies/act1.js',

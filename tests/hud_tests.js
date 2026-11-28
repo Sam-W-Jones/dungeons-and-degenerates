@@ -3728,6 +3728,307 @@
     if (DD.getHero('gus')) t.ok(typeof DD.getHero('gus').passive.liveDesc === 'function', 'Phat Gus\'s passive has a liveDesc');
   });
 
+  // ---- h21: the quest tracker (H1, H2, H4; addendum-quests §8, §15.3): suite-local test kinds qst_t_hud_* ------------
+  const QPRONOUN = /\b(he|she|him|her|his|hers|they|them|their)\b/i;
+  function questsOn(t) {
+    if (!DD.Quests || DD.Quests.stub || !DD.registerQuestKind) { t.skip('DD.Quests (js/engine/quests.js) is not loaded'); return false; }
+    if (typeof DD.HUD.quests !== 'function') { t.fail('DD.HUD.quests() is missing'); return false; }
+    return true;
+  }
+  /** The test kinds, built on window D's DD (the fit suite registers them inside a real game page). */
+  function hudQuestKinds(D) {
+    const nameOf = function (s, id) { const u = D.Quests.unit(s, id); return u ? u.name : '?'; };
+    const jobs = function (q, s) { return { key: 'thj:' + q.giverId, title: nameOf(s, q.giverId) + '\'s jobs', sub: 'due at the next test turn', icon: '📌' }; };
+    return [
+      { id: 'qst_t_hud_side', owner: 'test', source: 'sidequest', name: 'Test Corpses of Enemies', icon: '⚰️', keep: true,
+        group: function (q, s) { return { key: 'ths:' + q.holder, title: nameOf(s, q.holder) + '\'s sidequest', sub: 'from the test master', icon: '📜' }; },
+        row: function (q) { return q.status === 'done' ? { icon: '⭐', progress: '✓ Gold Star', tone: 'done' } : q.status === 'failed' ? { icon: '📜', progress: 'See me.', tone: 'bad' } : null; },
+        tip: function (q) { return ['Sidequest: ' + q.name + ' (' + q.have + '/' + q.need + ')', { text: 'Bring me <b>two</b> & quickly. — the test master', italic: true }, '"A quoted note."', '— the test master (a flourish)', 'Reward: a test star.']; } },
+      { id: 'qst_t_hud_job', owner: 'test', source: 'job', name: function (q) { return q.data.task || 'A Test Day\'s Work'; }, icon: '🧰', group: jobs,
+        row: function (q) { return q.status === 'done' ? { progress: '✅ PAID (Silver)', tone: 'done' } : q.status === 'expired' ? { progress: 'Came down · no charge', tone: 'grey' } : null; } },
+      { id: 'qst_t_hud_post', owner: 'test', source: 'job', public: true, name: function (q, s) { return 'WANTED: ' + nameOf(s, q.subject); }, icon: '📌', group: jobs },
+    ];
+  }
+  async function withHudKinds(D, fn) {
+    const ks = hudQuestKinds(D);
+    try { ks.forEach(function (k) { D.registerQuestKind(k); }); return await fn(); } finally { ks.forEach(function (k) { delete D.defs.questKinds[k.id]; }); }
+  }
+  function shortOf(name) { const w = String(name).split(/\s+/); return name.length <= 10 ? name : w[w.length - 1]; }
+  function questFight() {
+    return fight({ heroes: [{ id: 'test_knight', x: 1, y: 1 }, { id: 'test_mage', x: 1, y: 3 }, { id: 'test_cleric', x: 1, y: 5 }],
+      enemies: [{ id: 'test_grunt', x: 6, y: 3 }, { id: 'test_archer', x: 6, y: 6 }], enemyAi: false });
+  }
+
+  T.suite('hud: quests — no panel without a record; the first start builds it under the log; sections in start order; exact rows; the holder\'s colour; no pronoun', async function (t) {
+    if (!ready(t) || !questsOn(t)) return;
+    await withHudKinds(DD, async function () {
+      try {
+        questFight();
+        const s = DD.Combat.state, Q = DD.Quests;
+        const k = byDef('test_knight'), m = byDef('test_mage'), c = byDef('test_cleric'), g = byDef('test_grunt');
+        DD.HUD.refresh();
+        let v = DD.HUD.quests();
+        t.ok(v && !v.shown && !q('.hud-quests:not(.hud-hidden)'), 'a fight without a record: no panel');
+        const side = Q.start(s, { kind: 'qst_t_hud_side', holder: m, need: 2 });
+        DD.HUD.refresh();
+        v = DD.HUD.quests();
+        t.ok(v.shown && !!q('.hud-quests.panel.slim:not(.hud-hidden)'), 'the first start builds div.hud-quests.panel.slim');
+        t.eq(v.count, '1 open', 'the count chip');
+        t.eq(text('.hud-quests .hq-title'), '📋 Quests', 'the header');
+        const job = Q.start(s, { kind: 'qst_t_hud_job', holder: c, giverId: k.id, need: 10 });
+        const post = Q.start(s, { kind: 'qst_t_hud_post', giverId: k.id, subject: g });
+        Q.progress(side, 1, 'test');
+        Q.progress(job, 4, 'test');
+        DD.HUD.refresh();
+        v = DD.HUD.quests();
+        t.eq(v.count, '3 open', 'three open');
+        t.eq(v.sections.map(function (x) { return x.title + ' / ' + x.sub; }).join(' | '), m.name + '\'s sidequest / from the test master | ' + k.name + '\'s jobs / due at the next test turn',
+          'two sections, in the order their first record started, each with its italic sub-line');
+        const rows = v.sections.reduce(function (a, x) { return a.concat(x.rows); }, []);
+        t.eq(rows.map(function (r) { return r.text; }).join(' | '),
+          '⚰️ ' + shortOf(m.name) + ' · Test Corpses of Enemies ●○ 1/2 | 🧰 ' + shortOf(c.name) + ' · A Test Day\'s Work 4/10 | 📌 Any ally · WANTED: ' + g.name + ' ○',
+          'exact rows (icon · who · task progress)');
+        const model = Q.rows(s);
+        t.eq(rows.map(function (r) { return r.uid; }).join(','), model.map(function (r) { return r.uid; }).join(','), 'one row per DD.Quests.rows(s) entry, in its order');
+        t.ok(rows.every(function (r) { return r.tone === 'open' && !r.exit; }), 'open tones');
+        const whoEl = function (uid) { return q('.hud-quests .hq-row[data-uid="' + uid + '"] .hq-who'); };
+        const col = function (hex) { const d = document.createElement('i'); d.style.color = hex; return d.style.color; };
+        t.eq(whoEl(side.uid).style.color, col(DD.getHero('test_mage').color), 'who in the holder hero\'s colour');
+        t.eq(whoEl(post.uid).style.color, '', 'a public notice: no hero colour');
+        const words = [v.count].concat(v.sections.map(function (x) { return x.title + ' ' + x.sub; }), rows.map(function (r) { return r.text; }));
+        t.ok(!words.some(function (w) { return QPRONOUN.test(w); }), 'no pronoun anywhere in the panel');
+        // under the log, same right edge and width, in the board-fit avoid list
+        const lr = q('.hud-log').getBoundingClientRect(), pr = q('.hud-quests').getBoundingClientRect();
+        if (lr.width > 0 && pr.width > 0) {
+          t.ok(Math.abs(lr.right - pr.right) <= 1 && Math.abs(lr.width - pr.width) <= 1, 'the log\'s right edge and width (' + Math.round(pr.width) + ' px)');
+          t.ok(pr.top >= lr.bottom && pr.top - lr.bottom <= 12, 'directly under the log (gap ' + Math.round(pr.top - lr.bottom) + ' px)');
+          const box = DD.HUD.fitAvoid(true).filter(function (b) { return Math.abs(b.x0 - pr.left) < 1 && Math.abs(b.y0 - pr.top) < 1; });
+          t.eq(box.length, 1, 'reported in the board fit\'s avoid list');
+          // folding the log moves it up
+          q('.hud-log .hl-head').click();
+          DD.HUD.quests();
+          const lr2 = q('.hud-log').getBoundingClientRect(), pr2 = q('.hud-quests').getBoundingClientRect();
+          t.ok(pr2.top < pr.top && pr2.top >= lr2.bottom && pr2.top - lr2.bottom <= 12, 'the log folded: the panel moves up under it (' + Math.round(pr.top) + ' → ' + Math.round(pr2.top) + ')');
+          q('.hud-log .hl-head').click();
+        } else t.log('no layout in this page: the placement checks wait for the fit suite');
+      } finally { DD.HUD.fitAvoid(false); leave(); }
+    });
+  });
+
+  // QA (Q4): identical rows (three WANTED notices on one kind of foe) get a running number so they can be told apart
+  T.suite('hud: quests — identical rows are numbered #1, #2, #3; a lone row carries no number', async function (t) {
+    if (!ready(t) || !questsOn(t)) return;
+    await withHudKinds(DD, async function () {
+      try {
+        questFight();
+        const s = DD.Combat.state, Q = DD.Quests;
+        const k = byDef('test_knight'), g = byDef('test_grunt');
+        Q.start(s, { kind: 'qst_t_hud_post', giverId: k.id, subject: g });
+        DD.HUD.refresh();
+        t.eq(DD.HUD.quests().sections[0].rows[0].task, 'WANTED: ' + g.name, 'one notice: no number');
+        const more = [Q.start(s, { kind: 'qst_t_hud_post', giverId: k.id, subject: g }), Q.start(s, { kind: 'qst_t_hud_post', giverId: k.id, subject: g })];
+        DD.HUD.refresh();
+        const rows = DD.HUD.quests().sections.reduce(function (a, x) { return a.concat(x.rows); }, []);
+        if (rows.length < 3) { t.skip('the engine merges duplicate notices on one subject (' + rows.length + ' rows)'); return; }
+        t.eq(rows.map(function (r) { return r.task; }).join(' | '), ['#1', '#2', '#3'].map(function (n) { return 'WANTED: ' + g.name + ' ' + n; }).join(' | '), 'three notices: numbered in order');
+        t.ok(more.length === 2, 'two more started');
+      } finally { leave(); }
+    });
+  });
+
+  T.suite('hud: quests — the fold persists through DD.Storage; the qst_board chip is hidden with the panel and is the fallback without it', async function (t) {
+    if (!ready(t) || !questsOn(t)) return;
+    const saved = Object.assign({}, DD.Storage.get('hud', {}) || {});
+    await withHudKinds(DD, async function () {
+      try {
+        DD.Storage.set('hud', Object.assign({}, saved, { questsCollapsed: false }));
+        questFight();
+        const s = DD.Combat.state, Q = DD.Quests, m = byDef('test_mage');
+        Q.start(s, { kind: 'qst_t_hud_side', holder: m, need: 2 });
+        DD.HUD.refresh();
+        const rule = (s.rules || []).filter(function (r) { return r && r.id === Q.RULE_ID; })[0];
+        t.ok(!!rule && rule.tracker === true, 'premise: the qst_board rule (tracker: true) is in play');
+        t.ok(!q('.hud-obj .hud-chip[data-rule="' + Q.RULE_ID + '"]'), 'the panel is up: the rule gets no chip');
+        t.ok(qa('.hud-obj .hud-chip').every(function (n) { return !/Quests \(/.test(n.textContent); }), 'no "📋 Quests" chip on the objective');
+        q('.hud-quests .hq-head').click();
+        let v = DD.HUD.quests();
+        t.ok(v.collapsed && (DD.Storage.get('hud', {}) || {}).questsCollapsed === true, 'a click folds it, remembered in DD.Storage \'hud\'.questsCollapsed');
+        t.eq(getComputedStyle(q('.hud-quests .hq-list')).display, 'none', 'folded: the header alone');
+        Q.start(s, { kind: 'qst_t_hud_job', holder: m, giverId: byDef('test_knight').id, need: 3 });
+        DD.HUD.refresh();
+        t.eq(DD.HUD.quests().count, '2 open', 'folded, the count still updates');
+        // a new fight remembers the fold
+        leave();
+        questFight();
+        Q.start(DD.Combat.state, { kind: 'qst_t_hud_side', holder: byDef('test_mage'), need: 2 });
+        DD.HUD.refresh();
+        v = DD.HUD.quests();
+        t.ok(v.shown && v.collapsed, 'the next fight\'s panel opens folded');
+        q('.hud-quests .hq-head').click();
+        t.ok(!DD.HUD.quests().collapsed && (DD.Storage.get('hud', {}) || {}).questsCollapsed === false, 'and unfolds on a click');
+        // the fallback: without the panel the rule's chip is the tracker
+        const E = DD.HUD.els(), panel = E.quests;
+        E.quests = null;
+        try {
+          DD.HUD.refresh();
+          const chip = q('.hud-obj .hud-chip[data-rule="' + Q.RULE_ID + '"]');
+          t.ok(!!chip && /Quests \(1 open\)/.test(chip.textContent), 'no panel: the qst_board chip shows (' + (chip && chip.textContent) + ')');
+        } finally { E.quests = panel; }
+        DD.HUD.refresh();
+        t.ok(!q('.hud-obj .hud-chip[data-rule="' + Q.RULE_ID + '"]'), 'the panel back: the chip goes again');
+      } finally {
+        DD.Storage.set('hud', saved);
+        leave();
+      }
+    });
+  });
+
+  T.suite('hud: quests — a closing row that is not kept plays a 1.2 s exit with its closing label, then leaves; a kept row stays with its own label', async function (t) {
+    if (!ready(t) || !questsOn(t)) return;
+    await withHudKinds(DD, async function () {
+      try {
+        questFight();
+        const s = DD.Combat.state, Q = DD.Quests;
+        const k = byDef('test_knight'), m = byDef('test_mage'), c = byDef('test_cleric');
+        const side = Q.start(s, { kind: 'qst_t_hud_side', holder: m, need: 2 });
+        const job = Q.start(s, { kind: 'qst_t_hud_job', holder: c, giverId: k.id, need: 10 });
+        const paid = Q.start(s, { kind: 'qst_t_hud_job', holder: m, giverId: k.id, need: 1 });
+        DD.HUD.refresh();
+        t.eq(DD.HUD.quests().sections[1].rows.length, 2, 'premise: two job rows');
+        const row = function (uid) {
+          const all = DD.HUD.quests().sections.reduce(function (a, x) { return a.concat(x.rows.map(function (r) { return Object.assign({ section: x.title }, r); })); }, []);
+          return all.filter(function (r) { return r.uid === uid; })[0] || null;
+        };
+        Q.close(job, 'expired', 'deadline');
+        Q.progress(paid, 1, 'test');
+        Q.close(side, 'failed', 'test');
+        DD.HUD.refresh();
+        const ex = row(job.uid), pd = row(paid.uid), sd = row(side.uid);
+        t.ok(ex && ex.exit && ex.progress === 'Came down · no charge' && ex.tone === 'grey' && ex.section === k.name + '\'s jobs', 'an expired job: its exit row says "Came down · no charge" (grey), in its section: ' + JSON.stringify(ex));
+        t.ok(!!q('.hud-quests .hq-row.exit.st-expired .hq-task'), 'struck through (st-expired)');
+        t.ok(pd && pd.exit && pd.progress === '✅ PAID (Silver)' && pd.tone === 'done', 'a paid job: "✅ PAID (Silver)" (done) on its way out');
+        t.ok(sd && !sd.exit && sd.progress === 'See me.' && sd.tone === 'bad' && sd.icon === '📜', 'a kept record (the sidequest, failed) stays: "See me." (bad)');
+        t.eq(DD.HUD.quests().sections[1].rows.map(function (r) { return r.uid; }).join(','), job.uid + ',' + paid.uid, 'the exits stay where they stood in their section');
+        t.eq(DD.HUD.quests().count, '0 open', 'nothing open');
+        await tick(1450);
+        DD.HUD.refresh();
+        t.ok(!row(job.uid) && !row(paid.uid), 'after 1.2 s the exits are gone');
+        t.ok(!!row(side.uid), 'the kept row is still there');
+        t.eq(DD.HUD.quests().sections.length, 1, 'the empty jobs section went with them');
+      } finally { leave(); }
+    });
+  });
+
+  T.suite('hud: quests — row tooltips from the kind\'s tip lines (escaped, italic lines), a default without one; hovering a row focuses its subject or holder (H4)', async function (t) {
+    if (!ready(t) || !questsOn(t)) return;
+    await withHudKinds(DD, async function () {
+      try {
+        questFight();
+        const s = DD.Combat.state, Q = DD.Quests;
+        const k = byDef('test_knight'), m = byDef('test_mage'), c = byDef('test_cleric'), g = byDef('test_grunt');
+        const side = Q.start(s, { kind: 'qst_t_hud_side', holder: m, need: 2 });
+        const job = Q.start(s, { kind: 'qst_t_hud_job', holder: c, giverId: k.id, need: 10 });
+        const post = Q.start(s, { kind: 'qst_t_hud_post', giverId: k.id, subject: g });
+        Q.progress(side, 1, 'test');
+        DD.HUD.refresh();
+        const tip = DD.HUD.questTip(side.uid);
+        t.ok(tip.indexOf('<div class="tt-title">Sidequest: Test Corpses of Enemies (1/2)</div>') >= 0, 'the title line first: ' + tip);
+        t.ok(tip.indexOf('<div class="tt-flavor">Bring me &lt;b&gt;two&lt;/b&gt; &amp; quickly. — the test master</div>') >= 0 && tip.indexOf('<b>two') < 0, 'an { italic } line in italics, escaped');
+        t.ok(tip.indexOf('<div class="tt-desc">Reward: a test star.</div>') >= 0, 'plain lines');
+        t.ok(tip.indexOf('<div class="tt-flavor">&quot;A quoted note.&quot;</div>') >= 0 && tip.indexOf('<div class="tt-flavor">— the test master (a flourish)</div>') >= 0, 'a quoted note and its signature line in italics');
+        const jt = DD.HUD.questTip(job.uid), pt = DD.HUD.questTip(post.uid);
+        t.ok(jt.indexOf('🧰 A Test Day&#39;s Work') >= 0 || jt.indexOf('🧰 A Test Day\'s Work') >= 0, 'no tip(): the default names the task (' + jt + ')');
+        t.ok(jt.indexOf('Holder: ' + c.name + '.') >= 0, 'and the holder by name');
+        t.ok(pt.indexOf('Any ally can claim it.') >= 0, 'a public notice: any ally');
+        t.ok(![tip, jt, pt].some(function (x) { return QPRONOUN.test(x.replace(/<[^>]+>/g, ' ')); }), 'no pronoun in the tooltips');
+        // H4
+        const fire = function (uid, type) { const n = q('.hud-quests .hq-row[data-uid="' + uid + '"]'); if (n) n.dispatchEvent(new MouseEvent(type)); return !!n; };
+        t.ok(fire(post.uid, 'mouseenter'), 'premise: the notice row');
+        t.eq(ov().focusIntentUnitId, g.id, 'hovering a WANTED row focuses its subject (the foe)');
+        fire(post.uid, 'mouseleave');
+        t.ok(ov().focusIntentUnitId !== g.id, 'leaving it drops the focus');
+        fire(job.uid, 'mouseenter');
+        t.eq(ov().focusIntentUnitId, c.id, 'a personal job focuses its holder');
+        fire(job.uid, 'mouseleave');
+        DD.UI.hideTooltip();
+      } finally { leave(); }
+    });
+  });
+
+  T.suite('hud: quests fit — 8 rows in 2 sections at 1024×640, 1280×720, 1600×900 and 1920×1080 (real page): readable, never over the end panel, the party cards or the skill bar', async function (t) {
+    if (!ready(t) || !questsOn(t)) return;
+    const sizes = [[1024, 640, 4], [1280, 720, 6], [1600, 900, 8], [1920, 1080, 8]];
+    for (let i = 0; i < sizes.length; i++) {
+      const w = sizes[i][0], h = sizes[i][1], want = sizes[i][2], tag = w + '×' + h + ': ';
+      const f = await gameFrame('debug=1&fixtures=1&seed=3', w, h);
+      try {
+        const W = f.contentWindow;
+        const ok = await frameUntil(function () { return W.DD_LOADED && W.DD && W.DD.UI && W.DD.UI.current === 'title' && W.DD.getHero('test_knight') && W.DD.Quests && !W.DD.Quests.stub; }, 15000);
+        t.ok(ok, tag + 'the game is up with the fixtures and DD.Quests');
+        if (!ok) continue;
+        const D = W.DD, doc = W.document;
+        D.FX.instant = true;
+        const hud0 = Object.assign({}, D.Storage.get('hud', {}) || {});
+        D.Storage.set('hud', Object.assign({}, hud0, { questsCollapsed: false, logCollapsed: false }));
+        await withHudKinds(D, async function () {
+          D.Combat.sandbox({ w: 12, h: 10, seed: 3, enemyAi: false,
+            heroes: [{ id: 'test_knight', x: 1, y: 1 }, { id: 'test_mage', x: 1, y: 3 }, { id: 'test_cleric', x: 1, y: 5 }, { id: 'test_rogue', x: 1, y: 7 }],
+            enemies: [{ id: 'test_grunt', x: 10, y: 2 }, { id: 'test_archer', x: 10, y: 5 }, { id: 'test_grunt', x: 10, y: 8 }] });
+          if (D.UI.current !== 'combat') D.UI.show('combat');
+          const s = D.Combat.state, Q = D.Quests;
+          const by = function (id) { return s.units.filter(function (u) { return u.defId === id; })[0]; };
+          const k = by('test_knight'), m = by('test_mage'), c = by('test_cleric'), r = by('test_rogue');
+          const foes = s.units.filter(function (u) { return u.side === 'enemy'; });
+          Q.start(s, { kind: 'qst_t_hud_side', holder: m, need: 2 });
+          Q.start(s, { kind: 'qst_t_hud_job', holder: m, giverId: k.id, need: 10, data: { task: 'A Day\'s Work' } });
+          Q.start(s, { kind: 'qst_t_hud_job', holder: c, giverId: k.id, need: 1, data: { task: 'Pest Control' } });
+          Q.start(s, { kind: 'qst_t_hud_job', holder: r, giverId: k.id, need: 10, data: { task: 'A Day\'s Work' } });
+          const long = Q.start(s, { kind: 'qst_t_hud_job', holder: c, giverId: k.id, need: 3, data: { task: 'A Souvenir From Lich-tenstein' } });
+          foes.forEach(function (fo) { Q.start(s, { kind: 'qst_t_hud_post', giverId: k.id, subject: fo }); });
+          D.HUD.refresh();
+          await tick(300);
+          D.HUD.quests();
+          await tick(300);
+          const v = D.HUD.quests();
+          const rowsN = v.sections.reduce(function (a, x) { return a + x.rows.length; }, 0);
+          t.ok(v.shown && v.sections.length === 2 && rowsN === 8, tag + '8 rows in 2 sections (' + v.sections.length + ' / ' + rowsN + ')');
+          const panel = doc.querySelector('.hud-quests'), list = panel.querySelector('.hq-list');
+          const pr = panel.getBoundingClientRect(), lr = list.getBoundingClientRect();
+          const inWin = function (b) { return b.left >= -1 && b.top >= -1 && b.right <= w + 1 && b.bottom <= h + 1; };
+          const inList = function (n) { const b = n.getBoundingClientRect(); return b.height > 0 && b.top >= lr.top - 1 && b.bottom <= lr.bottom + 1 && inWin(b); };
+          t.ok(inWin(pr) && pr.width > 0, tag + 'the panel is on screen (' + [Math.round(pr.left), Math.round(pr.top), Math.round(pr.right), Math.round(pr.bottom)].join(',') + ')');
+          const head = panel.querySelector('.hq-head').getBoundingClientRect();
+          t.ok(head.height > 0 && inWin(head), tag + 'the header shows');
+          const titles = Array.prototype.filter.call(panel.querySelectorAll('.hq-gtitle'), inList).length;
+          const rows = Array.prototype.slice.call(panel.querySelectorAll('.hq-row'));
+          const seen = rows.filter(inList).length;
+          t.eq(titles, 2, tag + 'both section titles visible');
+          t.ok(seen >= want, tag + seen + ' rows visible (at least ' + want + ')');
+          const hit = function (a, z) { return a.left < z.right - 1 && z.left < a.right - 1 && a.top < z.bottom - 1 && z.top < a.bottom - 1; };
+          const bad = [];
+          ['.hud-end', '.hud-bar', '.hud-log'].forEach(function (sel) { const n = doc.querySelector(sel); if (n && n.getBoundingClientRect().width > 0 && hit(pr, n.getBoundingClientRect())) bad.push(sel); });
+          Array.prototype.forEach.call(doc.querySelectorAll('.hud-card'), function (n, j) { if (hit(pr, n.getBoundingClientRect())) bad.push('party card ' + (j + 1)); });
+          t.eq(bad.join(', '), '', tag + 'over nothing: the end panel, the skill bar, the log, ' + doc.querySelectorAll('.hud-card').length + ' party cards');
+          const px = rows.map(function (n) { return parseFloat(W.getComputedStyle(n).fontSize); });
+          t.ok(px.every(function (x) { return x >= 11; }), tag + 'row text ≥ 11 px (' + Math.min.apply(null, px) + ')');
+          const lrow = panel.querySelector('.hq-row[data-uid="' + long.uid + '"]');
+          const task = lrow.querySelector('.hq-task'), prog = lrow.querySelector('.hq-prog');
+          const rb = lrow.getBoundingClientRect(), gb = prog.getBoundingClientRect();
+          t.ok(prog.scrollWidth <= prog.clientWidth + 1 && gb.right <= rb.right + 1 && W.getComputedStyle(prog).whiteSpace === 'nowrap', tag + 'the progress never clips or wraps');
+          // QA (PRI-04 / Q1): a long errand wraps (the progress drops to its own line if need be) and is read in full; it is never cut with an ellipsis
+          t.ok(task.scrollWidth <= task.clientWidth + 1 && rows.every(function (n) { return n.getBoundingClientRect().height < 4 * parseFloat(W.getComputedStyle(n).fontSize) * 1.32; }), tag + 'at most three lines a row (name, name, progress); the task is never clipped');
+          if (w === 1024) {
+            panel.querySelector('.hq-head').click();
+            const ph = panel.getBoundingClientRect().height;
+            t.ok(D.HUD.quests().collapsed && W.getComputedStyle(list).display === 'none' && ph < 3 * head.height, tag + 'folded: the header only (' + Math.round(ph) + ' px)');
+            panel.querySelector('.hq-head').click();
+          }
+        });
+        D.Storage.set('hud', hud0);
+      } finally { f.remove(); }
+    }
+  });
+
   // review: the render / sprite / run / ui / hud suites before this one all turn the map; none may leave it turned,
   // moving or remembered for the content suites after them (their screen positions assume the classic view)
   T.suite('hud: map rotation — no suite so far left the view turned, turning or remembered', async function (t) {

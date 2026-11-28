@@ -57,6 +57,8 @@
  * [Nov 18, conditional healing E1] a hero passive's autoplayEnd(unit, x, y) → number: what ending the turn on (x, y) is
  * worth (a turn-end heal no dry run sees), pure, read in the current state (the dry run's copy inside one; restAt).
  * AP.healWorth(unit, n) is the shared heal price for such terms (E2).
+ * [h21 quests, A1-A3] a status whose def has `quest` is worth 0 in statusGain; simGain adds DD.Quests.gainOf(real, sim,
+ * actor); restAt adds DD.Quests.endValue(unit, x, y) for any actor. Both read only while the fight has an open record.
  * runBattle() always terminates. AP.measure = true records decision times in AP.samples { unit: [ms], step: [ms] }.
  */
 (function () {
@@ -1300,16 +1302,31 @@
    * statuses are the post-action ones; the Burn its skill just applied counts), else the real state with the unit
    * virtually on pos. Through DD.safe; non-finite → 0. Units whose passive has none cost nothing (looked up once per
    * decision).
+   * [h21 A3] Plus DD.Quests.endValue(unit, x, y) for ANY acting unit (an escort stand, a specimen within reach), read
+   * even when the passive has no autoplayEnd; skipped at no cost while the fight has no open quest (ctx.restQ).
    */
   function restAt(ctx, pos, unit) {
     if (ctx.restDef === undefined) {
       const u = ctx.unit, def = u.kind === 'hero' && DD.getHero ? DD.getHero(u.defId) : null, p = def && def.passive;
       ctx.restDef = p && typeof p.autoplayEnd === 'function' ? p : null;
     }
-    const p = ctx.restDef;
-    if (!p) return 0;
-    const call = function () { return num(+DD.safe('autoplayEnd of ' + ctx.unit.defId, p.autoplayEnd, p, [unit || ctx.unit, pos.x, pos.y])); };
+    const p = ctx.restDef, qOn = questsOn(ctx);
+    if (!p && !qOn) return 0;
+    const call = function () {
+      const who = unit || ctx.unit;
+      let v = p ? num(+DD.safe('autoplayEnd of ' + ctx.unit.defId, p.autoplayEnd, p, [who, pos.x, pos.y])) : 0;
+      if (qOn) v += num(+DD.safe('quest endValue for ' + ctx.unit.defId, DD.Quests.endValue, DD.Quests, [who, pos.x, pos.y]));
+      return v;
+    };
     return unit ? call() : at(ctx.unit, pos, call);
+  }
+  /** [h21 A2 / A3] Does this decision's fight have an open quest record? Read once per decision (ctx.restQ). */
+  function questsOn(ctx) {
+    if (ctx.restQ === undefined) {
+      const Q = DD.Quests;
+      ctx.restQ = !!(Q && !Q.stub && typeof Q.anyOpen === 'function' && DD.safe('quest anyOpen', Q.anyOpen, Q, [S()]));
+    }
+    return ctx.restQ;
   }
   /**
    * [Nov 18, conditional healing E2] AutoPlay's price of healing unit n HP, the house's heal pricing (quickScore's):
@@ -1576,7 +1593,7 @@
   /** Value of a status change on u (n stacks added, or removed) for the actor's side. */
   function statusGain(ctx, actor, ru, su, id, n, removed) {
     const def = DD.getStatus(id);
-    if (!def) return 0;
+    if (!def || def.quest) return 0;   // [h21 A1] a quest's reward or mark: the quest term (A2) prices it once
     const foe = G().hostile(actor, ru);
     const debuff = def.type === 'debuff';
     if (removed) {
@@ -1799,6 +1816,8 @@
     if (moved && aoeReady(ctx)) g += 0.75 * Math.max(0, foePairs(sim, actor) - foePairs(real, actor));
     g += surfaceGain(real, sim, actor);
     g += Math.max(0, diff.hype || 0) * hypeValue(ctx);
+    // [h21 A2] quest progress, completion (the claimant's reward), progress lying ready, a spoiled record's closeCost
+    if (questsOn(ctx)) g += num(+DD.safe('quest gainOf for ' + actor.defId, DD.Quests.gainOf, DD.Quests, [real, sim, actor]));
     if (sim.result === 'victory') g += 100;
     else if (sim.result === 'defeat') g -= 300;
     return g;

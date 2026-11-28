@@ -195,6 +195,27 @@
         'The woods are under your floor too, buddy. They say hi.'],
       react: 'A new boss? Hang on. Let me finish this acorn first.',
     },
+    // h21, heroes 21-22 (verbatim: .tmp/h21/addendum-priscilla.md §20.2, addendum-dorkhai.md §20.2). Joke split with
+    // the goats: Svammiel keeps the gold stars, the hat, the jar, eating apprentices and errands vs armies; the notice
+    // board, jurisdiction, the grey hair and "the final one". Priscilla's master stays lower-case, nameless and
+    // pronoun-free; Master Dorkhai's comeback names nobody. [h21 review:shared] her "two feathers" comeback asks for "a
+    // corner of your wing": his wings are graph paper (Wings (Graph Paper), Zarathor's and Syllamin's comebacks)
+    priscilla: {
+      roast: ['An APPRENTICE, Priscilla? I eat apprentices. Ask my floor staff.', 'Priscilla, your master sends you on errands? Cute. I send armies.',
+        'Gold stars, Priscilla? In MY dungeon, the only star is ME.', 'Collecting specimens, Priscilla? Here\'s one: your dignity. Bag it.',
+        'Nice hat, Priscilla. Was it on sale? Was it on a bigger wizard?', 'Priscilla, what\'s in the jar? No. Don\'t show me. DON\'T SHOW ME.'],
+      back: ['My master\'s notes are scarier than you. And shorter.', 'Hold still. I need a corner of your wing. It\'s for school.',
+        'You\'d make a GREAT specimen. Big jar, though.'],
+      react: 'Wait, is this on my list? This is NOT on my list!',
+    },
+    dorkhai: {
+      roast: ['Master Dorkhai! A guildmaster! Did somebody post ME as a quest?', 'Quests for everyone, Master Dorkhai? Here\'s yours: survive. No reward.',
+        'Your notice board is on MY wall, Master Dorkhai. I\'m taking it down.', 'Grey hair, Master Dorkhai? Stick around. I\'ll finish the job.',
+        'No jurisdiction, Master Dorkhai. Under the table, I\'M the guild.', 'Hand out all the quests you like, Master Dorkhai. I\'m the final one.'],
+      back: ['I\'ve seen scarier things on a Tuesday. Filed them, too.', 'Your contract\'s void, demon. I checked the stamp.',
+        'You\'re not a boss. You\'re a complaint I haven\'t processed yet.'],
+      react: 'A new boss? Fine. Somebody post a bounty.',
+    },
   };
 
   // ---- the twist (plan §2.1, §5.1): exactly the user's words -------------------------------------------------------
@@ -371,7 +392,8 @@
     svam_no_more_floor: { quips: ['FINE. NO MORE FLOOR.', 'I own the floor. I can remove the floor.'],
       counter: 'DM (whispering): "Read the marks and fight toward the middle. A Ruling saves one round\'s floor."' },
     svam_retcon: { quips: ['I had more HP than that. I wrote it in pencil.', 'Continuity error! Fixed. You never hit me.'],
-      counter: 'DM (whispering): "Every Master Die you break leaves him less to rub out."' },
+      // h21 (plan D7): "Master" is a name word of Master Dorkhai, so the party filter would mute this tip without him
+      counter: 'DM (whispering): "Every die of his you break leaves him less to rub out."' },
     svam_real_dice: { quips: ['Fine. My REAL dice. Don\'t touch them.', 'These dice are honest. Honestly mine.'],
       counter: 'DM (whispering): "Shooters on the dice, fighters on him. Break every one and I can finally call it."' },
   };

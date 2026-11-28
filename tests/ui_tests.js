@@ -1411,6 +1411,9 @@
   // h19 (plan D2): the 18th to 20th heroes, in the user's order, sit down after the v2 six and before Benedick, who
   // still arrives last
   const H19_HEROES = ['rasma', 'biz', 'gus'];
+  // h21 (plan D2): the 21st and 22nd, Priscilla and Master Dorkhai in the user's order, right after h19's three and
+  // still before Benedick
+  const H21_HEROES = ['priscilla', 'dorkhai'];
   const SIZES = [[1024, 640], [1280, 720], [1600, 900], [1920, 1080]];
 
   /**
@@ -1419,7 +1422,8 @@
    * role, name, race, class and epithet of the roster, the worst case for a card (the V3 review added race / class /
    * epithet: Benedick's two-line "Snail (Dragon, Allegedly) Knight of the Margins" overflowed the Hall at 1600×900
    * while the role-only clones fit). The worst case is read from the registry, so a new hero with a longer string
-   * becomes it. Returns the ids added (unpadHeroes removes them).
+   * becomes it (h21: "Master Dorkhai" and Priscilla's "Wizard (Apprentice)" beat none of it). Returns the ids added
+   * (unpadHeroes removes them).
    */
   function padHeroes(W, n) {
     const ids = W.DD.UI.heroIds();
@@ -1497,6 +1501,10 @@
     const h19At = H19_HEROES.map(function (id) { return UI.HERO_ORDER.indexOf(id); });
     t.ok(h19At.every(function (i, k) { return i === lastV2 + 1 + k; }) && h19At[h19At.length - 1] < UI.HERO_ORDER.indexOf('benedick'),
       'h19: Rasma, Biz and Phat Gus join after the v2 six, in the user\'s order, before Benedick (' + h19At.join(', ') + ')');
+    // h21 (plan D2): Priscilla and Master Dorkhai, in the user's order, right after h19's three and before Benedick
+    const h21At = H21_HEROES.map(function (id) { return UI.HERO_ORDER.indexOf(id); });
+    t.ok(h21At.every(function (i, k) { return i === h19At[h19At.length - 1] + 1 + k; }) && h21At[h21At.length - 1] === UI.HERO_ORDER.indexOf('benedick') - 1,
+      'h21: Priscilla and Master Dorkhai join right after Rasma, Biz and Phat Gus, in the user\'s order, just before Benedick (' + h21At.join(', ') + ')');
     // the registered real heroes, in the display order (an id in HERO_ORDER that is not registered is ignored)
     const real = UI.HERO_ORDER.filter(function (id) { return !!DD.getHero(id); });
     const registered = Object.keys(DD.defs.heroes).filter(function (id) { return id.indexOf('test_') !== 0; });
@@ -1605,10 +1613,11 @@
         await tick(80);
         // V3 (plan §4.12): the registered roster, then (padded with cloned worst-case cards) every count up to 21. h19
         // (plan §1.3): 18 and 19 while Rasma, Biz and Phat Gus land one by one, 20 once all three have, and 21 for the
-        // next hero after them, so the CSS is proven before they register
+        // next hero after them, so the CSS is proven before they register. h21 (plan D15): 21 and 22 while Priscilla
+        // and Master Dorkhai land, and 23 for headroom, all in the `.sixes` grid (6 × 4 at every width)
         const real = heroN();
         const counts = [real];
-        for (let n = Math.max(real + 1, 17); n <= 21; n++) counts.push(n);
+        for (let n = Math.max(real + 1, 17); n <= 23; n++) counts.push(n);
         for (let c = 0; c < counts.length; c++) {
           const pad = counts[c] > real ? padHeroes(W, counts[c]) : [];
           try {
@@ -1630,6 +1639,12 @@
     t.eq(bad.length, 0, at + ': ' + N + ' hero cards, nothing clipped or off screen' + (bad.length ? ' — ' + bad.slice(0, 4).join(' | ') : ''));
     const roster = doc.querySelector('.ps-roster');
     t.ok(roster.scrollHeight <= roster.clientHeight + 1, at + ': the roster needs no scrolling');
+    // h21 (plan D15): 21 to 24 heroes take the `.sixes` grid, 6 columns × 4 rows at every width (22 = 6, 6, 6, 4)
+    if (N >= 21 && N <= 24) {
+      const colN = W.getComputedStyle(roster).gridTemplateColumns.split(' ').filter(Boolean).length;
+      const tops = cards.map(function (c) { return Math.round(c.getBoundingClientRect().top); }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      t.ok(roster.classList.contains('sixes') && colN === 6 && tops.length === 4, at + ': ' + N + ' heroes sit 6 × 4 (' + colN + ' columns, ' + tops.length + ' rows)');
+    }
     const start = doc.querySelector('.ps-actions .btn.primary').getBoundingClientRect();
     t.ok(start.bottom <= h && start.right <= w, at + ': Start Campaign is on screen');
     // [V3 review] the `.many` grid narrows the details panel below 1280 px: its four stat boxes and the Init chip stay
@@ -2859,5 +2874,21 @@
       if (other) t.eq(fades(other).length, 1, 'a frameless portrait elsewhere keeps its one fade');
       host.remove();
     } finally { f.remove(); }
+  });
+
+  // QA (PRI-05): in combat toasts sit under the objective banner, which owns the top strip
+  T.suite('ui: toasts in combat start below the objective banner', function (t) {
+    let css = null;
+    try {
+      const x = new XMLHttpRequest();
+      x.open('GET', (window.DD_BASE || '../') + 'css/style.css', false);
+      if (x.overrideMimeType) x.overrideMimeType('text/plain; charset=utf-8');
+      x.send();
+      if ((x.status === 0 || x.status === 200) && x.responseText) css = x.responseText;
+    } catch (e) { css = null; }
+    if (!css) { t.skip('this page can\'t read css/style.css (run it through tools/test.sh)'); return; }
+    const m = /\.screen-combat\)\s*\.ui-toasts\s*\{\s*padding-top:\s*([\d.]+)rem/.exec(css);
+    t.ok(!!m, 'a combat-only rule for the toast layer exists');
+    t.ok(m && parseFloat(m[1]) >= 7, 'the combat toast layer starts at least 7rem down (' + (m && m[1]) + 'rem; the banner ends near 6.5rem)');
   });
 })();

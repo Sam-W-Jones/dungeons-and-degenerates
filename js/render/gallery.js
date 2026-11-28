@@ -38,7 +38,14 @@
     const tiers = { minion: 0, normal: 1, elite: 2, boss: 3 };
     return (num(a.act, 9) - num(b.act, 9)) || ((tiers[a.tier] || 0) - (tiers[b.tier] || 0)) || String(a.id).localeCompare(String(b.id));
   }
-  function heroes() { return list(DD.defs.heroes).map(function (d) { return defItem(d, 'hero'); }); }
+  // the roster order of party select and the Hall (DD.UI.HERO_ORDER); a hero it does not list goes last, in registry order
+  function heroes() {
+    const order = (DD.UI && Array.isArray(DD.UI.HERO_ORDER)) ? DD.UI.HERO_ORDER : [];
+    const rank = function (d) { const i = order.indexOf(d.id); return i < 0 ? 999 : i; };
+    return list(DD.defs.heroes).map(function (d, i) { return { d: d, i: i }; }).sort(function (a, b) {
+      return (rank(a.d) - rank(b.d)) || (a.i - b.i);
+    }).map(function (e) { return defItem(e.d, 'hero'); });
+  }
   function summons() { return list(DD.defs.summons).map(function (d) { return defItem(d, 'summon'); }); }
   function enemies(filter) { return list(DD.defs.enemies).filter(filter || function () { return true; }).sort(enemySort).map(function (d) { return defItem(d, 'enemy'); }); }
   function sampleItems(group) {

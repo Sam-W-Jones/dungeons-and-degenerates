@@ -28,8 +28,9 @@
     'onDowned', 'onHealed', 'onStatusApplied', 'onAllyDeath', 'modifyStatus', 'modifyPush', 'modifyFinalDamage', 'preventDeath',
     'onAnyDeath', 'onAllyDowned', 'modifyHeal', 'modifyMoveCost', 'modifyOutgoingPush', 'onCostPaid', 'modifyInitiative',
     'modifyOpportunity', 'onOpportunityAttack'];
-  // h19: + Rasma's, Biz's and Phat Gus's prefixes (a shared item never borrows a hero's)
-  const HERO_PREFIX = /^(zar|syl|mar|mrw|cor|jos|ell|spa|sla|slate|buga|kir|bet|bas|val|hja|peb|ras|biz|gus|gen|a1|a2|a3|dm|wm|test|rt|rp)_/;
+  // h19: + Rasma's, Biz's and Phat Gus's prefixes (a shared item never borrows a hero's); h21 (plan §2.3): + Priscilla's
+  // and Master Dorkhai's (no qst_: the quest piece registers no def)
+  const HERO_PREFIX = /^(zar|syl|mar|mrw|cor|jos|ell|spa|sla|slate|buga|kir|bet|bas|val|hja|peb|ras|biz|gus|pri|dor|gen|a1|a2|a3|dm|wm|test|rt|rp)_/;
   const EAST = { x: 1, y: 0 }, WEST = { x: -1, y: 0 };
 
   // ---- helpers ----------------------------------------------------------------------------------------------
@@ -1662,9 +1663,10 @@
   // ==========================================================================================================
   // V3 (the integrator): Benedick, the 17th hero, joins once his file is registered (plan §4.12); h19 (the integrator,
   // plan §2.3): Rasma, Biz and Phat Gus, the 18th-20th, so the whole-pool AutoPlay, the previews with item hooks, the
-  // summoners / flyers, Whetstone and Encore Kazoo suites run on their kits too
+  // summoners / flyers, Whetstone and Encore Kazoo suites run on their kits too; h21 (the integrator, plan §2.3): Priscilla
+  // and Master Dorkhai, the 21st and 22nd, last (both registered)
   const REAL = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'sparrow', 'corelos', 'slate', 'buga',
-    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'benedick', 'rasma', 'biz', 'gus'];
+    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'benedick', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai'];
   function realHeroes() { return REAL.filter(function (id) { return !!DD.getHero(id); }); }
   function haveAll(t, ids) {
     const miss = ids.filter(function (id) { return !DD.getHero(id) && !DD.getSkill(id); });

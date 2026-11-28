@@ -606,6 +606,8 @@
     // h19 (addendum-biz §19.3, addendum-gus §20.3): Hjalmarino's cymbals, Phat Gus's chewing (never his shape)
     { hero: 'biz', lines: [[KID, 'Is that monkey... clapping at us?'], [BILLY, 'It\'s a backing track.'], [TURNIP, 'It\'s better than me.']] },
     { hero: 'gus', lines: [[KID, 'Why does the squirrel keep chewing?'], [BILLY, 'Snacks, kid.'], [TURNIP, 'Eldritch snacks.']] },
+    // h21 (addendum-priscilla §20.3): her notes; Master Dorkhai gets no banter (never named with Hjalmar, one hero a line)
+    { hero: 'priscilla', lines: [[KID, 'Why is the goblin taking notes?'], [BILLY, 'Homework, kid.'], [TURNIP, 'Unpaid homework.']] },
   ];
   function banterOk(s, b) {
     const R = RD(s);
@@ -1395,6 +1397,16 @@
       'Phat Gus says the forest whispers in his ear,|that\'s not the forest, Gus. That\'s your stomach. We can hear.',
       'Phat Gus buries acorns and forgets where they go,|just like his verses. Lost \'em. Gone. Oh no.',
       'Phat Gus says "Fine, have ONE," like it costs him a limb,|one acorn for a friend? That\'s generous, for him.'],
+    // h21 (addendum-priscilla §20.3, addendum-dorkhai §20.3, verbatim): the paper bird, the unpaid intern, the newt-sheep;
+    // the wax seals, seasoned not old, the second look, the forms (Svammiel keeps the stars, the jar, the notice board)
+    priscilla: ['Priscilla rolled in with a note and a list,|but the one thing she can\'t fetch is a beat. She missed.',
+      'Priscilla\'s master sends notes by paper bird,|even the bird flew off before it heard a single word.',
+      'Priscilla says "apprentice", we say "unpaid intern",|running errands for a letter? That is no way to earn.',
+      'Priscilla aimed for a newt and she turned out a sheep,|now my cousin\'s going \'baa\' and the cut runs deep.'],
+    dorkhai: ['Master Dorkhai posts a job on every wall,|pays you in wax, since he can\'t pay at all.',
+      'Master Dorkhai says he\'s seasoned, not old,|so is beef jerky, pal, and that\'s getting cold.',
+      'Master Dorkhai says he\'s seen it all, every trick in the book,|then he saw us on the mic and he took a second look.',
+      'Master Dorkhai hands the jobs out to his crew,|since doing them himself means forms he\'d have to do.'],
     generic: ['{hero}, step up. You got a verse? ...No?|Then sit back down, pal. This barn\'s not your show.',
       'We heard about {hero}. We were not impressed.|Four acts in, and still dressed like the rest.',
       '{hero} came to the barn to battle the crew,|we\'d write you a diss, but the hay\'s more fun to chew.',
@@ -1426,6 +1438,8 @@
     rasma: ['Rasma, keep the change. We keep the crown.', 'Pinky up, Rasma. Now put that teacup down.'],
     biz: ['Some assembly required, Biz. Some talent too.', 'Biz, your bars came flat-packed. Half the screws are missing.'],
     gus: ['Phat Gus, that\'s not a flow. That\'s a snack break with a mic.', 'Mic drop, Phat Gus. Don\'t eat it.'],
+    priscilla: ['Priscilla, that\'s a C-minus. See me after class.', 'Mic drop, Priscilla. Don\'t fetch it.'],
+    dorkhai: ['Master Dorkhai, file that verse under L. For loss.', 'That\'s a wrap, Master Dorkhai. Go clock out.'],
     generic: ['{hero}, your whole career\'s an opening act!', 'The end. Applause. Not for you, {hero}.', 'And THAT is why they call it Bar None.',
       'Three bars and a closer. That\'s a wrap, {hero}.'],
   };
@@ -1451,6 +1465,8 @@
     rasma: ['Gentlemen, your meter is atrocious. Shall I count it for you?', 'I do apologise in advance for my rebuttal. It is frosty.'],
     biz: ['My monkey\'s got cymbals. Your beat\'s got none.', 'Spooder, Hjalmarino: drop the beat. On them.'],
     gus: ['Nice bars. Crunchy. I\'d eat them, but I have standards.', 'Something under this barn just ate your beat. Burp.'],
+    priscilla: ['Ooh, can I have a hair? Two hairs? It\'s for school!', 'Nice bars. I\'ll file them under \'gross\'.'],
+    dorkhai: ['Three goats and a bear. I\'ve had worse applicants.', 'Nice bars. Late, but nice. Late fee applies.'],
     generic: ['Yeah? Well... your mic\'s off.', 'That\'s it? That\'s the verse?', 'I\'ve heard better from a chicken. A shy chicken.'],
   };
   Object.keys(DISS).forEach(function (k) { DD.registerNarration('rap_diss_' + k, DISS[k]); });

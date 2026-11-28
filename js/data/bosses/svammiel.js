@@ -1873,7 +1873,9 @@
       'Pebbles, you\'re setting my floor on fire! ...It\'s fine.', 'Stop sliming my floor, Benedick! It\'s LINOLEUM!',
       // h19 (addendum-rasma §19.2, addendum-biz §19.2, addendum-gus §20.2, verbatim)
       'Stop bowing, Rasma! Just HIT me like a normal bull!', 'Biz, your spider is in my EAR! Get it OUT!',
-      'Put DOWN the acorn, Phat Gus! That\'s MY floor\'s acorn!'],
+      'Put DOWN the acorn, Phat Gus! That\'s MY floor\'s acorn!',
+      // h21 (addendum-priscilla §20.2, addendum-dorkhai §20.2, verbatim)
+      'Drop the jar, Priscilla! SVAMMIEL is not a specimen!', 'No soliciting on MY floor, Master Dorkhai!'],
   };
   DD.registerEnemy({ id: SVAM, name: 'Svammiel', act: 4, tier: 'boss', hp: N.hp, mov: N.mov, armor: N.armor, init: N.init, pronoun: 'he',
     shortName: 'Svammiel', tags: ['demon', 'boss', 'svammiel'], flags: { large: true },

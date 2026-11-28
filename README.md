@@ -14,6 +14,11 @@ collectors, overdue liches, a beholder optometrist and, finally, the Dungeon Mas
 > sword and apologises for every swing; Biz the Subcontractor, a lizard-man artificer who lets Hjalmarino and Spooder,
 > his mechanical monkey and spider, do the fighting; and Phat Gus, a very round squirrel whose weird eldritch forest
 > powers run on acorns. Twenty heroes, all available from the start.
+>
+> **Version 3.4:** two more chairs, and both come with paperwork. Priscilla, a goblin apprentice wizard whose absent
+> master sends her a new errand every fight (finish it and she gets a gold star); and Master Dorkhai, a grizzled old
+> guildmaster who hands the party jobs, pays in Guild Seals and can still swing a sword when the paperwork runs out.
+> Twenty-two heroes, all available from the start.
 
 ## Play
 
@@ -22,10 +27,11 @@ collectors, overdue liches, a beholder optometrist and, finally, the Dungeon Mas
 
 ## How it plays
 
-- **Party:** pick 4 of 20 heroes, all available from the start: Zarathor, Syllamin, Professor Marbles, Marwyn the
+- **Party:** pick 4 of 22 heroes, all available from the start: Zarathor, Syllamin, Professor Marbles, Marwyn the
   Magnificent, Ellaria, Josiah (and Onyx, his raven), Sparrow, Corelos, Slate, Mayor Buga, Kiri, Betty, Basanos,
   Valdris, Hjalmar, Pebbles, Rasma the Monotaur, Biz (with Hjalmarino and Spooder, his mechanical monkey and spider),
-  Phat Gus and Benedick the Inevitable. Benedick is a courteous snail knight from the margins of old manuscripts
+  Phat Gus, Priscilla (a goblin apprentice wizard who runs her master's errands), Master Dorkhai (an old guildmaster
+  who pays his allies in Guild Seals for doing their jobs) and Benedick the Inevitable. Benedick is a courteous snail knight from the margins of old manuscripts
   who leaves a slime trail that stops monsters in their tracks and, given a turn in his shell, bursts out as a
   Dragonsnail. He is the slowest hero in the dungeon. He always gets there. Rasma enchants his sword with frost,
   lightning or charm and begs your pardon for every strike; Biz hides behind his robots, overclocks them and reboots

@@ -23,8 +23,10 @@
     valdris: 'Valdris', hjalmar: 'Hjalmar', pebbles: 'Pebbles', benedick: 'Benedick',
     // h19 (plan D5): their pools land before their hero files
     rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus',
+    // h21 (plan D5): the same, for heroes 21-22
+    priscilla: 'Priscilla', dorkhai: 'Master Dorkhai',
   };
-  const SHE_HEROES = ['ellaria', 'sparrow', 'kiri'];
+  const SHE_HEROES = ['ellaria', 'sparrow', 'kiri', 'priscilla'];   // h21: Priscilla is she/her (plan D6)
   // the plan's five doors (§2.2); the registry's lanes are added when their encounters are loaded
   const PLAN_LANES = ['gardener', 'league', 'galbraith', 'coven', 'goats'];
   // svammiel.js situation(): the 19 situations it can name (plan §4.1, V §6.2), and the token each one fills
@@ -76,7 +78,16 @@
     'Rebuilding', 'Scrap Heap', 'Hjalmarino', 'Spooder', 'Mechanical Monkey', 'Mechanical Spider', 'Universal Remote', 'Extended Warranty', 'Spare Tail',
     'Phat Gus', 'Incisor Decision', 'Don\'t Listen to the Trees', 'Root Canal', 'The Hollow Hungers', 'All You Can Eat', 'Down the Squirrel Hole',
     'Too Many Eyes', 'The Tree That Isn\'t There', 'Hangry', 'Fine, Have One', 'The Acorn That Should Not Be', 'The Woods Provide', 'Cheekful of Acorns',
-    'The Nom-Nom-Nomicon', 'Cheeks of Holding', 'Winter Coat (Built In)'];
+    'The Nom-Nom-Nomicon', 'Cheeks of Holding', 'Winter Coat (Built In)',
+    // h21: Priscilla's and Master Dorkhai's reserved names (addendum-priscilla §20.5, addendum-dorkhai §20.5)
+    'Priscilla', 'Magic Missile (Singular)', 'Mage Hand-Me-Down', 'Ray of Frost (Mild Chill)', 'Magic Missile (Plural)', 'Polymorph (Newt-ish)',
+    'Grease (Kitchen Grade)', 'Snowball Swarm (Practice Size)', 'Misty Step (Damp)', 'Show and Tell', 'Label Maker', 'Into the Jar!', 'Sidequest!',
+    'Gold Star', 'Labelled', 'Specimen', 'Wand of Extra Credit', 'Graded on a Curve', 'Robe With a Biscuit Pocket', 'Corpses of Enemies',
+    'Tails (The Long Kind)', 'A Pair of Femurs', 'Ooze, Scooped', 'Something Leafy', 'One (1) Spare Eyeball', 'Brimstone, Fresh', 'Spare Parts',
+    'Goblin Lunchboxes', 'Flash-Frozen', 'Splinters of Something', 'Floor Samples', 'A Souvenir From the Big One', 'One Acorn (Squirrel-Sourced)',
+    'Master Dorkhai', 'Old School', 'Dead or Alive', 'A Day\'s Work', 'Escort Mission', 'Pest Control', 'Sweeten the Deal', 'Morning Briefing',
+    'Old Habits', 'You\'re Fired!', 'Seen It All Before', 'PAYDAY!', 'The Guild Pays', 'Admin Fee', 'Guild Seal', 'Wanted', 'On the Job',
+    'Under Escort', 'The Grandfather Clause', 'Moth-Eaten Guild Coat', 'The Good Pen', 'Employee of the Month'];
   // the act-4 families (ids): Svammiel, the Gardener, the League, Galbraith, the Coven, the Rapping Goats
   const A4_ID = /^(svam|gard|lg|gal|cov|rap)_/;
   // the act-4 cast and their pronouns (plan §0.2): a sentence naming exactly one of them never uses the other gender
@@ -312,7 +323,7 @@
     t.eq(dups.join(' | '), '', 'no line appears in two svam_* pools');
     // no count of doors or heroes (they come from the registry)
     const counted = [];
-    cat.forEach(function (c) { pool(c.key).forEach(function (l) { if (/\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty) (?:mini-?bosses|doors|rooms|heroes|toys|favourites)\b|\b(?:three|four|five) down\b/i.test(l)) counted.push(c.key + ': "' + l + '"'); }); });
+    cat.forEach(function (c) { pool(c.key).forEach(function (l) { if (/\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty-one|twenty-two|twenty) (?:mini-?bosses|doors|rooms|heroes|toys|favourites)\b|\b(?:three|four|five) down\b/i.test(l)) counted.push(c.key + ': "' + l + '"'); }); });
     t.eq(counted.join(' | '), '', 'no count of doors or heroes');
   });
 
@@ -502,7 +513,7 @@
       other(h.name, 'hero ' + id);
       if (h.passive && h.passive.name) other(h.passive.name, 'hero ' + id + ' passive');
     });
-    RESERVED.forEach(function (n) { other(n, 'a hero-side reserved name (Benedick, h19)'); });
+    RESERVED.forEach(function (n) { other(n, 'a hero-side reserved name (Benedick, h19, h21)'); });
     const def = DD.getCameo ? DD.getCameo('svammiel') : null;
     if (def) Object.keys(def.cheats || {}).forEach(function (id) { a4.push({ fam: 'svam', id: 'cheat ' + id, name: def.cheats[id].name }); });
     const famOf = {};
@@ -555,7 +566,10 @@
     // the act-4 villains' optional named lines for the three (Gardener, Galbraith, Granny Gristle, the League): never
     // Svammiel's opening words for the same hero, never one of the jokes the split gives him (boss_goats: HERO-7)
     const SVAM_JOKES = { rasma: [/monotaur/i, /apologi[sz]/i, /smudge/i], biz: [/warrant/i, /reboot|off and on/i, /hid(?:e|ing) behind/i, /cold-blooded/i, /recall/i],
-      gus: [/storage/i, /\brent\b/i] };
+      gus: [/storage/i, /\brent\b/i],
+      // h21 (addendum-priscilla §20.2, addendum-dorkhai §18)
+      priscilla: [/gold star/i, /eat apprentices/i, /armies/i, /dignity/i, /bigger wizard/i, /what's in the jar/i],
+      dorkhai: [/post me as a quest/i, /survive/i, /notice board/i, /grey hair/i, /jurisdiction/i, /final one/i] };
     const opener = function (l) { return String(l).toLowerCase().replace(/[^a-z' ]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' '); };
     const named = [];
     const pairs = function (who, list) { (list || []).forEach(function (p) { named.push({ who: who, id: p[0], line: p[1] }); }); };
@@ -574,6 +588,58 @@
         SVAM_JOKES[id].forEach(function (re) { t.ok(!re.test(n.line), n.who + ' on ' + id + ': ' + re + ' is Svammiel\'s joke: "' + n.line + '"'); });
       });
     });
-    t.log(seen + ' villain lines about Rasma, Biz and Phat Gus checked');
+    t.log(seen + ' villain lines about Rasma, Biz, Phat Gus, Priscilla and Master Dorkhai checked');
+  });
+
+  // ---- h21 review:shared (Nov 24): every line the shared files carry for Priscilla and Master Dorkhai ------------------
+  T.suite('svammiel_lines: h21 review — the shared lines for Priscilla and Master Dorkhai: her master lower-case and pronoun-free, the two never named together, Dorkhai never with Hjalmar, Svammiel\'s wings are graph paper', function (t) {
+    // every text of the voice cluster about the two: Svammiel's pools and named barks, the goats' bars and banter, the
+    // act-4 villains' named lines and the two hero events (text, labels, hints and the outcome strings in resolve)
+    const texts = [];
+    const add = function (where, l) { if (l) texts.push({ where: where, line: String(l) }); };
+    ['priscilla', 'dorkhai'].forEach(function (id) {
+      ['svam_hero_', 'svam_back_', 'svam_twist_react_', 'rap_diss_', 'rap_close_', 'rap_back_'].forEach(function (p) {
+        pool(p + id).forEach(function (l) { add(p + id, l); });
+      });
+    });
+    const sv = DD.getEnemy('svammiel');
+    ((sv && sv.barks && sv.barks.named) || []).forEach(function (l) { if (/Priscilla|Dorkhai/.test(l)) add('svammiel named', l); });
+    if (DD.Goats && DD.Goats.BANTER) DD.Goats.BANTER.forEach(function (b) { if (b.hero === 'priscilla' || b.hero === 'dorkhai') b.lines.forEach(function (l) { add('goats banter ' + b.hero, l[1]); }); });
+    const named = function (who, list) { (list || []).forEach(function (p) { if (p[0] === 'priscilla' || p[0] === 'dorkhai') add(who + ' on ' + p[0], p[1]); }); };
+    if (DD.Gardener) named('the Gardener', DD.Gardener.NAMED);
+    if (DD.Galbraith) named('Galbraith', DD.Galbraith.NAMED);
+    if (DD.Coven) Object.keys(DD.Coven.NAMED).forEach(function (k) { named(k, DD.Coven.NAMED[k]); });
+    if (DD.League) Object.keys(DD.League.NAMED).forEach(function (k) { named(k, DD.League.NAMED[k]); });
+    ['ev_pri_urgent_bird', 'ev_dor_help_wanted'].forEach(function (id) {
+      const ev = DD.getEvent ? DD.getEvent(id) : null;
+      if (!ev) return;
+      add(id + ' title', ev.title);
+      add(id + ' text', ev.text);
+      ev.choices.forEach(function (c, i) {
+        add(id + ' choice ' + i, c.label);
+        add(id + ' hint ' + i, c.hint);
+        // the outcome's string literals (the joined sentences): what the player reads once it resolves
+        (String(c.resolve).match(/'(?:[^'\\]|\\.)*'/g) || []).forEach(function (q) { add(id + ' outcome ' + i, q.slice(1, -1).replace(/\\'/g, '\'')); });
+      });
+    });
+    if (!pool('svam_hero_priscilla').length) { t.skip('svammiel_lines.js not loaded'); return; }
+    const about = function (re) { return texts.filter(function (x) { return re.test(x.where + ' ' + x.line); }); };
+    // her master: lower-case, nameless, pronoun-free (no he / she / they word in a sentence that has the master in it
+    // besides Priscilla's own "her"); a capital "Master" would name Master Dorkhai (the party filter, plan D7)
+    about(/priscilla|ev_pri/i).forEach(function (x) {
+      t.ok(!/\bMaster\b/.test(x.line), x.where + ': no capital "Master" in a Priscilla line: "' + x.line + '"');
+      x.line.split(/(?<=[.!?:])\s+/).forEach(function (sen) {
+        if (/\bmaster/i.test(sen)) t.ok(!/\b(?:he|him|his|himself|they|them|their|theirs|themselves|themself)\b/i.test(sen), x.where + ': no pronoun for her master: "' + sen + '"');
+      });
+    });
+    // the two are named together only inside their own files (plan D11); Master Dorkhai's lines never name Hjalmar
+    // here (the exchanges live in dorkhai.js, the goats never pair them, plan D12 / §1.3)
+    texts.forEach(function (x) {
+      t.ok(!(/Priscilla/.test(x.line) && /Dorkhai/.test(x.line)), x.where + ': never names Priscilla and Master Dorkhai together: "' + x.line + '"');
+      if (/dorkhai|ev_dor/i.test(x.where)) t.ok(!/Hjalmar/.test(x.line), x.where + ': no Hjalmar: "' + x.line + '"');
+    });
+    // Svammiel's wings are graph paper (Wings (Graph Paper)): a line to his face asks for paper, never feathers
+    texts.forEach(function (x) { if (/^svam_/.test(x.where)) t.ok(!/feather/i.test(x.line), x.where + ': Svammiel has no feathers: "' + x.line + '"'); });
+    t.ok(texts.length >= 60, texts.length + ' lines for the two checked');
   });
 })();

@@ -22,8 +22,9 @@
   const ROSTER = { zarathor: 'Zarathor', syllamin: 'Syllamin', marbles: 'Professor Marbles', marwyn: 'Marwyn', ellaria: 'Ellaria',
     josiah: 'Josiah', sparrow: 'Sparrow', corelos: 'Corelos', slate: 'Slate', buga: 'Mayor Buga', kiri: 'Kiri', betty: 'Betty',
     basanos: 'Basanos', valdris: 'Valdris', hjalmar: 'Hjalmar', pebbles: 'Pebbles', benedick: 'Benedick',
-    rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus' };   // h19: their bars land before their hero files (plan D5)
-  const SHE = { ellaria: 1, sparrow: 1, kiri: 1 };
+    rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus',   // h19: their bars land before their hero files (plan D5)
+    priscilla: 'Priscilla', dorkhai: 'Master Dorkhai' };   // h21: the same (plan D5)
+  const SHE = { ellaria: 1, sparrow: 1, kiri: 1, priscilla: 1 };   // h21: Priscilla is she/her (plan D6)
   // the addendum's tone guard (§3, §17): no mock dialect, and the fur colour is never a joke
   const DIALECT = /(^|[^a-z'])(yo|ain't|homie|dawg|bruh|finna|gonna|wanna|gotta|y'all|ya)([^a-z']|$)/i;
   const PARK = [[0, 2], [1, 2], [2, 2], [3, 2], [11, 2], [12, 2], [13, 2], [14, 2], [0, 3], [1, 3], [12, 13], [13, 13], [14, 13]];
@@ -903,6 +904,14 @@
       biz: { svam: [/warrant/i, /reboot|off and on/i, /hid(?:e|ing) behind/i, /cold-blooded/i, /recall/i],
         goats: [/rapping/i, /Spooder/, /tribute|knock-?off|homage/i, /button/i] },
       gus: { svam: [/storage/i, /\brent\b/i, /stress/i], goats: [/\bbur(?:y|ies|ied|ying)\b/i, /have one/i] },
+      // h21 (addendum-priscilla §20.3, addendum-dorkhai §18): Svammiel keeps the stars, the hat, the jar, eating apprentices
+      // and the armies (both sides say "errands"); the notice board, jurisdiction, the grey hair and "the final one". The
+      // goats keep the paper bird, the unpaid intern, the newt-sheep, the beat she can't fetch, the C-minus; the wax, the
+      // seasoning, the second look, the forms and clocking out ("applicants" is his own comeback, not a goat bar)
+      priscilla: { svam: [/gold stars?/i, /\bhat\b/i, /\bjar\b/i, /eat apprentices/i, /armies/i],
+        goats: [/paper bird/i, /unpaid intern/i, /\bnewt\b|\bsheep\b/i, /fetch is a beat/i, /C-minus|see me/i] },
+      dorkhai: { svam: [/notice board/i, /jurisdiction/i, /grey hair/i, /final one/i],
+        goats: [/\bwax\b/i, /seasoned/i, /second look/i, /\bforms\b/i, /clock out/i] },
     };
     Object.keys(SPLIT).forEach(function (id) {
       const svam = pool('svam_hero_' + id), goats = pool('rap_diss_' + id).concat(pool('rap_close_' + id));
