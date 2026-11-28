@@ -20,14 +20,14 @@ party members that provide them buffs, though he can handle himself in close com
 Hjalmar indicating that the two are familiar" (Nov 19). Answers: not Priscilla's master; Hjalmar: leave it vague; Human.
 
 Master Dorkhai the Grizzled, Human Guildmaster, `Quest-giver · pays in seals · still swings`, 32 HP (+4; L4 44), AP 3,
-move 3, armor 1, init +1, ★★, `#a3423a`, `pronoun: 'he'`, `flags: {}`, `unlock: null`. He GIVES jobs to allies (his skill
+move 4, armor 1, init +1, ★★, `#a3423a`, `pronoun: 'he'`, `flags: {}`, `unlock: null`. He GIVES jobs to allies (his skill
 bar is the job board); the ally that finishes one before his next turn earns a Guild Seal (+1 damage a hit, 2 from his level 5, rest of the
 fight, cap 3). He still swings: Old School, Old Habits, You're Fired!, Seen It All Before.
 
 ## Kit (level by level)
 | skill | kind / AP / cd | I | II | III |
 |---|---|---|---|---|
-| Old School (basic) | attack, 1 / 0 | 5 to an adjacent foe (his attacks of opportunity) | | |
+| Old School (basic) | attack, 1 / 0 | 6 to an adjacent foe (his attacks of opportunity) | | |
 | Dead or Alive (starter) | utility, 1 / 1 | WANTED foe within 6 (not a minion / boss), no sight | within 7 | within 7, Marked 3 |
 | A Day's Work (starter) | buff, 1 / 1·1·0 | an ally within 4: damage to foes + healing of others ≥ 8 | within 5 | cd 0 |
 | Escort Mission | buff, 1 / 2·1·1 | an ally within 4 or himself: the first other ally ending its turn beside it with a foe within 3 (`DANGER`) | within 5, cd 1 | + 5 Block for the guard |
@@ -278,3 +278,6 @@ pool 0.61×): the lead's call; the probe that moved him most was beyond the list
   DOR-5 the paid tier is stored in `q.data.tier`; DOR-6/V5 the stamp-theft gag is gone from the Hjalmar lines; DOR-7/V2 "before Master Dorkhai's next turn"; DOR-8 a fee that heals 0 does not use up the round (so a second payout in a round after he is hurt can now heal);
   DOR-9 bigger, higher wax stamp and the quill moved behind the ear; Q3 job tips say what a seal does; V1 Svammiel's and the goats' lines say "Master Dorkhai".
 - DOR-3 (Old Habits vs two Old School swings) left as a balance finding.
+
+## Lead tuning (Nov 28, the user: "buff him a bit")
+Old School 5 -> 6 and move 3 -> 4 (beyond the addendum knob list; the audit read his forced R_H 0.61). Guild name: Solhaven (the user, Nov 28; the blurb says "from Solhaven"). Not yet re-measured by the full gate.

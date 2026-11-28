@@ -415,7 +415,7 @@ enemies never telegraph.
   missile (three unaimed missiles, 9 spread over up to 3 foes), below the area band; her signature *Into the Jar!* is
   an execute (15 to every foe on or next to a tile within 5; a non-boss foe left with 10 HP or less is jarred, a goblin
   sent home instead). Master Dorkhai's job descs run up to 40 words (the desc is the job card, against the "about 12
-  words" guideline of §6) and *Sweeten the Deal* costs 0 AP (one open job pays 1 more Guild Seal). His move 3 and armor
+  words" guideline of §6) and *Sweeten the Deal* costs 0 AP (one open job pays 1 more Guild Seal). His move 4 and armor
   1 sit inside the bands.
 - Fights last 4–7 rounds. Expect to take damage every round; positioning, control and healing keep it fair.
 - No XP (v2): one hero levels up per won fight (§3).
@@ -941,13 +941,13 @@ h21, the 22nd hero (the user, Nov 19; normative spec `.tmp/h21/addendum-dorkhai.
 User's brief: *a grizzled, grey-haired guildmaster whose gameplay focuses on giving quests to other party members that
 provide them buffs, though he can handle himself in close combat if needed; lines with Hjalmar showing the two are
 familiar (how, left vague).* An old adventurer who runs the guild now and came along "to supervise". Not Priscilla's
-master. Role: quest-giver support who still swings. 32 HP (+4/level), move 3, armor 1, init +1.
+master. Role: quest-giver support who still swings. 32 HP (+4/level), move 4, armor 1, init +1.
 - Passive *The Guild Pays*: allies who finish his jobs earn **Guild Seals** (+1 damage with every hit per seal, 2 from his
   level 5, attacks of opportunity too, for the rest of the fight; up to 3: Copper, Silver, Gold). A use whose jobs all
   come down unfinished costs nothing: the skill is ready again. *Admin Fee*: once a round, a finished job heals him 4 HP.
 - Every job comes down at the start of his next turn, so each ally gets one turn at it. Jobs go to heroes only; a
   summon's work counts for its owner. Staff can't claim: his own kill voids his bounty.
-- Basic *Old School* (5, adjacent). Starters: *Dead or Alive* (a WANTED foe that isn't a minion or a boss: whoever
+- Basic *Old School* (6, adjacent). Starters: *Dead or Alive* (a WANTED foe that isn't a minion or a boss: whoever
   defeats it earns a seal) and *A Day's Work* (an ally whose damage to foes plus healing of others reaches 8 earns one).
 - Pool: Escort Mission (the first other ally to end its turn next to the client with a foe near is paid), Pest Control
   (Stun, Root, Slow, Taunt, Charm or Confuse a foe; sleep, freeze, slip and sheep count too), Sweeten the Deal (0 AP: a

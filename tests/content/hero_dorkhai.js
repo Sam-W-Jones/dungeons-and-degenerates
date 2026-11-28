@@ -183,7 +183,7 @@
     t.eq(h.color, '#a3423a', 'sealing-wax red');
     t.eq(h.unlock, null, 'available from the start (unlock: null)');
     t.eq(h.pronoun, 'he', 'pronoun: he ("His gameplay")');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 32, ap: 3, mov: 3, armor: 1, init: 1 }), 'stats 32 HP (h21:balance it3: 30 -> 32) / 3 AP / move 3 / armor 1 / init +1');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 32, ap: 3, mov: 4, armor: 1, init: 1 }), 'stats 32 HP (h21:balance it3: 30 -> 32) / 3 AP / move 4 (lead, Nov 28: 3 -> 4) / armor 1 / init +1');
     t.eq(h.growth.hp, 4, '+4 HP a level');
     t.ok(h.stats.hp + 3 * h.growth.hp === 44 && 44 >= 29, 'level 4: 44 HP (the act-3 floor is 29)');
     t.eq(JSON.stringify(h.flags), '{}', 'flags {}: no hop, not immovable, no pocket slot (the narrator tips stay true)');
@@ -929,14 +929,14 @@
   });
 
   // ---- 13. melee --------------------------------------------------------------------------------------------------
-  T.suite('hero_dorkhai: the old sword — Old School (5, attacks of opportunity), Old Habits 7 / 9 / 11 (+3 / +3 / +4 standing still), You\'re Fired! 4 / 5 / 6 + knockback 2 (III drops a wind-up), Seen It All Before halves the first hit', function (t) {
+  T.suite('hero_dorkhai: the old sword — Old School (6, attacks of opportunity), Old Habits 7 / 9 / 11 (+3 / +3 / +4 standing still), You\'re Fired! 4 / 5 / 6 + knockback 2 (III drops a wind-up), Seen It All Before halves the first hit', function (t) {
     if (!ready(t)) return;
     fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 10 }] });
     let u = Dk(), g = foe('test_grunt');
     t.ok(DD.Act.opportunitySlot ? DD.Act.opportunitySlot(u) === u.basic : true, 'he makes attacks of opportunity with Old School');
     let hp0 = g.hp;
     use(t, u, u.basic, g.x, g.y, 'Old School');
-    t.eq(hp0 - g.hp, 5, 'Old School: 5');
+    t.eq(hp0 - g.hp, 6, 'Old School: 6 (lead, Nov 28: 5 -> 6)');
     [[7, 3], [9, 3], [11, 4]].forEach(function (x, i) {
       fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 10 }] });
       u = Dk(); g = foe('test_grunt');

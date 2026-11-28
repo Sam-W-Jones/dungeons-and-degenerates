@@ -1067,7 +1067,8 @@
         return !(e.cls === 'cameo' || e.cls === 'narrator' || /\b[Aa]n extra\b/.test(e.text) || FRAGS.some(function (f) { return e.text.indexOf(f) >= 0; }));
       }).map(function (e) {
         // an object break ends on a cosmetic quip (actions.js BREAK_QUIPS / SPELL_BREAK_QUIPS, DD.rng): keep the numbers
-        return e.round + '·' + e.cls + '·' + e.text.replace(/(: \d+ damage)\. .+$/, '$1.');
+        // a swap ends on a cosmetic quip too (actions.js SWAP_QUIPS, cosmeticRng)
+        return e.round + '·' + e.cls + '·' + e.text.replace(/(: \d+ damage)\. .+$/, '$1.').replace(/( swaps places with [^.]+\.) .+$/, '$1');
       });
     }
     /** One act-4 door fought by AutoPlay from a fresh run; returns what the mechanics left behind. */

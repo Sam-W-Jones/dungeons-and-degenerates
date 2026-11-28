@@ -1079,7 +1079,7 @@
   // ---- basic attack -----------------------------------------------------------------------------------------------
   skill({
     id: 'dor_old_school', name: 'Old School', owner: HERO, icon: '🗡️', kind: 'attack', tags: ['melee', 'sword'], ap: 1, cooldown: 0,
-    levels: [{ dmg: 5 }],
+    levels: [{ dmg: 6 }],
     target: { type: 'unit', range: [1, 1], filter: 'enemy' },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to an adjacent foe.'; },
     flavor: 'The sword is older than the guild. So is the technique. Both still work.',
@@ -1414,11 +1414,11 @@
   DD.registerHero({
     id: HERO, name: 'Master Dorkhai', epithet: 'the Grizzled', race: 'Human', cls: 'Guildmaster',
     role: 'Quest-giver · pays in seals · still swings', complexity: 2,
-    blurb: 'A grizzled, grey-haired guildmaster who came along "to supervise". He hands out quests on the spot: a bounty on ' +
+    blurb: 'A grizzled, grey-haired guildmaster from Solhaven who came along "to supervise". He hands out quests on the spot: a bounty on ' +
       'a foe, a day\'s work, an escort nobody wants. Every ally who delivers before his next turn earns a Guild Seal that ' +
       'makes its hits land harder for the rest of the fight. When a monster reaches him, the old sword still comes out.',
     color: RED, unlock: null, pronoun: 'he',
-    stats: { hp: 32, ap: 3, mov: 3, armor: 1, init: 1 }, growth: { hp: 4 }, flags: {}, resist: {},
+    stats: { hp: 32, ap: 3, mov: 4, armor: 1, init: 1 }, growth: { hp: 4 }, flags: {}, resist: {},
     sprite: DOR_SPRITE,
     basic: 'dor_old_school', signature: 'dor_payday',
     passive: PASSIVE,
