@@ -1137,3 +1137,37 @@ cropped and enlarged, read): every hero seated, nobody in the fire; Priscilla be
 the fire; Master Dorkhai on [0, 2] in front of the signpost, on Hjalmar's screen row with Phat Gus's squirrel between
 them (the only free tile next to Hjalmar's [1, 1]: [1, 0] bush, [0, 0] tree, [2, 1] / [1, 2] taken); Benedick on the
 path. `render: title campfire (h21)` and the V3 / h19 campfire suites PASS with both registered. No change.
+
+## h23 (H23-SEATS: title campfire seats for Deckard and Ra'el)
+- `TITLE_SLOTS` gains two seats before Benedick's: Deckard `[0, 1]` (index 21; grass, height 1, the dark back-left corner by the bush
+  at [1, 0]: alone at the edge of the light) and Ra'el `[5, 6]` (index 22; grass, height 0, directly south of Pebbles at [5, 5]: the
+  master a step behind his dog). Benedick becomes index 23 and stays `[4, 6]`. The fallback `HERO_ORDER` equals `UI.HERO_ORDER`.
+  Fallbacks (not needed): [1, 6] and [6, 4].
+- Seats are keyed to the order index, so nobody else moves while the two register (suite `render: title campfire (h23)`: stand-in
+  defs on/off, every other hero keeps his seat; seats unique, on open ground, not water, not the fire, S.length >= O.length).
+  Pins updated: h19 tail `...priscilla,dorkhai,deckard,rael,benedick`, h21 O.length 24.
+- Visual check of the real 24 at the fire waits for the heroes to register (the integration wave).
+
+### Requests
+- none.
+
+## Review (h23)
+
+Title campfire shot at 1280x720 with 24 seated: nobody in the fire, the two new seats read as grass. No change needed.
+
+## QA fixes (h23, render-ui fixer)
+- **dk-3 (form cues weak)**: `sprites.js` `drawFormAura` paints a violet-lifted ground glow + ring under any unit with a buff status that
+  has `showTurns` (a timed form: Dread form, Kindle, the Dragonsnail), before the body; `renderer.js` `chipEdge` and `ui.js`
+  `statusChip` lift a dark status colour (Dread form's velvet) to a pale same-hue edge with a tint (`.status-chip.lifted`). No data
+  changed. Tests: `sprites: drawUnit` (aura vs plain buff), `ui: QA dk-3`.
+- **RAEL-3 (Pebbles's reply under the objective panel)**: the renderer hands `view.avoid` (the HUD panel boxes) to the FX layer;
+  `barkGeom` keeps a bubble just under any panel above its speaker (`minY`), `layoutBarks` steps aside instead of stacking into it.
+  `DD.FXRender.barkBoxes()` reports the laid-out bubbles. Test `render: a speech bubble keeps out from under a HUD panel`.
+- **S1 (first roster card's tag clipped)**: `.hud-party` top padding .85rem -> 1.55rem (the tag sits above its card, under the round
+  box). Test in `hud: combat screen mounts`.
+
+### Requests
+- `js/data/heroes/rael.js` (HERO-RAEL): optional, `exchange()` could stagger the second bark by about 700 ms (call and response);
+  with the layout fix both bubbles are readable at once, so it is cosmetic only.
+- `js/data/heroes/deckard.js`: optional, `decOverlay`'s form antlers / shadow could be larger; the generic aura above already
+  carries the read at zoom 1.

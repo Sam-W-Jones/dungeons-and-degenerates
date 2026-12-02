@@ -133,9 +133,9 @@
   UI.SLOTS = { weapon: { name: 'Weapon', icon: '🗡️' }, armor: { name: 'Armor', icon: '🛡️' }, trinket: { name: 'Trinket', icon: '💍' } };
   // V3: Benedick, the 17th hero, arrives last (obviously). h19: Rasma, Biz and Phat Gus (the user's order) sit down
   // before he gets there, and h21's Priscilla and Master Dorkhai (the user's order) after them. An id here that is not
-  // registered is ignored (UI.heroIds).
+  // registered is ignored (UI.heroIds). h23: Deckard and Ra'el (the user's order) sit down after Dorkhai, still before Benedick.
   UI.HERO_ORDER = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'buga', 'sparrow', 'slate', 'corelos',
-    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'benedick'];
+    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael', 'benedick'];
   const MAX_LEVEL = 10;
 
   // ---- tiny utils -------------------------------------------------------------------------------------------------
@@ -893,13 +893,14 @@
   let heroNames = null;
   function heroNameTests() {
     const ids = Object.keys((DD.defs && DD.defs.heroes) || {});
-    if (heroNames && heroNames.n === ids.length) return heroNames.list;
+    const key = ids.join(',');
+    if (heroNames && heroNames.key === key) return heroNames.list;
     const list = [];
     ids.forEach(function (id) {
-      const words = String((DD.getHero(id) || {}).name || '').split(/[^A-Za-z]+/).filter(function (w) { return w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The'; });
+      const words = String((DD.getHero(id) || {}).name || '').split(/[^A-Za-z']+/).map(function (w) { return w.replace(/^'+|'+$/g, ''); }).filter(function (w) { return w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The'; });
       if (words.length) list.push({ id: id, re: new RegExp('\\b(' + words.join('|') + ')\\b') });
     });
-    heroNames = { n: ids.length, list: list };
+    heroNames = { key: key, list: list };
     return list;
   }
   /** The lines that name no hero missing from `ids` (hero def ids; default: the run's party still standing). */
@@ -1553,7 +1554,14 @@
   UI.statusChip = function (st) {
     if (typeof st === 'string') st = { id: st, stacks: 1, turns: -1 };
     const d = DD.getStatus(st.id);
-    const chip = el('span.status-chip', { class: d ? (d.type === 'buff' ? 'buff' : 'debuff') : '', style: d && d.color ? { '--sc': d.color } : null });
+    // QA dk-3: a dark def colour (Dread form's velvet) is lifted to a pale tone and shown as the chip's edge and tint
+    let sc = d && d.color, lift = false;
+    const pc = sc ? U.parseColor(sc) : null;
+    if (pc) {
+      const lum = (0.2126 * pc.r + 0.7152 * pc.g + 0.0722 * pc.b) / 255;
+      if (lum < 0.4) { sc = U.shade(sc, Math.min(0.8, (0.62 - lum) * 1.6)); lift = true; }
+    }
+    const chip = el('span.status-chip', { class: (d ? (d.type === 'buff' ? 'buff' : 'debuff') : '') + (lift ? ' lifted' : ''), style: sc ? { '--sc': sc } : null });
     chip.appendChild(el('span.st-icon', null, d ? d.icon || '?' : '?'));
     // h19 (plan D9): a status def with showStacks prints its count from 1 (Rasma's last charge, Phat Gus's one acorn)
     const stacks = num(st.stacks, 1);

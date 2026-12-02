@@ -843,8 +843,15 @@
     const lh = fs * 1.22, bw = tw + pad * 2, bh = e.lines.length * lh + pad * 1.4, tail = 9 * zs;
     const W = num(view.width, 800), H = num(view.height, 600), m = 6;
     const bx = clamp(head.x - bw / 2, m, Math.max(m, W - m - bw));
-    const by = clamp(head.y - tail - bh, m, Math.max(m, H - m - bh - tail));
-    return { head: head, bx: bx, by: by, bw: bw, bh: bh, tail: tail, zs: zs, fs: fs, lh: lh, pad: pad, W: W, H: H };
+    // a HUD panel above the speaker (the objective banner, the round box) must not hide the bubble: sit just under it
+    let minY = m;
+    const av = view.avoid || [];
+    for (let i = 0; i < av.length; i++) {
+      const r = av[i];
+      if (r.y1 <= head.y - tail - 2 && r.y0 < H * 0.4 && bx < r.x1 && bx + bw > r.x0) minY = Math.max(minY, r.y1 + 3);
+    }
+    const by = clamp(head.y - tail - bh, minY, Math.max(minY, H - m - bh - tail));
+    return { head: head, bx: bx, by: by, bw: bw, bh: bh, tail: tail, zs: zs, fs: fs, lh: lh, pad: pad, W: W, H: H, minY: minY };
   }
 
   /**
@@ -866,7 +873,7 @@
         }
         if (!hit) break;
         const up = hit.by - gap - g.bh;
-        if (up >= 6) g.by = up;
+        if (up >= g.minY) g.by = up;
         else g.bx = clamp(hit.bx + hit.bw + gap, 6, Math.max(6, g.W - 6 - g.bw)); // no room above: step aside
       }
       e._geom = g; e._geomAt = view.t;
@@ -2376,6 +2383,11 @@
       return addFloat(Object.assign({}, opts, { unit: unit, at: unit ? null : target, text: text }));
     },
     bark: function (unit, text, dur) { return unit && text ? addBark(unit, text, dur) : null; },
+    /** The bubbles laid out in the last frame (screen px): [{ unitId, bx, by, bw, bh }]. */
+    barkBoxes: function () {
+      return effects.filter(function (e) { return e.barkOf !== undefined && !e.dead && e._geom; })
+        .map(function (e) { return { unitId: e.barkOf, bx: e._geom.bx, by: e._geom.by, bw: e._geom.bw, bh: e._geom.bh }; });
+    },
     /** v2 hosted moments by marker type (see the header): { initiative: { start(evt) → ms, wants?(evt) → bool } }; V3
      *  adds `cameo` (blocking cameo styles: entrance, swoop, shadow). */
     moments: moments,

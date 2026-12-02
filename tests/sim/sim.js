@@ -47,8 +47,12 @@
  * per fight realized and of it to self / to others / to summons, the overheal (asked minus gained, share of asked), the
  * same by fight kind (regular / elite / mini / boss: per fight of that kind the hero started), and for the item-gated
  * labels (WORN: the Loyalty Card, the Jar of Tears, Canned Laughter, the Snail Mucin Serum, the Fireproof Dog Bed,
- * h19, the Winter Coat (Built In) and, h21, the Robe With a Biscuit Pocket and the Moth-Eaten Guild Coat) the fights the
+ * h19, the Winter Coat (Built In), h21, the Robe With a Biscuit Pocket and the Moth-Eaten Guild Coat and, h23, the Silk
+ * Waistcoat of Unlimited Confidence and Marshmallow on a Stick) the fights the
  * hero started wearing the item, with fires and HP per worn fight.
+ * Hero kit counters (h23, D18): "== hero kit counters" right after "== conditional heals": per hero of KIT_STATS (Deckard, Ra'el)
+ * that started a fight, the means per fight of every number DD.<Hero>.stats(cs) returns, derived rates, and by kind; raw=1 adds
+ * R kit.<id>.<field> / .fights / .with.<field> / .by2 / .has2 / .k.<kind>.* (docs/notes/h23-simkit.md).
  * Stalls (balance audit, audit-4): a fight that hits the round cap is a STALL, neither a win nor a loss. timeout= only
  * decides how the run goes on; every win rate (encounters, fight kinds, bosses, lanes, the campaign, hero shares) leaves
  * stalls out of both sides, and the "== stalls" section lists each one. A run is a stalled run when its result hangs on a
@@ -146,6 +150,8 @@
       groups: {}, fallenAt: {},
       // conditional-healing lift (E3): per opts.via label (LB)
       lifts: {},
+      // h23 (D18): per hero id, the kit counters of the fights the hero started (recordKit)
+      kit: {},
     };
   }
   let G = newTally();
@@ -184,11 +190,14 @@
   // three amplifiers that keep their old bonus over the passive's heal)
   // h19: Phat Gus's Winter Coat (Built In) adds to his stress eating (addendum-gus §12; an unknown item is never worn, so
   // the entry is inert until gus.js registers it)
+  // h23 (plan D6, wave 0): Deckard's Silk Waistcoat of Unlimited Confidence adds 2 to his Dread Dividend and Ra'el's Marshmallow
+  // on a Stick 2 to his Marshmallow Break (addendum-deckard §7, addendum-rael §8; ids registered by the hero owners, keyed: harmless before)
   // h21 (plan D6, wave 0): Priscilla's Robe With a Biscuit Pocket adds 3 to her biscuit and Master Dorkhai's Moth-Eaten
   // Guild Coat 2 to his Admin Fee (addendum-priscilla §11, addendum-dorkhai §11); both items registered (h21 integrator, verified)
   const WORN = { 'lift:zarathor': 'zar_loyalty_card', 'lift:syllamin': 'syl_tear_jar', 'lift:hjalmar': 'hja_canned_laughter',
     'lift:benedick': 'ben_mucin_serum', 'lift:pebbles': 'peb_dog_bed', 'lift:gus': 'gus_winter_coat',
-    'lift:priscilla': 'pri_biscuit_robe', 'lift:dorkhai': 'dor_guild_coat' };
+    'lift:priscilla': 'pri_biscuit_robe', 'lift:dorkhai': 'dor_guild_coat',
+    'lift:deckard': 'dec_waistcoat', 'lift:rael': 'rae_marshmallow' };
   /** A label's tally: calls (0-HP ones too), HP realized, to self / others / summons / foes, overheal, by fight kind, worn. */
   function LB(label) {
     return G.lifts[label] || (G.lifts[label] = { hero: null, calls: 0, hp: 0, self: 0, others: 0, summons: 0, foes: 0, over: 0, k: {}, worn: { calls: 0, hp: 0 } });
@@ -727,6 +736,53 @@
     try { return mod.stats(cs) || null; } catch (e) { G.errors.push('stats of lane ' + lane + ' threw: ' + e); return null; }
   }
 
+  // ---- h23 (D18): a hero's kit counters (DD.Deckard.stats(cs) / DD.Rael.stats(cs); extra fields are read generically) ------
+  const KIT_STATS = {
+    deckard: { mod: 'Deckard', cols: [['turns', 'turns'], ['formEntries', 'form entries'], ['formTurns', 'form turns'], ['fearApplied', 'fear applied'], ['flinches', 'flinches'],
+      ['halvedHits', 'halved hits'], ['halvedSaved', 'HP saved by halving'], ['formDmg', 'form damage'], ['takenSaved', 'taken saved'], ['charms', 'charms'], ['trades', 'trades'],
+      ['examples', 'examples'], ['exampleBonusHits', 'example bonus hits'], ['divFires', 'Dividend fires'], ['divHp', 'Dividend HP'], ['allyHarm', 'ALLY HARM']] },
+    rael: { mod: 'Rael', cols: [['turns', 'turns'], ['conjures', 'orbs conjured'], ['orbTurns', 'orb turns'], ['orbDeaths', 'orb deaths'], ['orbRoundsAlive', 'orb rounds alive'],
+      ['scorchUses', 'Scorch uses'], ['scorchHits', 'Scorch hits'], ['scorchDmg', 'orb damage'], ['raelDmg', 'Ra\'el damage'], ['burnJumps', 'burn jumps'], ['jumpBurn', 'jump burn'],
+      ['marshFires', 'Marshmallow fires'], ['marshHp', 'Marshmallow HP'], ['wildfireTiles', 'Wildfire tiles'], ['wildfireBurns', 'Wildfire burns'], ['allyHarm', 'ALLY HARM'],
+      ['pebExchanges', 'Pebbles exchanges']] },
+  };
+  // fields that are not sums over a fight: firstConjureRound (the round of the first orb, 0 = none) only feeds the "by round 2" count
+  const KIT_FIRST = 'firstConjureRound';
+  // per-fight facts counted as "fights with field > 0" (the section's derived rates and the raw with.<field> keys)
+  const KIT_WITH = ['formEntries', 'conjures', 'allyHarm'];
+  const KIT_RESERVED = { fights: 1, with: 1, k: 1, by2: 1, has2: 1 };
+  function kitRow() { return { fights: 0, f: {}, w: {}, by2: 0, has2: 0 }; }
+  /** One fight's counters of a hero that started it (all fights, and under its kind). Exposed as DD_SIM.recordKit. */
+  function recordKit(id, st, kind) {
+    if (!st || typeof st !== 'object') return;
+    const x = G.kit[id] || (G.kit[id] = Object.assign(kitRow(), { k: {} }));
+    const kk = kind || '?';
+    const y = x.k[kk] || (x.k[kk] = kitRow());
+    [x, y].forEach(function (z) {
+      z.fights++;
+      Object.keys(st).forEach(function (f) {
+        const v = st[f];
+        if (typeof v !== 'number' || !isFinite(v) || KIT_RESERVED[f]) return;
+        if (f === KIT_FIRST) return;
+        inc(z.f, f, v);
+        if (v > 0 && KIT_WITH.indexOf(f) >= 0) inc(z.w, f);
+      });
+      if (typeof st[KIT_FIRST] === 'number') { z.has2++; if (st[KIT_FIRST] >= 1 && st[KIT_FIRST] <= 2) z.by2++; }
+    });
+  }
+  /** The kit counters of every started hero that has a stats function (a throw goes to G.errors, never aborts the fight). */
+  function readKits(cs, heroes, kind) {
+    const seen = {};
+    (heroes || []).forEach(function (u) {
+      const spec = u && KIT_STATS[u.defId];
+      if (!spec || seen[u.defId]) return;
+      seen[u.defId] = 1;
+      const mod = DD[spec.mod];
+      if (!mod || typeof mod.stats !== 'function') return;
+      try { recordKit(u.defId, mod.stats(cs), kind); } catch (e) { G.errors.push('stats of kit ' + u.defId + ' threw: ' + e); }
+    });
+  }
+
   function fight() {
     const cs = DD.Combat.state;
     const s = S();
@@ -804,6 +860,7 @@
       try { recordQuests(DD.Quests.report(cs), kind); } catch (e) { G.errors.push('DD.Quests.report threw: ' + e); }
     }
     started(heroes0, kind);
+    readKits(cs, heroes0, kind);   // h23 (D18): the kit counters of the heroes that started this (real) fight
     // heal pass: who ended a fight the party did not lose down (a scar, or a death at the third), and permanent deaths
     if (outcome !== 'loss') heroes1.forEach(function (u) { if (u.downed || u.dead) H(u.defId).endDown++; });
     const rs = S();
@@ -1274,6 +1331,7 @@
         (srcs ? '\n' + ''.padEnd(13) + 'top non-ally sources (column:channel:id per fight): ' + srcs : ''));
     });
     liftLines();
+    kitLines();
     questLines();
     // the run-win share and the act-(L-1) share with intervals and the ratio to the median
     const prev = FINAL - 1;
@@ -1345,6 +1403,55 @@
       out.push(line);
     });
   }
+  // ---- h23 hero kit counters (D18) ---------------------------------------------------------------------------------------
+  /** The derived rates of one hero's tally row (all fights or one kind): an array of "label value" strings. */
+  function kitDerived(id, x) {
+    const n = x.fights, f = function (k) { return x.f[k] || 0; }, w = function (k) { return x.w[k] || 0; };
+    const per = function (a, b) { return b ? r2(a / b) : '-'; };
+    const gate = w('allyHarm') ? ' (MUST BE 0)' : '';
+    if (id === 'deckard') {
+      return ['form entry rate ' + pct(w('formEntries'), n) + ' of fights', 'form uptime ' + pct(f('formTurns'), f('turns')) + ' of his turns',
+        'fear applied per form ' + per(f('fearApplied'), f('formEntries')), 'flinches a fight ' + per(f('flinches'), n),
+        'fights with allyHarm > 0: ' + w('allyHarm') + gate];
+    }
+    if (id === 'rael') {
+      return ['fights with an orb ' + pct(w('conjures'), n),
+        x.has2 ? 'orb conjured by round 2 ' + pct(x.by2, x.has2) + ' of fights' : 'orbs conjured a fight ' + per(f('conjures'), n),
+        'orb survival rounds ' + per(f('orbRoundsAlive'), f('conjures')), 'Scorch hits per use ' + per(f('scorchHits'), f('scorchUses')),
+        'orb share of his damage ' + pct(f('scorchDmg'), f('scorchDmg') + f('raelDmg')),
+        'burn jumps a fight ' + per(f('burnJumps'), n), 'Marshmallow fires a fight ' + per(f('marshFires'), n),
+        'fights with allyHarm > 0: ' + w('allyHarm') + gate];
+    }
+    return ['fights with allyHarm > 0: ' + w('allyHarm') + gate];
+  }
+  /** "== hero kit counters": per hero id of KIT_STATS that started a fight with a stats function (none otherwise). */
+  function kitLines() {
+    const ids = Object.keys(KIT_STATS).filter(function (id) { return G.kit[id] && G.kit[id].fights; });
+    out.push('\n== hero kit counters (per hero, per fight that hero started · DD.<Hero>.stats(cs); by kind: regular / elite / mini / boss rows when a kind has n >= 20)' + (ids.length ? '' : ': none'));
+    ids.forEach(function (id) {
+      const x = G.kit[id], spec = KIT_STATS[id], n = Math.max(1, x.fights);
+      const named = {};
+      const cells = spec.cols.filter(function (c) { named[c[0]] = 1; return x.f[c[0]] !== undefined; }).map(function (c) { return c[1] + ' ' + r2(x.f[c[0]] / n); });
+      Object.keys(x.f).sort().filter(function (k) { return !named[k]; }).forEach(function (k) { cells.push(k + ' ' + r2(x.f[k] / n)); });
+      out.push('  ' + id.padEnd(9) + ' fights ' + String(x.fights).padStart(4) + ' · per fight: ' + (cells.length ? cells.join(' · ') : '(no numeric fields)'));
+      out.push(''.padEnd(13) + 'rates: ' + kitDerived(id, x).join(' · '));
+      KIND_COLS.forEach(function (c) {
+        const y = x.k[c[0]];
+        if (y && y.fights >= 20) out.push(''.padEnd(13) + (c[1] + ' (n ' + y.fights + ')').padEnd(18) + kitDerived(id, y).join(' · '));
+      });
+    });
+  }
+  /** raw=1: R kit.<id>.<field> (sums), kit.<id>.fights, kit.<id>.with.<field>, kit.<id>.by2 / has2, kit.<id>.k.<kind>.* (the same). */
+  function kitRaw(emit) {
+    const flat = function (z) { return Object.assign({}, z.f, { fights: z.fights, with: z.w, by2: z.by2, has2: z.has2 }); };
+    Object.keys(G.kit).forEach(function (id) {
+      const x = G.kit[id], o = flat(x);
+      o.k = {};
+      Object.keys(x.k).forEach(function (kk) { o.k[kk] = flat(x.k[kk]); });
+      emit('kit.' + id, o);
+    });
+  }
+
   // ---- h21 quests (S1; addendum-quests §11): DD.Quests.report(cs) of every fight ----------------------------------------
   const QST_STATUSES = ['done', 'failed', 'expired', 'void', 'withdrawn', 'over'];
   /** The page's quest tallies (made on first use; reset() starts a fresh G, so a fresh one). */
@@ -1479,6 +1586,7 @@
     // E3: per label (heal.<label>.calls / hp / self / others / summons / foes / over, .k.<kind>.*, .worn.calls / hp); the
     // denominators are the label's hero's hero.<id>.fights, .fk.<kind> and .worn.<item>
     Object.keys(G.lifts).forEach(function (k) { emit('heal.' + k, G.lifts[k]); });
+    kitRaw(emit);   // h23 (D18): kit.<id>.<field>, kit.<id>.fights, kit.<id>.with.*, kit.<id>.k.<kind>.*
     questRaw(emit);   // h21 (S1): qst.<kind>.<fightKind>.*, qst.hero.<defId>.*, qst.x.<owner>.*
     Object.keys(G.groups).forEach(function (k) {
       const g = G.groups[k];
@@ -1507,6 +1615,7 @@
     fightOutcome: fightOutcome, runOutcome: runOutcome, recordFight: recordFight, finishRun: finishRun,
     replaceIdx: replaceIdx, isShapeshift: isShapeshift, warns: warns, isProtected: isProtected, LANE_STATS: LANE_STATS, wantsBribe: wantsBribe,
     ledgerHeal: ledgerHeal, rcvColumn: rcvColumn, groupsOf: groupsOf, started: started, WORN: WORN,
+    KIT_STATS: KIT_STATS, recordKit: recordKit, readKits: readKits,   // h23 (D18): the hero kit counters
     recordQuests: recordQuests,   // h21 (S1): one fight's DD.Quests.report into the "== quests" tallies
     reset: function () { FINAL = DD.finalAct(); G = newTally(); return G; }, tally: function () { return G; },
     startRun: function (party) { G.runs++; G.actEnter[1]++; (party || []).forEach(function (id) { H(id).runs++; }); },

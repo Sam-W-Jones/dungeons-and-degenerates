@@ -816,3 +816,26 @@ With both hero files landed the real page has 22 REAL cards, so no stand-in harn
 
 ### Requests
 - js/engine/quests.js (Q5): head marks stack with HEAD_GAP = 20 but are drawn at MARK_SCALE 1.6, so two marks on a large unit overlap; raise HEAD_GAP to about 28 (the renderer does not draw them).
+
+## h23 (H23-SEATS: the lists that order, fit and seat Deckard and Ra'el)
+READY: h23 seats
+
+- `UI.HERO_ORDER`: `'deckard', 'rael'` inserted after `'dorkhai'`, before `'benedick'` (the user's order); 24 ids. ui_tests: `H23_HEROES`,
+  the h21 order assert REWRITTEN on purpose (it pinned "Dorkhai is the hero just before Benedick"; now Dorkhai is the end of
+  the h21 pair and a new h23 assert says Deckard and Ra'el follow him and Benedick is still last). A loud change, not a bug.
+- 24-card proof (plan D15): NO CSS or JS layout change. The fit suite's pad loop now runs up to 24 (23 = 6, 6, 6, 5; 24 = 6, 6, 6, 6
+  in `.sixes`, SIXES = [21..24]), proving party select, the Hall (`.crowd` 4 x 6 = 24 seats, exactly full) and the tavern recruit
+  list (20 = 5 rows x 4) with the registry's worst-case clone (Betty's 46-character role, clamped) at 1024x640, 1280x720, 1600x900 and
+  1920x1080: 172 assertions green, no scrolling, nothing clipped. Comment-only edits in party_select.js, hall.js, css/style.css.
+  Re-check if a builder lengthens a name, epithet, race, class or role (the clone reads the registry, so the suite does it).
+- No 25 in the proven counts: **a 25th hero is the next layout job** (the Hall's six rows and `.sixes` 6 x 4 are full at 24).
+- Shots: party select, Hall and title at the four sizes (debug=1), read; the real 24 were not registered at that point, so the
+  proof of 23 and 24 cards is the padded suite.
+
+### Requests
+- none.
+
+## Review (h23)
+
+Party select with the 24 real cards read at 1024x640 and 1920x1080 (and 1280x720 shot): exactly full 6x4, details panel inside,
+Deckard and Ra'el between Master Dorkhai and Benedick, Benedick last, nothing clipped. Hall Records tab reads "0 / 24" heroes.

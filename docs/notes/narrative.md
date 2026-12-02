@@ -870,3 +870,47 @@ passed to h21:balance as a watch item. **Full `bash tools/test.sh`: PASS — 150
 
 **For the integrator (DESIGN §6.1, not this cluster's file)**: the Priscilla bullet ends "her sidequest vs Master
 Dorkhai's quests"; the two-verbs wording is "her sidequests vs his jobs" (as the "Quests (h21)" bullet says).
+
+## h23 - heroes 23-24: Deckard and Ra'el (H23-VOICE, Nov 29)
+
+READY: h23 voice pools
+
+Every per-hero line other files carry for the two, from day one (they land before the hero files; the coverage loops read
+`DD.defs.heroes`). Copied verbatim from addendum-deckard section 17 and addendum-rael sections 14.4 and 15.
+- `svammiel_lines.js`: `HEROES.deckard` / `HEROES.rael` (roast x6, back x3, react x1). Each roast names exactly its hero; no line names
+  Pebbles with Ra'el. Svammiel keeps (Deckard) haunted house, second page, patron, pyramid, "trust me", shadow; (Ra'el) hypocrite,
+  dungeon, lights, fire brigade, reset button, matches, centuries, marshmallows.
+- `bosses/svammiel.js` `barks.named`: "Deckard, do smile. It makes the chains look friendly." and "Ra'el! Everything burns. Eventually, so will you."
+  (exact-line asserts in `boss_svammiel.js`).
+- `bosses/goats.js`: DISS x4 / CLOSE x2 / BACK x2 each; one BANTER each (`hero: 'deckard'` / `'rael'`, no name that is not the gate hero).
+  The goats keep (Deckard) the rumour, the hostage show, the hair, the second win, the bows; (Ra'el) hay, barn, bear, flame-out, the little sun.
+  `SPLIT.deckard` / `SPLIT.rael` in `boss_goats.js` pin one owner per joke.
+- `events.js`: `ev_dec_reasonable_offer` (A Very Reasonable Offer) and `ev_rae_controlled_burn` (A Controlled Burn), acts 1-3, weight 2, no
+  named level-up. Ra'el's resolve text appends one Pebbles sentence when `api.heroIdx('pebbles') >= 0` (text only; the event never requires
+  Pebbles; the new narrative suite "h23 - Ra'el's controlled burn" pins that gold and HP are identical with and without him).
+- Optional named lines: Gardener (Ra'el), Galbraith (both), Coven's Granny Gristle (both), League (Skylla: Deckard; Warduke: Ra'el). Each id-keyed,
+  one hero, no Pebbles; NAMES / ROSTER maps and the gardener `heroWords` regex widened in the four boss suites.
+- `narrator.js`: no edit. Neither hero adds `hop`, `immovable`, `flying` or `consumableSlots` as a hero flag (per the addenda; the hero files are the
+  owners' to confirm), and the tips suite passes.
+- Tests: `svammiel_lines: h23 review` (Ra'el never with Pebbles in a villain line, no capital "Master", Deckard never afraid and never infernal,
+  his patron nameless, the split jokes stay with Svammiel), ROSTER / RESERVED / SVAM_JOKES, `narrative.js` HERO_EVENTS / HERO_NAMES /
+  H23_ONE_EVENT_HEROES / SPEC for both events.
+
+### Deviations
+- Galbraith's Ra'el line reads "A druid with a flame, Ra'el. I have notes, and they're flammable." (addendum: "Ra'el, a druid with a flame. ..."):
+  Svammiel's first roast opens "Ra'el! A druid", and the h19 review suite forbids a villain borrowing his opening three words.
+- Event resolve texts were not in the addendum for Deckard (only text, labels and hints): written to the hints. The 6-sentence event text of the
+  addendum became 5 by joining "Deckard steps up" and "He bows to the figure" (the narrative lint caps events at 5).
+- The CLOSE draft "Deckard bows. We bow back. Then we headbutt." and the BACK drafts were reshaped: the goats' pools rhyme as couplets, and BACK is
+  the hero's own voice (Deckard's two BACK lines are his, naming nobody).
+
+### Requests
+- None. The pronoun comment at events.js ~957 now names Deckard and Ra'el.
+
+## Review (h23)
+
+Read every new line (Svammiel roasts/backs/reacts, the two named barks, goat bars and banter, the optional villain lines, the two
+events) with both heroes registered. No fix needed in the voice files: Ra'el is written with the straight apostrophe everywhere, no
+capital "Master" about him, no villain line names Ra'el with Pebbles, no Deckard line reads as fear or infernal. Added regression:
+boss_svammiel "named" fight now plays the real named bark for Deckard and for Ra'el (the apostrophe name-word fix works on the real
+names). Full run: only the two failing sections that belong to the contract / integration owners (see the review report).

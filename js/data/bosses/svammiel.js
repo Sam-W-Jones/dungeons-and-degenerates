@@ -1354,7 +1354,7 @@
     const words = [];
     st.units.forEach(function (h) {
       if (h.kind !== 'hero' || h.dead) return;
-      String(h.name || '').split(/[^A-Za-z]+/).forEach(function (w) { if (w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The') words.push(w); });
+      String(h.name || '').split(/[^A-Za-z']+/).map(function (w) { return w.replace(/^'+|'+$/g, ''); }).forEach(function (w) { if (w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The') words.push(w); });
     });
     const lines = DD.Act.partyLines(BARKS.named).filter(function (l) { return words.some(function (w) { return new RegExp('\\b' + w + '\\b').test(l); }); });
     const text = quietPick(lines);
@@ -1875,7 +1875,9 @@
       'Stop bowing, Rasma! Just HIT me like a normal bull!', 'Biz, your spider is in my EAR! Get it OUT!',
       'Put DOWN the acorn, Phat Gus! That\'s MY floor\'s acorn!',
       // h21 (addendum-priscilla §20.2, addendum-dorkhai §20.2, verbatim)
-      'Drop the jar, Priscilla! SVAMMIEL is not a specimen!', 'No soliciting on MY floor, Master Dorkhai!'],
+      'Drop the jar, Priscilla! SVAMMIEL is not a specimen!', 'No soliciting on MY floor, Master Dorkhai!',
+      // h23 (addendum-deckard §17, addendum-rael §15, verbatim)
+      'Deckard, do smile. It makes the chains look friendly.', 'Ra\'el! Everything burns. Eventually, so will you.'],
   };
   DD.registerEnemy({ id: SVAM, name: 'Svammiel', act: 4, tier: 'boss', hp: N.hp, mov: N.mov, armor: N.armor, init: N.init, pronoun: 'he',
     shortName: 'Svammiel', tags: ['demon', 'boss', 'svammiel'], flags: { large: true },

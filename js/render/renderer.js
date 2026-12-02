@@ -3524,6 +3524,20 @@
     if (block > 0) shieldBadge(c, x + w + 8 * z, y + h / 2, Math.round(block), z);
   }
 
+  /** QA dk-3: a status colour as a chip edge that reads on the dark board (a velvet / indigo def colour is lifted to a pale tone). */
+  function chipEdge(col) {
+    const p = U.parseColor(col);
+    if (!p) return col;
+    const lum = (0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b) / 255;
+    if (lum >= 0.5) return col;
+    // same hue, pale and saturated (shading toward white only greys a dark violet)
+    const mx = Math.max(p.r, p.g, p.b), mn = Math.min(p.r, p.g, p.b), dl = mx - mn;
+    let h = 0;
+    if (dl > 0) h = mx === p.r ? ((p.g - p.b) / dl + 6) % 6 : mx === p.g ? (p.b - p.r) / dl + 2 : (p.r - p.g) / dl + 4;
+    const sat = dl > 8 ? 0.75 : 0.1, k = function (n) { const a = (n + h * 60 / 30) % 12; return 0.68 - sat * 0.32 * Math.max(-1, Math.min(a - 3, 9 - a, 1)); };
+    return 'rgb(' + Math.round(k(0) * 255) + ',' + Math.round(k(8) * 255) + ',' + Math.round(k(4) * 255) + ')';
+  }
+
   function statusRow(F, c, u, cx, y, z) {
     const sts = (u.statuses || []).filter(function (s) { return s && s.id; });
     if (!sts.length) return y;
@@ -3535,8 +3549,10 @@
       const st = sts[i], def = DD.getStatus ? DD.getStatus(st.id) : null;
       const col = (def && def.color) || (def && def.type === 'buff' ? '#5ad16a' : '#e2483c');
       c.beginPath(); roundRect(c, x - size / 2 - 1, cyy - size / 2 - 1, size + 2, size + 2, 3);
+      const edge = chipEdge(col), lifted = edge !== col;
       c.fillStyle = 'rgba(14,8,12,0.88)'; c.fill();
-      c.lineWidth = 1.2; c.strokeStyle = col; c.stroke();
+      if (lifted) { c.fillStyle = U.rgba(edge, 0.3); c.fill(); }
+      c.lineWidth = lifted ? 1.6 : 1.2; c.strokeStyle = edge; c.stroke();
       drawGlyph(c, (def && def.icon) || '❔', x, cyy, size * 0.8);
       // h19 (plan D9): a status def with showStacks prints its count from 1 (Rasma's last charge, Phat Gus's one acorn)
       if (st.stacks > (def && def.showStacks ? 0 : 1)) label(c, String(st.stacks), x + size * 0.42, cyy + size * 0.38, Math.max(7, Math.round(8 * z)), '#ffffff', { strokeWidth: 2.2 });
@@ -4864,11 +4880,14 @@
     // h21: Priscilla at the back by the chest, reading her master's note; Master Dorkhai on a log beside
     // Hjalmar's [1, 1], the ledger on his knee
     [4, 0], [0, 2],
+    // h23: Deckard alone at the edge of the light, in the dark back-left corner by the bush; Ra'el a step behind his
+    // dog Pebbles (at [5, 5])
+    [0, 1], [5, 6],
     [4, 6]];   // and Benedick on the path, still arriving
   // fallback when DD.UI is not loaded (same order as DD.UI.HERO_ORDER: the original ten, the newer six, h19's Rasma,
-  // Biz and Phat Gus, h21's Priscilla and Master Dorkhai, then V3's Benedick, who arrives last, obviously)
+  // Biz and Phat Gus, h21's Priscilla and Master Dorkhai, h23's Deckard and Ra'el, then V3's Benedick, who arrives last, obviously)
   const HERO_ORDER = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'buga', 'sparrow', 'slate', 'corelos',
-    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'benedick'];
+    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael', 'benedick'];
   let titleState = null, titleHeroKey = '';
   const titleBark = { at: 4, unitId: null, text: '', until: 0 };
   let stars = null;
@@ -5284,6 +5303,7 @@
     drawTeleBadges(F);
     view.widgets = {};
     (F.widgetBoxes || []).forEach(function (b) { view.widgets[b.id] = b; });
+    view.avoid = hudLayout(W, H).avoid; // HUD panel boxes (screen px): speech bubbles keep out from under them
     mark('widgets');
     callFx('drawWorld', view);
     drawForeground(F);

@@ -170,6 +170,18 @@
         t.ok(draw(e, 2.3) > 60, 'status visual: ' + id);
       });
       e.statuses = [];
+      // QA dk-3: a timed buff (showTurns: a form) glows on the ground under its bearer; the same buff without the flag does not
+      DD.registerStatus({ id: 'qa_form_glow', name: 'Qa Form', icon: '🌑', color: '#2b2142', type: 'buff', defaultTurns: 2, showTurns: true, desc: function () { return 'Test form.'; } });
+      DD.registerStatus({ id: 'qa_plain_buff', name: 'Qa Plain', icon: '✨', color: '#2b2142', type: 'buff', defaultTurns: 2, desc: function () { return 'Test buff.'; } });
+      e.statuses = [];
+      const bare = draw(e, 2.3);
+      e.statuses = [{ id: 'qa_plain_buff', stacks: 1, turns: 2 }];
+      const plain = draw(e, 2.3);
+      e.statuses = [{ id: 'qa_form_glow', stacks: 1, turns: 2 }];
+      const glowing = draw(e, 2.3);
+      t.eq(plain, bare, 'a buff without showTurns adds nothing under the unit');
+      t.ok(glowing > bare + 500, 'a form (buff + showTurns) paints a ground glow (' + glowing + ' vs ' + bare + ' px)');
+      e.statuses = [];
       delete h.vis; t.ok(draw(h) > 100, 'drawUnit tolerates a unit without vis');
     });
     t.eq(errorsSince(p0).length, 0, 'no swallowed errors');

@@ -219,13 +219,14 @@
   let heroNames = null;
   function heroNameTests() {
     const ids = Object.keys((DD.defs && DD.defs.heroes) || {});
-    if (heroNames && heroNames.n === ids.length) return heroNames.list;
+    const key = ids.join(',');
+    if (heroNames && heroNames.key === key) return heroNames.list;
     const list = [];
     ids.forEach(function (id) {
-      const words = String(DD.getHero(id).name || '').split(/[^A-Za-z]+/).filter(function (w) { return w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The'; });
+      const words = String(DD.getHero(id).name || '').split(/[^A-Za-z']+/).map(function (w) { return w.replace(/^'+|'+$/g, ''); }).filter(function (w) { return w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The'; });
       if (words.length) list.push({ id: id, re: new RegExp('\\b(' + words.join('|') + ')\\b') });
     });
-    heroNames = { n: ids.length, list: list };
+    heroNames = { key: key, list: list };
     return list;
   }
   /** The lines that name nobody missing from the fight (every line when there is no fight). */

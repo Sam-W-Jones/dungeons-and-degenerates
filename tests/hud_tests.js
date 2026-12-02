@@ -90,6 +90,9 @@
       t.ok(card.querySelector('.hud-hp .hh-text').textContent.indexOf('/') > 0, 'party card shows HP numbers');
       t.eq(card.querySelectorAll('.ap-pip.on').length, 3, 'the acting hero shows 3 AP pips');
       t.ok(card.classList.contains('cur') && /Your turn/i.test(card.querySelector('.hc-tag').textContent), 'its card glows and says "Your turn"');
+      // S1: the tag sits above its card, so the first card needs room under the round box or the tag is half hidden
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, partyBox = q('.hud-party').getBoundingClientRect(), tagTop = card.querySelector('.hc-tag').getBoundingClientRect().top;
+      t.ok(tagTop - partyBox.top >= 0.55 * rem, 'the "Your turn" tag has room under the party column top (the round box ends about 0.55rem below it): ' + Math.round(tagTop - partyBox.top) + 'px');
       const other = qa('.hud-card')[1];
       t.eq(other.querySelectorAll('.ap-pip').length, 0, 'a hero outside its turn shows no AP pips');
       t.ok(/Acts next/.test(other.querySelector('.hc-when').textContent), 'it says when it acts: ' + other.querySelector('.hc-when').textContent);

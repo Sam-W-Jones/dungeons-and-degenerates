@@ -216,6 +216,26 @@
         'You\'re not a boss. You\'re a complaint I haven\'t processed yet.'],
       react: 'A new boss? Fine. Somebody post a bounty.',
     },
+    // h23, heroes 23-24 (verbatim: .tmp/h23/addendum-deckard.md §17, addendum-rael.md §15). Joke split with the goats:
+    // Svammiel keeps haunted house, second page, patron, pyramid, "trust me", shadow; dungeon, lights, reset button,
+    // fire brigade, matches, centuries, marshmallows. Deckard is never afraid (his doubt is betrayal only); no line
+    // names Pebbles with Ra'el.
+    deckard: {
+      roast: ['Deckard, you smile like a man selling a haunted house.', 'Deckard offers deals. Nobody has ever read the second page.',
+        'Deckard, mate, a patron? Even your imaginary friend left.', 'Deckard\'s charm is a pyramid scheme made of eyelashes.',
+        'Deckard says "trust me" the way a cat says "it fell".', 'Deckard, even your shadow checks the exits.'],
+      back: ['Oh, you\'re good. May I borrow you? Permanently.', 'Such confidence. I do so admire a fragile thing.',
+        'My patron says you aren\'t worth the breath. Rude, but fair.'],
+      react: 'A betrayal! Finally, someone else is doing it.',
+    },
+    rael: {
+      roast: ['Ra\'el! A druid who burns forests? Hypocrite? Specialist.', 'A controlled burn, Ra\'el? I\'ve seen how you control things.',
+        'Ra\'el, a flaming ball? I have a dungeon full of those. Lights.', 'Nobody calls the fire brigade on you, Ra\'el. They\'re scared.',
+        'A reset button, Ra\'el? Press it. I\'ll be right back.', 'Centuries old, Ra\'el, and still playing with matches. Adorable.'],
+      back: ['I\'ve watched forests burn. You\'re not the main event.', 'Press the reset button, demon. See what starts over.',
+        'It\'s a controlled burn. You\'re just standing in it.'],
+      react: 'Another hero. Fine. I\'ll bring marshmallows.',
+    },
   };
 
   // ---- the twist (plan §2.1, §5.1): exactly the user's words -------------------------------------------------------

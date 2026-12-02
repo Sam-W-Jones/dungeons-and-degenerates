@@ -1414,6 +1414,8 @@
   // h21 (plan D2): the 21st and 22nd, Priscilla and Master Dorkhai in the user's order, right after h19's three and
   // still before Benedick
   const H21_HEROES = ['priscilla', 'dorkhai'];
+  // h23 (plan D2): the 23rd and 24th, Deckard and Ra'el in the user's order, right after Master Dorkhai and still before Benedick
+  const H23_HEROES = ['deckard', 'rael'];
   const SIZES = [[1024, 640], [1280, 720], [1600, 900], [1920, 1080]];
 
   /**
@@ -1503,8 +1505,13 @@
       'h19: Rasma, Biz and Phat Gus join after the v2 six, in the user\'s order, before Benedick (' + h19At.join(', ') + ')');
     // h21 (plan D2): Priscilla and Master Dorkhai, in the user's order, right after h19's three and before Benedick
     const h21At = H21_HEROES.map(function (id) { return UI.HERO_ORDER.indexOf(id); });
-    t.ok(h21At.every(function (i, k) { return i === h19At[h19At.length - 1] + 1 + k; }) && h21At[h21At.length - 1] === UI.HERO_ORDER.indexOf('benedick') - 1,
-      'h21: Priscilla and Master Dorkhai join right after Rasma, Biz and Phat Gus, in the user\'s order, just before Benedick (' + h21At.join(', ') + ')');
+    t.ok(h21At.every(function (i, k) { return i === h19At[h19At.length - 1] + 1 + k; }) && h21At[h21At.length - 1] === UI.HERO_ORDER.indexOf('dorkhai'),
+      'h21: Priscilla and Master Dorkhai join right after Rasma, Biz and Phat Gus, in the user\'s order (' + h21At.join(', ') + ')');
+    // h23 (plan D2): a LOUD change, not a bug - Master Dorkhai is no longer the hero just before Benedick: Deckard and
+    // Ra'el sit right after him, in the user's order, and Benedick is still last
+    const h23At = H23_HEROES.map(function (id) { return UI.HERO_ORDER.indexOf(id); });
+    t.ok(h23At.every(function (i, k) { return i === UI.HERO_ORDER.indexOf('dorkhai') + 1 + k; }) && h23At[h23At.length - 1] === UI.HERO_ORDER.indexOf('benedick') - 1 && UI.HERO_ORDER[UI.HERO_ORDER.length - 1] === 'benedick',
+      'h23: Deckard and Ra\'el join right after Master Dorkhai, in the user\'s order, just before Benedick, who is still last (' + h23At.join(', ') + ')');
     // the registered real heroes, in the display order (an id in HERO_ORDER that is not registered is ignored)
     const real = UI.HERO_ORDER.filter(function (id) { return !!DD.getHero(id); });
     const registered = Object.keys(DD.defs.heroes).filter(function (id) { return id.indexOf('test_') !== 0; });
@@ -1614,10 +1621,10 @@
         // V3 (plan §4.12): the registered roster, then (padded with cloned worst-case cards) every count up to 21. h19
         // (plan §1.3): 18 and 19 while Rasma, Biz and Phat Gus land one by one, 20 once all three have, and 21 for the
         // next hero after them, so the CSS is proven before they register. h21 (plan D15): 21 and 22 while Priscilla
-        // and Master Dorkhai land, and 23 for headroom, all in the `.sixes` grid (6 × 4 at every width)
+        // and Master Dorkhai land, h23: 23 (6, 6, 6, 5) and 24 (6, 6, 6, 6, exactly full) padded, all in the `.sixes` grid (6 × 4 at every width). No 25: a 25th hero is the next layout job
         const real = heroN();
         const counts = [real];
-        for (let n = Math.max(real + 1, 17); n <= 23; n++) counts.push(n);
+        for (let n = Math.max(real + 1, 17); n <= 24; n++) counts.push(n);
         for (let c = 0; c < counts.length; c++) {
           const pad = counts[c] > real ? padHeroes(W, counts[c]) : [];
           try {
@@ -2784,6 +2791,17 @@
     if (enemy) t.eq(UI.skillInfo(enemy.id, 1).target, 'an enemy', enemy.id + ': "an enemy"');
     const empty = Object.keys(DD.defs.skills).map(function (k) { return DD.defs.skills[k]; }).filter(function (d) { return d && d.target && d.target.type === 'tile' && d.target.filter === 'empty'; })[0];
     if (empty) t.eq(UI.skillInfo(empty.id, 1).target, 'an empty tile', empty.id + ': "an empty tile"');
+  });
+
+  T.suite('ui: QA dk-3 — a status chip with a dark def colour is lifted to a pale edge; a bright one is left alone', function (t) {
+    const UI = DD.UI;
+    DD.registerStatus({ id: 'qa_dark_chip', name: 'Qa Dark', icon: '🌑', color: '#2b2142', type: 'buff', defaultTurns: 2, desc: function () { return 'Dark.'; } });
+    DD.registerStatus({ id: 'qa_bright_chip', name: 'Qa Bright', icon: '☀', color: '#ffd24a', type: 'buff', defaultTurns: 2, desc: function () { return 'Bright.'; } });
+    const dark = UI.statusChip({ id: 'qa_dark_chip', stacks: 1, turns: 2 }), bright = UI.statusChip({ id: 'qa_bright_chip', stacks: 1, turns: 2 });
+    t.ok(dark.classList.contains('lifted') && !bright.classList.contains('lifted'), 'only the dark one is marked lifted');
+    const m = /--sc:\s*([^;]+)/.exec(dark.getAttribute('style') || '');
+    const c = m && DD.util.parseColor(m[1].trim());
+    t.ok(c && (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255 > 0.45, 'its edge colour is pale enough to read on the dark board: ' + (m && m[1]));
   });
 
   T.suite('ui: QA HERO-5 — a timed form that opts in (status def showTurns) shows its turns left on its chip; others show stacks only', function (t) {

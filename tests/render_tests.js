@@ -2134,6 +2134,35 @@
     }
   }, { tags: ['render'] });
 
+  T.suite('render: a speech bubble keeps out from under a HUD panel above its speaker (RAEL-3)', function (t) {
+    const r = R(), FXR = DD.FXRender;
+    const st = makeState(makeGrid(9, 9), [makeUnit('bk_a', 'hero', 4, 6), makeUnit('bk_b', 'hero', 5, 6)],
+      { order: [{ unitId: 'bk_a' }, { unitId: 'bk_b' }], current: 'bk_a' });
+    const cv = canvas(480, 360), savedMargins = r.hudMargins;
+    const draw = function () { return withState(st, function () { return r.renderTo(cv, { state: st, width: 480, height: 360 }); }); };
+    try {
+      FXR.clear();
+      FXR.bark(st.units[0], 'Meet the orb. Be nice to it.', 6000);
+      FXR.bark(st.units[1], 'A BALL! IS IT MY BALL?! BORK!', 6000);
+      r.hudMargins = null;
+      draw();
+      const free = FXR.barkBoxes();
+      t.eq(free.length, 2, 'two bubbles are laid out');
+      const top = Math.min(free[0].by, free[1].by), bottom = Math.max(free[0].by + free[0].bh, free[1].by + free[1].bh);
+      const y1 = top + (bottom - top) * 0.5;
+      r.hudMargins = function () { return { avoid: [{ x0: 0, y0: 0, x1: 480, y1: y1 }] }; };
+      draw();
+      const boxes = FXR.barkBoxes();
+      t.eq(boxes.length, 2, 'both bubbles still there');
+      boxes.forEach(function (b) { t.ok(b.by >= y1, 'the bubble of ' + b.unitId + ' sits under the panel (top ' + Math.round(b.by) + ' >= ' + Math.round(y1) + ')'); });
+      const o = boxes[0], p = boxes[1];
+      t.ok(o.bx + o.bw <= p.bx || p.bx + p.bw <= o.bx || o.by + o.bh <= p.by || p.by + p.bh <= o.by, 'and the two bubbles do not overlap');
+    } finally {
+      r.hudMargins = savedMargins;
+      FXR.clear();
+    }
+  }, { tags: ['render'] });
+
   T.suite('render: threat shading, one enemy\'s reach, the turn ring and AP only on the acting turn', function (t) {
     const r = R();
     const grid = makeGrid(9, 9);
@@ -3056,8 +3085,8 @@
     if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
     const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
     // h21: Priscilla and Master Dorkhai sit down after Phat Gus, before Benedick (their seats: the h21 suite below)
-    t.eq(O.slice(O.indexOf('pebbles')).join(','), 'pebbles,rasma,biz,gus,priscilla,dorkhai,benedick',
-      'the fallback order: Pebbles, then the user\'s order (Rasma, Biz, Phat Gus; h21: Priscilla, Master Dorkhai), then Benedick, last (obviously)');
+    t.eq(O.slice(O.indexOf('pebbles')).join(','), 'pebbles,rasma,biz,gus,priscilla,dorkhai,deckard,rael,benedick',
+      'the fallback order: Pebbles, then the user\'s order (Rasma, Biz, Phat Gus; h21: Priscilla, Master Dorkhai; h23: Deckard, Rael), then Benedick, last (obviously)');
     if (DD.UI && Array.isArray(DD.UI.HERO_ORDER)) t.eq(DD.UI.HERO_ORDER.join(','), O.join(','), 'the fallback order is UI.HERO_ORDER, id for id');
     t.ok(S.length >= O.length, 'a seat for every hero of the order (' + S.length + ' seats, ' + O.length + ' heroes)');
     const want = { rasma: [6, 2, 1], biz: [0, 4, 0], gus: [3, 0, 1], benedick: [4, 6, 0] };
@@ -3112,8 +3141,8 @@
     const r = R();
     if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
     const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
-    t.eq(O.slice(O.indexOf('gus')).join(','), 'gus,priscilla,dorkhai,benedick', 'the fallback order: Phat Gus, Priscilla, Master Dorkhai, then Benedick, last');
-    t.eq(O.length, 22, 'the fallback order lists the 22 heroes');
+    t.eq(O.slice(O.indexOf('gus')).join(','), 'gus,priscilla,dorkhai,deckard,rael,benedick', 'the fallback order: Phat Gus, Priscilla, Master Dorkhai (h23: Deckard, Rael), then Benedick, last');
+    t.eq(O.length, 24, 'the fallback order lists the 24 heroes');
     t.ok(S.length >= O.length, 'a seat for every hero of the order (' + S.length + ' seats, ' + O.length + ' heroes)');
     const want = { priscilla: [4, 0, 1], dorkhai: [0, 2, 1] };
     Object.keys(want).forEach(function (id) {
@@ -3161,6 +3190,73 @@
     t.eq(DD.problems.length, before, 'no problems logged while seating them');
     const back = seatMap(shot());
     ids.forEach(function (id) { if (kept[id]) t.eq(back[id], want[id][0] + ',' + want[id][1], id + ' back in the chair'); });
+  }, { tags: ['render'] });
+
+  // ---- h23 (H23-SEATS, plan D3): Deckard and Ra'el at the campfire, before Benedick -----------------------------------
+  T.suite('render: title campfire (h23) — Deckard [0, 1] alone at the edge of the light, Ra\'el [5, 6] a step behind Pebbles, Benedick still on the path; nobody moves while they register', function (t) {
+    const r = R();
+    if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
+    const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
+    t.eq(O.slice(O.indexOf('dorkhai')).join(','), 'dorkhai,deckard,rael,benedick', 'the fallback order: Master Dorkhai, Deckard, Ra\'el, then Benedick, last');
+    t.eq(O.length, 24, 'the fallback order lists the 24 heroes');
+    if (DD.UI && Array.isArray(DD.UI.HERO_ORDER)) t.eq(DD.UI.HERO_ORDER.join(','), O.join(','), 'the fallback order is UI.HERO_ORDER, id for id');
+    t.ok(S.length >= O.length, 'a seat for every hero of the order (' + S.length + ' seats, ' + O.length + ' heroes)');
+    const want = { deckard: [0, 1, 1], rael: [5, 6, 0] };
+    Object.keys(want).forEach(function (id) {
+      const s = S[O.indexOf(id)], w = want[id];
+      t.eq(s && s.join(','), w[0] + ',' + w[1], id + ': seat ' + O.indexOf(id) + ' is [' + w[0] + ', ' + w[1] + ']');
+      const tile = s && r.titleTile(s[0], s[1]);
+      t.ok(tile && tile.t === 'grass' && tile.h === w[2] && !tile.obj, id + ': grass, height ' + w[2] + ', nothing on it, not water, not the fire (' + JSON.stringify(tile) + ')');
+      t.ok(s && Math.max(Math.abs(s[0] - 3), Math.abs(s[1] - 3)) >= 2, id + ': out of the fire and its inner ring');
+    });
+    const dec = S[O.indexOf('deckard')], rae = S[O.indexOf('rael')], peb = S[O.indexOf('pebbles')];
+    t.ok(dec && dec[0] + dec[1] < 3, 'Deckard sits in the dark back corner, the farthest from the fire on screen (' + (dec && dec[0] + dec[1]) + ' < 3)');
+    t.ok(peb && rae && rae[0] === peb[0] && rae[1] === peb[1] + 1, 'Ra\'el sits directly south of Pebbles, his dog (' + (rae && rae.join(',')) + ' behind ' + (peb && peb.join(',')) + ')');
+    const keys = S.map(function (s) { return s.join(','); });
+    t.eq(keys.filter(function (k, i) { return keys.indexOf(k) !== i; }).length, 0, 'every seat is unique');
+    t.eq(O.indexOf('benedick'), O.length - 1, 'Benedick is still last');
+    t.eq(O.indexOf('benedick'), 23, 'Benedick is seat 23');
+    t.eq(S[O.indexOf('benedick')] && S[O.indexOf('benedick')].join(','), '4,6', 'Benedick\'s seat is still [4, 6] on the path');
+    // seats are keyed to the order index: the two registering (or not) moves nobody else. Without the real heroes the
+    // suite seats stand-ins under their ids (a copy of Hjalmar's def) and takes them away again
+    const UI = DD.UI;
+    const order = UI && Array.isArray(UI.HERO_ORDER) && UI.HERO_ORDER.length ? UI.HERO_ORDER : O;
+    const ids = ['deckard', 'rael'];
+    const shot = function () { r.invalidate(); const res = r.renderTo(canvas(640, 360), { scene: 'title', width: 640, height: 360 }); return (res && res.seats) || []; };
+    const seatMap = function (seats) { const m = {}; seats.forEach(function (s) { m[s.id] = s.x + ',' + s.y; }); return m; };
+    const kept = {};
+    ids.forEach(function (id) { kept[id] = DD.defs.heroes[id]; });
+    const base = DD.defs.heroes.hjalmar || DD.defs.heroes[Object.keys(DD.defs.heroes)[0]];
+    let withTwo, withoutTwo;
+    const before = DD.problems.length;
+    try {
+      ids.forEach(function (id) { if (!kept[id] && base) DD.defs.heroes[id] = Object.assign({}, base, { id: id }); });
+      withTwo = seatMap(shot());
+      ids.forEach(function (id) { delete DD.defs.heroes[id]; });
+      withoutTwo = seatMap(shot());
+    } finally {
+      ids.forEach(function (id) { if (kept[id]) DD.defs.heroes[id] = kept[id]; else delete DD.defs.heroes[id]; });
+      r.invalidate();
+    }
+    if (base) {
+      t.eq(withTwo.deckard, '0,1', 'Deckard sits at [0, 1]');
+      t.eq(withTwo.rael, '5,6', 'Ra\'el sits at [5, 6]');
+      t.ok(!('deckard' in withoutTwo) && !('rael' in withoutTwo), 'without them their chairs stay out of the picture');
+      const listed = Object.keys(withoutTwo).filter(function (id) { return order.indexOf(id) >= 0; });
+      const moved = listed.filter(function (id) { return withTwo[id] !== withoutTwo[id]; });
+      t.eq(moved.length, 0, 'every other hero of the order keeps the same seat whether or not the two have registered (' + listed.length + ' checked)' + (moved.length ? ': ' + moved.join(', ') : ''));
+      if (DD.defs.heroes.benedick) t.ok(withTwo.benedick === '4,6' && withoutTwo.benedick === '4,6', 'Benedick on the path either way');
+    }
+    t.eq(DD.problems.length, before, 'no problems logged while seating them');
+    const back = seatMap(shot());
+    ids.forEach(function (id) { if (kept[id]) t.eq(back[id], want[id][0] + ',' + want[id][1], id + ' back in the chair'); });
+    // every registered hero is seated, each on open ground, nobody in the flames, nobody twice
+    const all = shot();
+    const N = Object.keys(DD.defs.heroes).filter(function (id) { return id.indexOf('test_') !== 0 && order.indexOf(id) >= 0; }).length;
+    t.ok(all.length >= N, 'all ' + N + ' registered heroes of the order are seated (' + all.length + ' seats drawn)');
+    const at = all.map(function (s) { return s.x + ',' + s.y; });
+    t.eq(at.filter(function (k, i) { return at.indexOf(k) !== i; }).length, 0, 'no two heroes share a chair');
+    t.ok(all.every(function (s) { const tl = r.titleTile(s.x, s.y); return tl && tl.t !== 'water' && !tl.obj && !(s.x === 3 && s.y === 3); }), 'every seated hero is on open ground, not water, not the fire');
   }, { tags: ['render'] });
 
   // ---- V3 QA fixes (render-ui cluster) -------------------------------------------------------------------------------

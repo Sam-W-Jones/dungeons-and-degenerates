@@ -120,12 +120,42 @@ included); the QA fixers fix text (`core` owns this file's h21 quest sections, `
 | BAL (`h21:balance`, then `h21:audit`) | `js/data/balance.js`, `tests/balance_tests.js`, the **numbers and AutoPlay terms only** in `js/data/heroes/{priscilla,dorkhai}.js` (+ their suites' number asserts and sim bands), the `ROUNDS` constant in `js/engine/quests.js` (+ its pin in `tests/quests_tests.js`), DESIGN §5 quotes and the two briefs' numbers, `docs/notes/balance.md` ("h21 pass"); the auditor: the same files and the digest's numbers section |
 | QA (`qa:priscilla`, `qa:dorkhai`, `qa:quests`, `qa:screens`, `qa:voice`; then the fixers and `h21:gate`) | the lenses: `.tmp/h21/qa/<lens>/` only (findings go to the owners); the fixers `qa-fix:core`, `qa-fix:render-ui`, `qa-fix:content` by the plan's §2.6 clusters (never Ellaria's files or one of the 20 shipped heroes' files; never a balance number); the gate: any file for a blocker, `.tmp/h21/release-notes.md` |
 
+**h23 (heroes 23-24: Deckard and Ra'el; v3.5; plan `.tmp/h23/plan.md` §1, decisions §0.3 D1-D20; specs
+`.tmp/h23/addendum-{deckard,rael}.md`; the user's words and the correction `.tmp/h23/request.md`; the lead's contract
+`docs/notes/h23-contract.md`).** The v2, V3, h19 and h21 rows keep their files; h23 adds two hero owners and a sim-kit
+owner and grants named blocks inside other owners' files (the block, never the whole file: the rest stays its owner's).
+There is **no new engine piece (D4)**: both heroes are content (statuses, a summon, a surface, hooks that exist). None of
+the 22 shipped heroes' files changes (D12): the Ra'el-Pebbles lines live in `rael.js` (`DD.Rael.PEB`, the Hjalmar
+precedent in `dorkhai.js`). **Landing rule (D5)**: wave 0 lands the stubs, the manifests and every widening; H23-VOICE
+lands both heroes' pools, named lines and events from day one; H23-SEATS lands the order, the seats and the 24-card
+proof; the hero owners replace their stubs once voice and seats have returned; the integrator adds the ids to `ALL` /
+`REAL` **last** (an unregistered id in `ALL` silently skips the cross-content suite). **One writer at a time (D13)**:
+the contract pastes the DESIGN counts, pronouns and the two briefs and this table; hero owners write any change as a
+"DESIGN §6 brief (h23)" block in their notes; the integrator re-syncs both docs (DESIGN §6 / §6.1 / Sustain / reserved
+names; this file's §1 and the hero-count sentence); BAL updates number quotes; the QA fixers fix text (`content` owns
+DESIGN). **The name-word fix (D7)**: "Ra'el" keeps the apostrophe; the party filter's name words now split on
+`/[^A-Za-z']+/` and strip leading and trailing apostrophes (the named blocks below). A 25th hero is the next layout job
+(party select and the Hall are exactly full at 24).
+
+| h23 owner | Files (writes) |
+|---|---|
+| Lead: contract (wave 0, `h23:contract`; `h23:review-contract` owns the same files for its run) | this file (the h23 table, §3.1, the one hero-count sentence "all 24 available", the Notes line), `docs/DESIGN.md` (every hero count in §1-3 and the §6 intro, the §2 pronouns, the two §6 briefs after Master Dorkhai's, §6.1 overlaps, §6 reserved names, the Sustain paragraph, §11 hero events, the §5 note), `js/manifest.js`, `tests/manifest.js`, `tests/core_tests.js` (the h23 manifest twin), the empty valid stubs `js/data/heroes/{deckard,rael}.js`, `tests/content/hero_{deckard,rael}.js` and the note skeletons `docs/notes/hero-{deckard,rael}.md` (their owners replace all six), **named blocks (the name-word fix, D7)**: the `heroNameTests` words expression in `js/engine/actions.js` (~225), `js/ui/ui.js` (~899), the `namedBark` words in `js/data/bosses/svammiel.js` (~1357), the name-word helpers in `tests/content/svammiel_lines.js` (~116 and `nameRes`), `tests/content/boss_goats.js` (~126), `tests/content/boss_svammiel.js` (~140), `tests/content/kit.js` (~1826), `tests/content/narrative.js` (~2405), and the suite "engine: name words (h23)" in `tests/engine_tests.js`; **one-line widenings (D6)**: `tests/content/boss_svammiel.js` (`ROSTER22` → `ROSTER24` only), `tests/content/integration.js` (`PENDING_HEROES` and `CONSTRUCTS` only), `tests/content/svammiel_lines.js` and `tests/content/narrative.js` (`COUNT_WORDS` only), `tests/sim/sim.js` (`WORN` and the header's WORN sentence only), `docs/notes/h23-contract.md` |
+| H23-VOICE (`h23:voice`, wave 1) | in the game files, only the `deckard` and `rael` entries of: `js/data/svammiel_lines.js` (`HEROES.deckard` / `.rael`), `js/data/bosses/svammiel.js` (`barks.named`: the two lines), `js/data/bosses/goats.js` (the two heroes' `rap_diss_*` / `rap_close_*` / `rap_back_*`, optional BANTER one hero each), `js/data/events.js` (`ev_dec_reasonable_offer`, `ev_rae_controlled_burn`, the pronoun comment ~957), the optional one named line per hero in `js/data/bosses/{gardener,league,galbraith,coven}.js`; `js/data/narrator.js` (verify only); in their suites, only these lists and checks: `tests/content/svammiel_lines.js` (ROSTER, RESERVED, `SVAM_JOKES`, the review-suite twin; never the contract's `COUNT_WORDS` or name-word lines), `tests/content/narrative.js` (HERO_EVENTS, HERO_NAMES, `H23_ONE_EVENT_HEROES`, the SPEC checkers; never `COUNT_WORDS` or the name-word line), `tests/content/boss_goats.js` (ROSTER, `SPLIT`; never the name-word line), `tests/content/boss_svammiel.js` (the two exact named lines; never `ROSTER24` or the name-word line), `tests/content/boss_{gardener,league,galbraith,coven}.js` (NAMES maps; the gardener `heroWords` regex gains `Deckard` and `Ra'el`); `docs/notes/narrative.md` ("h23", the line `READY: h23 voice pools`) |
+| H23-SEATS (`h23:seats`, wave 1) | `js/ui/ui.js` (`UI.HERO_ORDER` only), `js/render/renderer.js` (`TITLE_SLOTS`, the fallback hero order), `tests/ui_tests.js` (`H23_HEROES`, the order asserts, the padding loop, the rewritten h21 order pin), `tests/render_tests.js` (the rewritten tail pins, an h23 seat suite), comment-only edits in `css/style.css`, `js/ui/screens/{party_select,hall}.js`, `docs/notes/ui-v2.md` ("h23", the line `READY: h23 seats`) and `docs/notes/render-world.md` ("h23") |
+| H23-SIMKIT (`h23:simkit`, wave 1, beside voice and seats) | `tests/sim/sim.js`: the `KIT_STATS` table, the guarded per-fight read of `DD.Deckard.stats(cs)` / `DD.Rael.stats(cs)`, the "== hero kit counters" section after "== conditional heals" and its raw `R kit.<id>.<field>` / `R kit.<id>.fights` lines ONLY; `docs/notes/h23-simkit.md` (new; the line `READY: h23 simkit`); scratch copies of the pooling scripts in `.tmp/h23/bal/scripts/` if a key must be added |
+| HERO-RAEL (`h23:hero-rael`, wave 2) | `js/data/heroes/rael.js`, `tests/content/hero_rael.js`, `docs/notes/hero-rael.md` (replace the stubs; spec `.tmp/h23/addendum-rael.md`; the flying orb summon, the Wildfire surface, the pair's lines `DD.Rael.PEB`, `DD.Rael.stats`), the scratch harness `.tmp/h23/harness/rael/` |
+| HERO-DECKARD (`h23:hero-deckard`, wave 2) | `js/data/heroes/deckard.js`, `tests/content/hero_deckard.js`, `docs/notes/hero-deckard.md` (replace the stubs; spec `.tmp/h23/addendum-deckard.md`; the Dread form as a buff on him and fear on foes, `DD.Deckard.stats`), the scratch harness `.tmp/h23/harness/deckard/` |
+| Reviewers (`review:deckard`, `review:rael`, `review:shared`) | for their run, the files of what they review: a hero's three files (+ harness); `review:shared` the voice, seats and simkit blocks above |
+| Integrator (`h23:integrate`) | `tests/content/integration.js` (`ALL` += the two last, `CONSTRUCTS` verified, `PENDING_HEROES = []`, the roster log, the determinism fourth party, the pair walk, the cross-hero suite), `tests/content/shared.js` (`REAL`, `HERO_PREFIX` + `dec|rae`), `tests/content/boss_svammiel.js` (`ROSTER24`: verify `===`), `tests/content/kit.js` (`OPT_OUT`: verify only), `tests/sim/sim.js` (everything but the simkit block: WORN verify, labels), `README.md` (the `**Version 3.5:**` line; no act-4 spoiler), `docs/DESIGN.md` (§6 / §6.1 / Sustain / reserved names re-synced), this file (§1 and the hero-count sentence only), `docs/notes/h23-digest.md` (new) |
+| BAL (`h23:balance`, then `h23:audit`) | `js/data/balance.js`, `tests/balance_tests.js`, the **numbers and AutoPlay terms only** in `js/data/heroes/{deckard,rael}.js` (+ their suites' number asserts and sim bands), DESIGN §5 quotes and the two briefs' numbers, `docs/notes/balance.md` ("h23 pass"); the auditor: the same files and the digest's numbers section |
+| QA (`qa:deckard`, `qa:rael`, `qa:screens`, `qa:voice`; then the fixers and `h23:gate`) | the lenses: `.tmp/h23/qa/<lens>/` only (findings go to the owners); the fixers `qa-fix:core`, `qa-fix:render-ui`, `qa-fix:content` by the plan's §2.6 clusters (never Ellaria's files or one of the 22 shipped heroes' files; never a balance number); the gate: any file for a blocker, `.tmp/h23/release-notes.md` |
+
 Notes/hand-offs: `docs/notes/<area>.md` (owned by that area). Never edit another area's files; if you need a change
 there, write it under **Requests** in your notes file (the lead integrates). `docs/notes/v2-digest.md` is the map of
 the whole v2 game (counts, kits, sims, open requests by owner); `docs/notes/v3-contract.md` lists the V3 contract and
 the lead's patches to the V3 plan; `docs/notes/h19-contract.md` lists the h19 contract (heroes 18-20), every owner's
 grant and the READY lines; `docs/notes/h21-contract.md` lists the h21 contract (heroes 21-22 and the quest piece), the
-decisions D1-D16, every owner's grant and the READY lines.
+decisions D1-D16, every owner's grant and the READY lines; `docs/notes/h23-contract.md` lists the h23 contract (heroes 23-24: Deckard and Ra'el), the decisions D1-D20, every owner's grant, the build-time checks and the READY lines.
 
 ## 2. Core (already implemented — read the source)
 
@@ -174,9 +204,9 @@ decisions D1-D16, every owner's grant and the READY lines.
   color: '#e25822',                                    // UI accent
   unlock: null,                                        // null = starter; { act: N } = unlocked by first clear of act N;
                                                        // { boss: enemyId } = unlocked the first time that boss is beaten.
-                                                       // v2: every hero is null (all 22 available: V3's Benedick,
-                                                       //   h19's Rasma, Biz and Phat Gus and h21's Priscilla and
-                                                       //   Master Dorkhai included; DESIGN §3). Counts
+                                                       // v2: every hero is null (all 24 available: V3's Benedick,
+                                                       //   h19's Rasma, Biz and Phat Gus, h21's Priscilla and
+                                                       //   Master Dorkhai and h23's Deckard and Ra'el included; DESIGN §3). Counts
                                                        //   of heroes are read from the registry (DD.defs.heroes),
                                                        //   never a literal
   stats: { hp: 24, ap: 3, mov: 4, armor: 0, init: 1 }, // level-1 base; init = v2 initiative modifier (−2..+4)
@@ -191,7 +221,7 @@ decisions D1-D16, every owner's grant and the READY lines.
                                                        //   "Slate is immovable: he can start a swap…"); heroes default to the
                                                        //   campaign's (she: Ellaria, Sparrow, Kiri; he: the rest), others 'it'.
                                                        //   Enemies and summons may set it too (h21: Priscilla sets 'she',
-                                                       //   Master Dorkhai 'he', plan D8)
+                                                       //   Master Dorkhai 'he', plan D8; h23: Deckard and Ra'el 'he', Ra'el's orb 'it')
   sprite: SpriteSpec,                                  // §3.11
   basic: 'zar_basic',                                  // skill id — always available, never socketed
   signature: 'zar_signature',                          // skill id — costs 100 Hype (skill.hype = 100), never socketed

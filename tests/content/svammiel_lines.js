@@ -25,6 +25,8 @@
     rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus',
     // h21 (plan D5): the same, for heroes 21-22
     priscilla: 'Priscilla', dorkhai: 'Master Dorkhai',
+    // h23: the same, for heroes 23-24 (the apostrophe is one word for the party filter)
+    deckard: 'Deckard', rael: 'Ra\'el',
   };
   const SHE_HEROES = ['ellaria', 'sparrow', 'kiri', 'priscilla'];   // h21: Priscilla is she/her (plan D6)
   // the plan's five doors (§2.2); the registry's lanes are added when their encounters are loaded
@@ -87,7 +89,14 @@
     'Goblin Lunchboxes', 'Flash-Frozen', 'Splinters of Something', 'Floor Samples', 'A Souvenir From the Big One', 'One Acorn (Squirrel-Sourced)',
     'Master Dorkhai', 'Old School', 'Dead or Alive', 'A Day\'s Work', 'Escort Mission', 'Pest Control', 'Sweeten the Deal', 'Morning Briefing',
     'Old Habits', 'You\'re Fired!', 'Seen It All Before', 'PAYDAY!', 'The Guild Pays', 'Admin Fee', 'Guild Seal', 'Wanted', 'On the Job',
-    'Under Escort', 'The Grandfather Clause', 'Moth-Eaten Guild Coat', 'The Good Pen', 'Employee of the Month'];
+    'Under Escort', 'The Grandfather Clause', 'Moth-Eaten Guild Coat', 'The Good Pen', 'Employee of the Month',
+    // h23: Deckard's and Ra'el's reserved names (addendum-deckard §16, addendum-rael §11)
+    'Deckard', 'Courtesy Bolt', 'Drop the Smile', 'Sweet Nothings', 'Fair Trade', 'Wicked Glamour', 'Fairy Lights', 'Darling', 'No Strings Attached',
+    'Make an Example', 'Gracious Exit', 'Lovely Hair', 'Honestly', 'Entirely Without Malice', 'Dread Form', 'Frightened', 'Dread Dividend',
+    'The Gentleman\'s Cane', 'Silk Waistcoat of Unlimited Confidence', 'The Very Nice Ring',
+    'Ra\'el', 'Strike a Match', 'Flaming Orb', 'Flaming Stick', 'Wildfire', 'Flashover', 'Fan the Flames', 'Backdraft', 'Cinder Step', 'Hot Potato',
+    'Heat Haze', 'Nature\'s Reset Button', 'Scorch', 'Controlled Burn', 'Marshmallow Break', 'Kindled', 'The Eternal Pilot Light',
+    'Flame-Retardant Robe (Allegedly)', 'Marshmallow on a Stick'];
   // the act-4 families (ids): Svammiel, the Gardener, the League, Galbraith, the Coven, the Rapping Goats
   const A4_ID = /^(svam|gard|lg|gal|cov|rap)_/;
   // the act-4 cast and their pronouns (plan §0.2): a sentence naming exactly one of them never uses the other gender
@@ -113,12 +122,14 @@
   function allHeroIds() { return Object.keys(ROSTER).concat(realIds().filter(function (id) { return !ROSTER[id]; })); }
   function nameOf(id) { const d = /^test_/.test(id) ? null : DD.getHero(id); return d && d.name ? d.name : ROSTER[id] || id; }
   /** The party filter's words for a name (actions.js heroNameTests): capitalised, 3+ letters, not "The". */
-  function wordsOf(name) { return String(name).split(/[^A-Za-z]+/).filter(function (w) { return w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The'; }); }
+  function wordsOf(name) { return String(name).split(/[^A-Za-z']+/).map(function (w) { return w.replace(/^'+|'+$/g, ''); }).filter(function (w) { return w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The'; }); }
   let NAME_RES = null;
   function nameRes() {
     const ids = allHeroIds();
     if (NAME_RES && NAME_RES.n === ids.length) return NAME_RES.list;
-    NAME_RES = { n: ids.length, list: ids.map(function (id) { return { id: id, re: new RegExp('\\b(' + wordsOf(nameOf(id)).join('|') + ')\\b') }; }) };
+    // h23: a name with no word (words.length 0) is skipped: an empty alternation \b()\b matches every line
+    NAME_RES = { n: ids.length, list: ids.map(function (id) { return { id: id, words: wordsOf(nameOf(id)) }; }).filter(function (h) { return h.words.length; })
+      .map(function (h) { return { id: h.id, re: new RegExp('\\b(' + h.words.join('|') + ')\\b') }; }) };
     return NAME_RES.list;
   }
   /** Hero ids a line names (case-sensitive, whole words: what DD.Act.partyLines sees). */
@@ -323,7 +334,7 @@
     t.eq(dups.join(' | '), '', 'no line appears in two svam_* pools');
     // no count of doors or heroes (they come from the registry)
     const counted = [];
-    cat.forEach(function (c) { pool(c.key).forEach(function (l) { if (/\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty-one|twenty-two|twenty) (?:mini-?bosses|doors|rooms|heroes|toys|favourites)\b|\b(?:three|four|five) down\b/i.test(l)) counted.push(c.key + ': "' + l + '"'); }); });
+    cat.forEach(function (c) { pool(c.key).forEach(function (l) { if (/\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty-one|twenty-two|twenty-three|twenty-four|twenty) (?:mini-?bosses|doors|rooms|heroes|toys|favourites)\b|\b(?:three|four|five) down\b/i.test(l)) counted.push(c.key + ': "' + l + '"'); }); });
     t.eq(counted.join(' | '), '', 'no count of doors or heroes');
   });
 
@@ -569,7 +580,10 @@
       gus: [/storage/i, /\brent\b/i],
       // h21 (addendum-priscilla §20.2, addendum-dorkhai §18)
       priscilla: [/gold star/i, /eat apprentices/i, /armies/i, /dignity/i, /bigger wizard/i, /what's in the jar/i],
-      dorkhai: [/post me as a quest/i, /survive/i, /notice board/i, /grey hair/i, /jurisdiction/i, /final one/i] };
+      dorkhai: [/post me as a quest/i, /survive/i, /notice board/i, /grey hair/i, /jurisdiction/i, /final one/i],
+      // h23 (addendum-deckard §17, addendum-rael §15): the jokes Svammiel keeps; the goats keep the rest
+      deckard: [/haunted house/i, /second page/i, /patron/i, /pyramid/i, /trust me/i, /shadow/i],
+      rael: [/hypocrite/i, /dungeon/i, /lights/i, /fire brigade/i, /reset button/i, /matches/i, /centuries/i, /marshmallow/i] };
     const opener = function (l) { return String(l).toLowerCase().replace(/[^a-z' ]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' '); };
     const named = [];
     const pairs = function (who, list) { (list || []).forEach(function (p) { named.push({ who: who, id: p[0], line: p[1] }); }); };
@@ -641,5 +655,71 @@
     // Svammiel's wings are graph paper (Wings (Graph Paper)): a line to his face asks for paper, never feathers
     texts.forEach(function (x) { if (/^svam_/.test(x.where)) t.ok(!/feather/i.test(x.line), x.where + ': Svammiel has no feathers: "' + x.line + '"'); });
     t.ok(texts.length >= 60, texts.length + ' lines for the two checked');
+  });
+
+  // ---- h23 review:shared (Nov 29): every line the shared files carry for Deckard and Ra'el -----------------------------
+  T.suite('svammiel_lines: h23 review — the shared lines for Deckard and Ra\'el: Ra\'el never with Pebbles, "master" lower-case, Deckard never afraid and never infernal, his patron nameless, one hero per line', function (t) {
+    const texts = [];
+    const add = function (where, l) { if (l) texts.push({ where: where, line: String(l) }); };
+    const IDS = ['deckard', 'rael'];
+    IDS.forEach(function (id) {
+      ['svam_hero_', 'svam_back_', 'svam_twist_react_', 'rap_diss_', 'rap_close_', 'rap_back_'].forEach(function (p) {
+        pool(p + id).forEach(function (l) { add(p + id, l); });
+      });
+    });
+    const sv = DD.getEnemy('svammiel');
+    ((sv && sv.barks && sv.barks.named) || []).forEach(function (l) { if (/Deckard|Ra'el/.test(l)) add('svammiel named', l); });
+    if (DD.Goats && DD.Goats.BANTER) DD.Goats.BANTER.forEach(function (b) { if (IDS.indexOf(b.hero) >= 0) b.lines.forEach(function (l) { add('goats banter ' + b.hero, l[1]); }); });
+    const named = function (who, list) { (list || []).forEach(function (p) { if (IDS.indexOf(p[0]) >= 0) add(who + ' on ' + p[0], p[1]); }); };
+    if (DD.Gardener) named('the Gardener', DD.Gardener.NAMED);
+    if (DD.Galbraith) named('Galbraith', DD.Galbraith.NAMED);
+    if (DD.Coven) Object.keys(DD.Coven.NAMED).forEach(function (k) { named(k, DD.Coven.NAMED[k]); });
+    if (DD.League) Object.keys(DD.League.NAMED).forEach(function (k) { named(k, DD.League.NAMED[k]); });
+    if (!pool('svam_hero_deckard').length) { t.skip('svammiel_lines.js not loaded'); return; }
+    const outsideFiles = texts.length;
+    // the two events (text, labels, hints and the outcome strings in resolve): Pebbles may appear in Ra'el's, the pair's own
+    const evTexts = [];
+    ['ev_dec_reasonable_offer', 'ev_rae_controlled_burn'].forEach(function (id) {
+      const ev = DD.getEvent ? DD.getEvent(id) : null;
+      if (!ev) return;
+      const adde = function (where, l) { if (l) evTexts.push({ where: where, line: String(l) }); };
+      adde(id + ' title', ev.title);
+      adde(id + ' text', ev.text);
+      ev.choices.forEach(function (c, i) {
+        adde(id + ' choice ' + i, c.label);
+        adde(id + ' hint ' + i, c.hint);
+        (String(c.resolve).match(/'(?:[^'\\]|\\.)*'/g) || []).forEach(function (q) { adde(id + ' outcome ' + i, q.slice(1, -1).replace(/\\'/g, '\'')); });
+      });
+    });
+    const all = texts.concat(evTexts);
+    const about = function (id) { return all.filter(function (x) { return id === 'deckard' ? /deckard|ev_dec/i.test(x.where) : /rael|ev_rae/i.test(x.where); }); };
+    // Ra'el is never named with Pebbles in a villain line (the pair's lines live in rael.js)
+    texts.forEach(function (x) { t.ok(!(/Ra'el/.test(x.line) && /Pebbles/.test(x.line)), x.where + ': never names Ra\'el and Pebbles together: "' + x.line + '"'); });
+    texts.forEach(function (x) { t.ok(!(/Deckard/.test(x.line) && /Ra'el/.test(x.line)), x.where + ': never names Deckard and Ra\'el together: "' + x.line + '"'); });
+    // Ra'el's only word for himself: lower-case "master" (a capital Master names Master Dorkhai for the party filter)
+    about('rael').forEach(function (x) {
+      t.ok(!/\bMaster\b/.test(x.line), x.where + ': no capital "Master": "' + x.line + '"');
+      t.ok(x.line.indexOf('’') < 0, x.where + ': straight apostrophes only: "' + x.line + '"');
+    });
+    // Deckard is never afraid (plan D17: the doubt is betrayal only) and never infernal (Corelos's lane); his patron is unnamed
+    about('deckard').forEach(function (x) {
+      t.ok(!/\b(?:afraid|scared|terrified|trembl\w*|cowers?|cowering|flees?|fled|dread(?:s|ed)? (?:of|him|the))\b/i.test(x.line), x.where + ': Deckard is never afraid: "' + x.line + '"');
+      t.ok(!/\b(?:contract|fine print|sign here|debt|clause|devil|infernal|hell)\b/i.test(x.line), x.where + ': fey, not infernal: "' + x.line + '"');
+      x.line.split(/(?<=[.!?:])\s+/).forEach(function (sen) {
+        if (/\bpatron/i.test(sen)) t.ok(!/\b(?:he|him|his|himself|she|her|hers|herself|they|them|their)\b/i.test(sen), x.where + ': his patron is unnamed, no pronoun: "' + sen + '"');
+      });
+    });
+    // he / him for both (an ally or a foe is never he / she in their texts: no she / her at all in a line about either)
+    about('deckard').concat(about('rael')).forEach(function (x) {
+      if (/^svam_|^rap_|svammiel named|goats banter/.test(x.where)) return;
+      t.ok(!/\b(?:she|hers|herself)\b/i.test(x.line), x.where + ': no she: "' + x.line + '"');
+    });
+    // the jokes Svammiel keeps stay out of the other villains' lines (the same split as h19 / h21)
+    const SPLIT_JOKES = { deckard: [/haunted house/i, /second page/i, /pyramid/i, /trust me/i, /shadow/i], rael: [/hypocrite/i, /dungeon/i, /fire brigade/i, /reset button/i, /matches/i, /centuries/i, /marshmallow/i] };
+    texts.forEach(function (x) {
+      if (/^svam_|svammiel named/.test(x.where)) return;
+      IDS.forEach(function (id) { if (new RegExp(id === 'rael' ? 'rael' : 'deckard', 'i').test(x.where)) SPLIT_JOKES[id].forEach(function (re) { t.ok(!re.test(x.line), x.where + ': ' + re + ' is Svammiel\'s joke: "' + x.line + '"'); }); });
+    });
+    t.ok(outsideFiles >= 30, outsideFiles + ' villain lines for the two checked');
   });
 })();

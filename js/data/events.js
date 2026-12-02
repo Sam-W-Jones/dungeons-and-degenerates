@@ -955,7 +955,8 @@
 
   // ======================================================================================================
   // Hero events (requires that hero alive in the party; they reward that hero). Pronouns: Ellaria, Sparrow, Kiri and
-  // Priscilla are she/her, every other hero he/him (DESIGN §6); Priscilla's master gets no name and no pronoun.
+  // Priscilla are she/her, every other hero he/him (DESIGN §6; Deckard and Ra'el included); Priscilla's master gets no
+  // name and no pronoun, and neither does Deckard's patron.
   // ======================================================================================================
 
   DD.registerEvent({
@@ -2046,6 +2047,110 @@
           const g = api.gold(30);
           return standIn(s) + s.name + ' sorts the board by deadline, then by smell. A clerk nobody noticed before tips him ' + g +
             ' gold. He has never looked happier. It is unsettling.';
+        },
+      },
+    ],
+  });
+
+  // h23, heroes 23-24 (addendum-deckard §17, addendum-rael §14.4). Both he/him; Deckard's patron stays nameless and
+  // pronoun-free and his words are fey (favour, gift, terms), never infernal; Ra'el's event adds one Pebbles sentence to
+  // its resolve text when Pebbles is in the party (text only: no number differs, the event never requires him).
+  DD.registerEvent({
+    id: 'ev_dec_reasonable_offer', acts: [1, 2, 3], weight: HERO_WEIGHT, icon: '🎩', hero: 'deckard',
+    title: 'A Very Reasonable Offer',
+    requires: withHero('deckard'),
+    text: 'A tall gate stands in a hedge that was not there a moment ago. A polite figure in the gateway offers the party a ' +
+      'feast, a rest and "one small favour, to be named later". Deckard steps up and bows to the figure. The figure bows ' +
+      'lower. Nobody likes how comfortable that looked.',
+    choices: [
+      {
+        label: 'Let Deckard do the talking.',
+        hint: '70%: gain 90 gold. 30%: Deckard loses 25% of his max HP (the favour was now).',
+        resolve: function (api) {
+          const s = star(api, 'deckard');
+          if (api.rng.chance(0.7)) {
+            const g = api.gold(90);
+            return standIn(s) + s.name + ' talks softly for a long time. Nobody can say afterwards what was agreed, but the ' +
+              'figure hands over ' + g + ' gold and bows again. ' + s.name + ' looks pleased. It is hard to say about what.';
+          }
+          if (s.idx >= 0) api.damage(0.25, s.idx);
+          return standIn(s) + s.name + ' talks softly for a long time. The figure listens, nods and collects the favour on ' +
+            'the spot. ' + s.name + ' limps back to the party, smiling anyway.';
+        },
+      },
+      {
+        label: 'Accept the feast.',
+        hint: 'Another hero in the party upgrades a skill (Deckard, if he is alone). Deckard loses 10% of his max HP: the host\'s favour.',
+        resolve: function (api) {
+          const s = star(api, 'deckard');
+          const others = aliveIdx(api).filter(function (i) { return i !== s.idx; });
+          const idx = others.length ? api.rng.pick(others) : s.idx;
+          const other = { idx: idx, name: idx >= 0 ? api.heroName(idx) : s.name };
+          if (s.idx >= 0) api.damage(0.1, s.idx);
+          return standIn(s) + 'The feast is wonderful, and nobody can say afterwards what was in it. ' + other.name +
+            ' wakes up sharper than ever. ' + upgradeFor(api, idx) + ' ' + s.name + ' settles the host\'s favour with a small, ' +
+            'gracious wince.';
+        },
+      },
+      {
+        label: 'Politely decline.',
+        hint: 'Gain 30 gold. Deckard is pleased, disappointed and unreadable.',
+        resolve: function (api) {
+          const s = star(api, 'deckard');
+          const g = api.gold(30);
+          return standIn(s) + s.name + ' declines with such warmth that the figure presses ' + g + ' gold on the party "for the ' +
+            'inconvenience". The gate folds back into the hedge. ' + s.name + ' looks pleased, disappointed and unreadable.';
+        },
+      },
+    ],
+  });
+
+  DD.registerEvent({
+    id: 'ev_rae_controlled_burn', acts: [1, 2, 3], weight: HERO_WEIGHT, icon: '🔥', hero: 'rael',
+    title: 'A Controlled Burn',
+    requires: withHero('rael'),
+    text: 'A farmer waves at a field of stubble, a long grudge against a hedge and a permit nobody can read. Ra\'el reads it ' +
+      'twice. "It\'s a controlled burn," he says, in the voice of someone who has said it before. The hedge starts to look ' +
+      'nervous.',
+    choices: [
+      {
+        label: 'Do the controlled burn.',
+        hint: '60%: gain 90 gold. 40%: the wind turns and Ra\'el loses 25% of his max HP.',
+        resolve: function (api) {
+          const s = star(api, 'rael');
+          const pebbles = api.heroIdx('pebbles') >= 0 ? ' Pebbles asks if he can help. Ra\'el says no. Pebbles helps anyway.' : '';
+          if (api.rng.chance(0.6)) {
+            const g = api.gold(90);
+            return standIn(s) + s.name + ' lights the stubble with great care. It goes exactly as planned. The farmer pays ' + g +
+              ' gold and asks to never speak of the hedge.' + pebbles;
+          }
+          if (s.idx >= 0) api.damage(0.25, s.idx);
+          return standIn(s) + s.name + ' lights the stubble with great care. The wind has other plans. He comes back with a new ' +
+            'haircut.' + pebbles;
+        },
+      },
+      {
+        label: 'Teach the farmer firebreaks.',
+        hint: 'Another hero in the party upgrades a skill (Ra\'el, if he is alone).',
+        resolve: function (api) {
+          const s = star(api, 'rael');
+          const others = aliveIdx(api).filter(function (i) { return i !== s.idx; });
+          const idx = others.length ? api.rng.pick(others) : s.idx;
+          const other = { idx: idx, name: idx >= 0 ? api.heroName(idx) : s.name };
+          const pebbles = api.heroIdx('pebbles') >= 0 ? ' Pebbles fetches the firebreak. Nobody asks him to.' : '';
+          return standIn(s) + s.name + ' draws a firebreak in the dirt with his staff, then another. ' + other.name + ' takes ' +
+            'notes and comes back with soot and a certificate. ' + upgradeFor(api, idx) + pebbles;
+        },
+      },
+      {
+        label: 'Just watch it burn.',
+        hint: 'Gain 30 gold. Ra\'el has never looked so peaceful.',
+        resolve: function (api) {
+          const s = star(api, 'rael');
+          const g = api.gold(30);
+          const pebbles = api.heroIdx('pebbles') >= 0 ? ' Pebbles fetches the burning hedge. Nobody asks him to.' : '';
+          return standIn(s) + s.name + ' sits on a fence and watches. It is the best afternoon he has had in decades. The ' +
+            'farmer tips the party ' + g + ' gold for the company.' + pebbles;
         },
       },
     ],

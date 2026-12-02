@@ -650,7 +650,7 @@
     const ROSTER = { zarathor: 'Zarathor', syllamin: 'Syllamin', marbles: 'Professor Marbles', marwyn: 'Marwyn', ellaria: 'Ellaria', josiah: 'Josiah',
       sparrow: 'Sparrow', corelos: 'Corelos', slate: 'Slate', buga: 'Mayor Buga', kiri: 'Kiri', betty: 'Betty', basanos: 'Basanos', valdris: 'Valdris',
       hjalmar: 'Hjalmar', pebbles: 'Pebbles', benedick: 'Benedick', rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus',
-      priscilla: 'Priscilla', dorkhai: 'Master Dorkhai' };
+      priscilla: 'Priscilla', dorkhai: 'Master Dorkhai', deckard: 'Deckard', rael: 'Ra\'el' };
     IDS.forEach(function (id) {
       (DD.League.NAMED[id] || []).forEach(function (p) {
         const h = DD.getHero(p[0]);

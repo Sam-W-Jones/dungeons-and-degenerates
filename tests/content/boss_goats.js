@@ -23,7 +23,8 @@
     josiah: 'Josiah', sparrow: 'Sparrow', corelos: 'Corelos', slate: 'Slate', buga: 'Mayor Buga', kiri: 'Kiri', betty: 'Betty',
     basanos: 'Basanos', valdris: 'Valdris', hjalmar: 'Hjalmar', pebbles: 'Pebbles', benedick: 'Benedick',
     rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus',   // h19: their bars land before their hero files (plan D5)
-    priscilla: 'Priscilla', dorkhai: 'Master Dorkhai' };   // h21: the same (plan D5)
+    priscilla: 'Priscilla', dorkhai: 'Master Dorkhai',   // h21: the same (plan D5)
+    deckard: 'Deckard', rael: 'Ra\'el' };   // h23: the same (plan D5)
   const SHE = { ellaria: 1, sparrow: 1, kiri: 1, priscilla: 1 };   // h21: Priscilla is she/her (plan D6)
   // the addendum's tone guard (§3, §17): no mock dialect, and the fur colour is never a joke
   const DIALECT = /(^|[^a-z'])(yo|ain't|homie|dawg|bruh|finna|gonna|wanna|gotta|y'all|ya)([^a-z']|$)/i;
@@ -123,7 +124,7 @@
   }
   function estimate(u, id, v) { const d = sk(id); return DD.AI.estimate(u, v, DD.skillLevel(d, 1).dmg, d.target && (d.tags || []).indexOf('psychic') >= 0 ? 'psychic' : null, false, d); }
   function hpLost(v, fn) { const h0 = v.hp, b0 = v.block || 0; fn(); return (h0 - v.hp) + (b0 - (v.block || 0)); }
-  function nameWords(name) { return String(name).split(/[^A-Za-z]+/).filter(function (w) { return w.length >= 3 && /^[A-Z]/.test(w); }); }
+  function nameWords(name) { return String(name).split(/[^A-Za-z']+/).map(function (w) { return w.replace(/^'+|'+$/g, ''); }).filter(function (w) { return w.length >= 3 && /^[A-Z]/.test(w); }); }
   function rosterNames() {
     const out = Object.assign({}, ROSTER);
     Object.keys(DD.defs.heroes).forEach(function (id) { if (!/^test_/.test(id)) out[id] = DD.defs.heroes[id].name; });
@@ -912,6 +913,14 @@
         goats: [/paper bird/i, /unpaid intern/i, /\bnewt\b|\bsheep\b/i, /fetch is a beat/i, /C-minus|see me/i] },
       dorkhai: { svam: [/notice board/i, /jurisdiction/i, /grey hair/i, /final one/i],
         goats: [/\bwax\b/i, /seasoned/i, /second look/i, /\bforms\b/i, /clock out/i] },
+      // h23 (addendum-deckard §17, addendum-rael §15): each joke has one owner. Svammiel keeps the haunted house, the second
+      // page, the patron, the pyramid, "trust me" and the shadow; the goats keep the rumour, the hostage show, the hair, the
+      // second win and the bows. Svammiel keeps hypocrite, the dungeon, the lights, the fire brigade, the reset button, matches
+      // and centuries; the goats keep the hay, the barn, the bear, the little sun and the flame-out
+      deckard: { svam: [/haunted house/i, /second page/i, /patron/i, /pyramid/i, /trust me/i, /shadow/i],
+        goats: [/\bhair\b/i, /second win/i, /hostage/i, /\bbows?\b/i, /rumou?r/i] },
+      rael: { svam: [/hypocrite/i, /dungeon/i, /\blights\b/i, /fire brigade/i, /reset button/i, /matches/i, /centuries/i],
+        goats: [/\bhay\b/i, /\bbarn\b/i, /\bbear\b/i, /put the flame out/i, /little sun/i] },
     };
     Object.keys(SPLIT).forEach(function (id) {
       const svam = pool('svam_hero_' + id), goats = pool('rap_diss_' + id).concat(pool('rap_close_' + id));

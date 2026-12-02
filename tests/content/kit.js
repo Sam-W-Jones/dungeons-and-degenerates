@@ -1823,7 +1823,7 @@
     const names = [];
     Object.keys(DD.defs.heroes).forEach(function (id) {
       if (/^test_/.test(id)) return;
-      String(DD.getHero(id).name).split(/[^A-Za-z]+/).forEach(function (w) { if (w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The') names.push(w); });
+      String(DD.getHero(id).name).split(/[^A-Za-z']+/).map(function (w) { return w.replace(/^'+|'+$/g, ''); }).forEach(function (w) { if (w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The') names.push(w); });
     });
     // [finish review] '\\b' (a word boundary): a bare '\b' in a string is a backspace, and the check could never fire
     const named = lines.filter(function (l) { return names.some(function (w) { return new RegExp('\\b' + w + '\\b').test(l); }); });

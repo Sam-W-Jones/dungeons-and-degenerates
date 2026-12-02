@@ -1087,6 +1087,8 @@
       ['gus', 'The League of Villainy has a snack policy, Phat Gus. It\'s NO.'],
       // h21 (addendum-dorkhai §20.4: any member, he; the professional again)
       ['dorkhai', 'The League has a union, Master Dorkhai. You\'re not in it.'],
+      // h23 (addendum-rael §15: any member, he; the professional once more)
+      ['rael', 'The League has a fire code, Ra\'el. You\'re not in it.'],
     ],
     lg_skylla: [
       ['zarathor', 'Two warlocks, Zarathor. Only one of us has a decent patron.'],
@@ -1094,6 +1096,8 @@
       ['kiri', 'Ghost arrows, Kiri. Cute. Mine are just curses.'],
       ['ellaria', 'Corgis, Ellaria? Baba\'s hut eats corgis. ...Kidding. Mostly.'],
       ['sparrow', 'Blood magic, Sparrow? So messy. Curses don\'t stain.'],
+      // h23 (addendum-deckard §17: Skylla the warlock, "two warlocks, one smile")
+      ['deckard', 'Two warlocks, Deckard, one smile. Mine has teeth.'],
     ],
     lg_zarak: [
       ['benedick', 'A snail! At least nobody calls YOU a dwarf, Benedick!'],

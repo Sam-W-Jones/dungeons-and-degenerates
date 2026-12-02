@@ -9,6 +9,8 @@
  * h21 (heroes 21-22 and the quest piece, docs/notes/h21-contract.md): js/engine/quests.js (DD.Quests) loads in the engine
  * block after cameo.js and before autoplay.js; heroes/priscilla.js then dorkhai.js load right after gus.js (the user's
  * order). Wave 0 ships all three as empty stubs (QUESTS, HERO-PRISCILLA and HERO-DORKHAI replace them).
+ * h23 (heroes 23-24, docs/notes/h23-contract.md): heroes/deckard.js then rael.js load right after dorkhai.js; wave 0 ships
+ * both as empty stubs (HERO-DECKARD and HERO-RAEL replace them).
  */
 window.DD_MANIFEST = [
   // core (lead)
@@ -79,6 +81,8 @@ window.DD_MANIFEST = [
   'js/data/heroes/gus.js',        // h19: the 20th hero, Phat Gus (stub first; HERO-GUS)
   'js/data/heroes/priscilla.js',  // h21: the 21st hero (wave 0 ships an empty stub; HERO-PRISCILLA replaces it)
   'js/data/heroes/dorkhai.js',    // h21: the 22nd hero, Master Dorkhai (stub first; HERO-DORKHAI)
+  'js/data/heroes/deckard.js',     // h23: the 23rd hero, Deckard (stub first; HERO-DECKARD)
+  'js/data/heroes/rael.js',        // h23: the 24th hero, Ra'el (stub first; HERO-RAEL)
 
   // enemies + encounters
   'js/data/enemies/act1.js',

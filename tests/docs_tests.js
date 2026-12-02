@@ -539,4 +539,81 @@
       t.ok(/R\thero\.zarathor\.fk\.boss\t1\n/.test(raw) && /R\thero\.zarathor\.worn\.zar_loyalty_card\t1\n/.test(raw), 'raw=1: the denominators (fights by kind, worn fights)');
     } finally { S.reset(); }
   });
+
+  // h23 (D18): the hero kit counters ("== hero kit counters", R kit.* lines); a fake DD.Deckard / DD.Rael installed for the test only
+  function withFakeKits(fn) {
+    const had = { Deckard: Object.prototype.hasOwnProperty.call(DD, 'Deckard'), Rael: Object.prototype.hasOwnProperty.call(DD, 'Rael') };
+    const old = { Deckard: DD.Deckard, Rael: DD.Rael };
+    try { fn(); } finally {
+      ['Deckard', 'Rael'].forEach(function (k) { if (had[k]) DD[k] = old[k]; else delete DD[k]; });
+    }
+  }
+  const sectionOf = function (rep) { const i = rep.indexOf('== hero kit counters'); return i < 0 ? '' : rep.slice(i, rep.indexOf('\n== ', i + 5) < 0 ? undefined : rep.indexOf('\n== ', i + 5)); };
+  T.suite('sim: hero kit counters - the section, the derived rates and the raw lines on a hand-made fixture', function (t) {
+    const S = window.DD_SIM;
+    if (!S || typeof S.recordKit !== 'function') { t.ok(false, 'DD_SIM.recordKit exposed'); return; }
+    S.reset();
+    try {
+      S.startRun(['slate']);   // the report prints the heal-pass block (and so the kit section) once a hero has a tally
+      t.ok(!!S.KIT_STATS.deckard && !!S.KIT_STATS.rael && S.KIT_STATS.deckard.mod === 'Deckard' && S.KIT_STATS.rael.mod === 'Rael', 'KIT_STATS names both hero modules');
+      t.eq(S.KIT_STATS.deckard.cols.map(function (c) { return c[0]; }).join(), 'turns,formEntries,formTurns,fearApplied,flinches,halvedHits,halvedSaved,formDmg,takenSaved,charms,trades,examples,exampleBonusHits,divFires,divHp,allyHarm', 'Deckard fields = plan D18');
+      t.eq(S.KIT_STATS.rael.cols.map(function (c) { return c[0]; }).join(), 'turns,conjures,orbTurns,orbDeaths,orbRoundsAlive,scorchUses,scorchHits,scorchDmg,raelDmg,burnJumps,jumpBurn,marshFires,marshHp,wildfireTiles,wildfireBurns,allyHarm,pebExchanges', 'Ra\'el fields = plan D18');
+      const none = sectionOf(S.reportText([]));
+      t.ok(/== hero kit counters[^\n]*: none/.test(none) && none.trim().split('\n').length === 1, 'no hero started a fight: the section prints "none" and nothing else (' + JSON.stringify(none) + ')');
+      // Deckard: 4 fights (2 normal, 2 boss): 10 + 6 form turns of 40 turns, 1 + 0 + 2 + 1 forms
+      const D = [
+        { turns: 10, formEntries: 1, formTurns: 4, fearApplied: 3, flinches: 2, allyHarm: 0, extraThing: 5 },
+        { turns: 10, formEntries: 0, formTurns: 0, fearApplied: 0, flinches: 0, allyHarm: 0 },
+        { turns: 10, formEntries: 2, formTurns: 6, fearApplied: 5, flinches: 4, allyHarm: 0 },
+        { turns: 10, formEntries: 1, formTurns: 2, fearApplied: 0, flinches: 0, allyHarm: 1 }];
+      ['normal', 'normal', 'boss', 'boss'].forEach(function (k, i) { S.recordKit('deckard', D[i], k); });
+      // Ra'el: 2 fights: orb in the first only (firstConjureRound 2), 2 conjures, 6 rounds alive, 4 uses / 6 hits, orb 30 vs his 10
+      S.recordKit('rael', { turns: 8, conjures: 2, orbRoundsAlive: 6, scorchUses: 4, scorchHits: 6, scorchDmg: 30, raelDmg: 10, burnJumps: 3, marshFires: 1, allyHarm: 0, firstConjureRound: 2 }, 'normal');
+      S.recordKit('rael', { turns: 8, conjures: 0, scorchDmg: 0, raelDmg: 12, allyHarm: 0, firstConjureRound: 0 }, 'normal');
+      const sec = sectionOf(S.reportText([]));
+      const i0 = S.reportText([]).indexOf('== conditional heals'), i1 = S.reportText([]).indexOf('== hero kit counters'), i2 = S.reportText([]).indexOf('== quests');
+      t.ok(i0 >= 0 && i1 > i0 && i2 > i1, 'the section follows "== conditional heals" (and precedes "== quests")');
+      t.ok(/deckard\s+fights\s+4 · per fight: turns 10 · form entries 1 · form turns 3 · fear applied 2 · flinches 1.5 /.test(sec), 'Deckard per-fight means (' + sec.split('\n')[1] + ')');
+      t.ok(/extraThing 1.25/.test(sec), 'an unknown extra field is read generically');
+      t.ok(/form entry rate 75% of fights · form uptime 30% of his turns · fear applied per form 2 · flinches a fight 1.5 · fights with allyHarm > 0: 1 \(MUST BE 0\)/.test(sec), 'Deckard derived rates exact (' + sec.split('\n')[2] + ')');
+      t.ok(/fights with an orb 50% · orb conjured by round 2 50% of fights · orb survival rounds 3 · Scorch hits per use 1.5 · orb share of his damage 58% · burn jumps a fight 1.5 · Marshmallow fires a fight 0.5 · fights with allyHarm > 0: 0$/m.test(sec), 'Ra\'el derived rates exact (' + sec.split('\n').filter(function (l) { return /rates: fights with an orb/.test(l); })[0] + ')');
+      t.ok(!/boss \(n 2\)/.test(sec), 'a kind row needs n >= 20');
+      for (let i = 0; i < 20; i++) S.recordKit('deckard', { turns: 2, formEntries: 1, formTurns: 1 }, 'elite');
+      t.ok(/elite \(n 20\)\s+form entry rate 100%/.test(sectionOf(S.reportText([]))), 'n >= 20 for a kind: its row, with the same derived rates');
+      S.reset(); S.startRun(['slate']);
+      ['normal', 'normal', 'boss', 'boss'].forEach(function (k, i) { S.recordKit('deckard', D[i], k); });
+      S.recordKit('rael', { turns: 8, conjures: 2, orbRoundsAlive: 6, firstConjureRound: 2 }, 'normal');
+      const raw = S.rawText();
+      t.ok(/R\tkit\.deckard\.fights\t4\n/.test(raw) && /R\tkit\.deckard\.turns\t40\n/.test(raw) && /R\tkit\.deckard\.formEntries\t4\n/.test(raw) && /R\tkit\.deckard\.fearApplied\t8\n/.test(raw), 'raw=1: kit.<id>.fights and the sums');
+      t.ok(/R\tkit\.deckard\.with\.formEntries\t3\n/.test(raw) && /R\tkit\.deckard\.with\.allyHarm\t1\n/.test(raw), 'raw=1: fights with the field > 0');
+      t.ok(/R\tkit\.deckard\.k\.boss\.fights\t2\n/.test(raw) && /R\tkit\.deckard\.k\.boss\.formTurns\t8\n/.test(raw), 'raw=1: by kind');
+      t.ok(/R\tkit\.rael\.conjures\t2\n/.test(raw) && /R\tkit\.rael\.by2\t1\n/.test(raw) && /R\tkit\.rael\.has2\t1\n/.test(raw) && !/kit\.rael\.firstConjureRound/.test(raw), 'raw=1: Ra\'el\'s sums and the round-2 count (firstConjureRound is not summed)');
+      t.ok(!/R\tkit\.deckard\.halvedHits\t/.test(raw), 'raw=1: a zero field emits no line');
+    } finally { S.reset(); }
+  });
+  T.suite('sim: hero kit counters - readKits reads only the heroes that started the fight; a throw is recorded, not fatal', function (t) {
+    const S = window.DD_SIM;
+    if (!S || typeof S.readKits !== 'function') { t.ok(false, 'DD_SIM.readKits exposed'); return; }
+    const G = S.reset();
+    withFakeKits(function () {
+      const seen = [];
+      DD.Deckard = { stats: function (cs) { seen.push('d'); return { turns: 3, formEntries: 1, allyHarm: 0 }; } };
+      DD.Rael = { stats: function () { throw new Error('boom'); } };
+      const cs = { units: [] };
+      S.readKits(cs, [{ kind: 'hero', defId: 'deckard' }, { kind: 'hero', defId: 'rael' }, { kind: 'hero', defId: 'slate' }, { kind: 'hero', defId: 'deckard' }], 'normal');
+      t.eq(seen.length, 1, 'stats read once per started hero (an unknown hero is skipped)');
+      t.eq([G.kit.deckard.fights, G.kit.deckard.f.turns, G.kit.deckard.k.normal.fights].join(), '1,3,1', 'Deckard recorded, under its kind');
+      t.ok(!G.kit.rael, 'a throw records nothing');
+      t.ok(G.errors.some(function (e) { return /stats of kit rael threw: Error: boom/.test(e); }), 'the throw is pushed to the sim errors, not rethrown');
+      DD.Deckard = { stats: function () { return null; } };
+      DD.Rael = {};
+      S.readKits(cs, [{ kind: 'hero', defId: 'deckard' }, { kind: 'hero', defId: 'rael' }], 'boss');
+      t.eq(G.kit.deckard.fights, 1, 'a null result and a module without stats record nothing');
+      delete DD.Deckard; delete DD.Rael;
+      S.readKits(cs, [{ kind: 'hero', defId: 'deckard' }, { kind: 'hero', defId: 'rael' }], 'boss');
+      t.eq(G.kit.deckard.fights, 1, 'no module at all: nothing recorded and no error');
+      t.eq(G.errors.length, 1, 'only the one throw is an error');
+    });
+    S.reset();
+  });
 })();

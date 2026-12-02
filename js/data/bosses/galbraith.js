@@ -307,6 +307,9 @@
     // APPRENTICE, Priscilla?" and the villains never borrow his opening words
     ['priscilla', 'Just an apprentice, Priscilla? I GRADE apprentices. You fail.'],
     ['dorkhai', 'Master Dorkhai, your quests lack footnotes. Rejected.'],
+    // h23 (addendum-deckard §17, addendum-rael §15)
+    ['deckard', 'Fey pacts, Deckard? I wrote the glossary. Terms apply, naturally.'],
+    ['rael', 'A druid with a flame, Ra\'el. I have notes, and they\'re flammable.'],
   ];
   /** A named line about `about` (or any hero in this fight), '' when none fits. Cosmetic RNG. */
   function namedLine(about) {

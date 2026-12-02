@@ -25,9 +25,9 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
    — synergy between heroes is the fun.
 3. **Comedy everywhere.** Skill names, barks, enemy names, items, events, narration, death screens — every surface
    gets a joke, but mechanics text stays crystal clear.
-4. **One more run.** Short runs (~45–75 min), branching maps, random rewards, all 22 heroes from the first run (V3:
+4. **One more run.** Short runs (~45–75 min), branching maps, random rewards, all 24 heroes from the first run (V3:
    Benedick joined the sixteen of v2; h19: Rasma, Biz and Phat Gus make twenty; h21: Priscilla and Master Dorkhai make
-   twenty-two; every count of heroes is read from the registry, so another hero breaks nothing).
+   twenty-two; h23: Deckard and Ra'el make twenty-four; every count of heroes is read from the registry, so another hero breaks nothing).
 
 ## 2. Tone & comedy guide
 - Voice: an affectionate roast of tabletop gaming. The narrator is **The DM** — snarky, sleep-deprived, secretly
@@ -37,15 +37,19 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
   bureaucratic monsters (tax goblins, union kobolds, overdue-library liches), mundane problems in a fantasy world.
 - Keep it PG-13. Mild innuendo OK; no slurs, no punching down, no real-world politics. The heroes (sixteen in v2,
   seventeen with V3's Benedick, twenty with h19's Rasma, Biz and Phat Gus, twenty-two with h21's Priscilla and Master
-  Dorkhai) are the player's real campaign characters — roast them **affectionately**; never make them pathetic or
+  Dorkhai, twenty-four with h23's Deckard and Ra'el) are the player's real campaign characters — roast them **affectionately**; never make them pathetic or
   mean-spirited.
 - Pronouns are exact: **she/her** for Ellaria, Sparrow, Kiri and h21's **Priscilla**; **he/him** for everyone else
   (Zarathor, Syllamin, Professor Marbles, Marwyn, Josiah, Corelos, Slate, Mayor Buga, Betty, Basanos, Valdris, Hjalmar,
-  Pebbles, V3's **Benedick**, h19's **Rasma**, **Biz** and **Phat Gus**, and h21's **Master Dorkhai**). Biz's two
+  Pebbles, V3's **Benedick**, h19's **Rasma**, **Biz** and **Phat Gus**, h21's **Master Dorkhai**, and h23's **Deckard** and **Ra'el**). Biz's two
   mechanical summons, **Hjalmarino** (a monkey) and **Spooder** (a spider), have no stated pronoun: "it", or no pronoun
   at all, never he or she. Priscilla's master has no name and no pronoun (and is not Master Dorkhai); write around it
-  ("her master", always lower case). In Master Dorkhai's own texts an ally is "the ally" or "it", never he or she. Lines
-  that only get a hero's name from the engine (`{hero}`) use no pronoun for them.
+  ("her master", always lower case). In Master Dorkhai's own texts an ally is "the ally" or "it", never he or she.
+  Ra'el's flaming orb (a mechanical summon) has no stated pronoun: "it", or no pronoun at all, never he or she.
+  Deckard's patron has no name and no pronoun (always "my patron"). In either h23 hero's own texts an ally or a foe is
+  "an ally" / "a foe" / "it", never he or she. Ra'el is written with the straight apostrophe (U+0027) everywhere, and
+  Pebbles's master is Ra'el's lower-case "master" (a capital Master names Master Dorkhai). Lines that only get a hero's
+  name from the engine (`{hero}`) use no pronoun for them.
 - **Act 4's cast (V3; the user's answers)**: Svammiel **he**; the Gardener **it** (a machine); the League of Villainy's
   Kelek, Warduke, Zarak and Zargash **he**, Skylla **she**; Grand Magister Galbraith **he**; the Coven's Granny Gristle,
   Auntie Brine and Cousin Mildred **she**; the Rapping Goats (Herd Mentality) Billy Bleatz, Lil' Kid, DJ Turnip and
@@ -63,7 +67,7 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
 - Lines are short. Barks ≤ 70 characters. Flavor ≤ 120. Event text 2–5 sentences.
 
 ## 3. Run structure & meta progression
-- **Party select**: choose 4 of the 22 heroes + difficulty (Casual / Normal / Brutal). "Roll for Party" randomizes.
+- **Party select**: choose 4 of the 24 heroes + difficulty (Casual / Normal / Brutal). "Roll for Party" randomizes.
 - **Starting kit**: every run starts with a Bucket of Ice Water in the pockets (`DD.Balance.start`: a revive for a
   downed ally). There is no generic starting heal (the user, Nov 12, D9): sustain comes from the heroes themselves (§6).
 - **Acts** (three regular acts, then V3's secret fourth below): each regular act is a branching map of 7 rows + a boss
@@ -115,8 +119,8 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
 - **Death**: a downed hero revives after combat at 1 HP with a **Scar** (comedic permanent debuff, e.g.
   "Trick Knee: −1 move", "Bruised Ego: −5% damage"). The **third** down in a run kills them permanently
   ("written out of the campaign"). All heroes downed in combat = **TPK** → game over.
-- **Unlocks (v2, user request): all 22 heroes are available from the start** (V3's Benedick, h19's Rasma, Biz and
-  Phat Gus and h21's Priscilla and Master Dorkhai included) — every hero def has `unlock: null`.
+- **Unlocks (v2, user request): all 24 heroes are available from the start** (V3's Benedick, h19's Rasma, Biz and
+  Phat Gus, h21's Priscilla and Master Dorkhai and h23's Deckard and Ra'el included) — every hero def has `unlock: null`.
   The unlock machinery (`unlock: { act }` / `{ boss }`, DD.Meta unlock lists, the act-clear unlock banner, the
   "I'm the DM's Favorite" toggle) stays in the code for possible future use but unlocks nothing today.
   (Previously: Josiah after Act 1, Sparrow after Act 2, Corelos after the DM, Mayor Buga after Grimble, Slate after
@@ -417,6 +421,12 @@ enemies never telegraph.
   sent home instead). Master Dorkhai's job descs run up to 40 words (the desc is the job card, against the "about 12
   words" guideline of §6) and *Sweeten the Deal* costs 0 AP (one open job pays 1 more Guild Seal). His move 4 and armor
   1 sit inside the bands.
+- h23's outside-the-bands notes (level I; the numbers are the balance pass's, the notes carry the reasons): Ra'el's
+  flaming orb Scorches for 3 / 4 / 4 + Burn 1 every turn it stands beside a foe, off the single-target and area bands on
+  purpose: that damage is paid by a 2-AP cast, a cooldown and a killable 8-12 HP body (the Corgi and Raven precedent), and
+  its first knob is the Scorch number. Deckard's *Drop the Smile* is a 1-AP buff on a cooldown of 4 at level I (5 before the h23 balance pass), inside the
+  cooldown-4 charm precedent; the form itself is bought with those cooldown turns, not with HP, and
+  needs no exception.
 - Fights last 4–7 rounds. Expect to take damage every round; positioning, control and healing keep it fair.
 - No XP (v2): one hero levels up per won fight (§3).
 - Gold: start 60. Normal fight 12–20, elite 35–50, boss 50–70 (no per-act growth). Prices: common item 40, rare 80,
@@ -470,7 +480,14 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
     Work*, *Escort Mission*, *Pest Control*, *Sweeten the Deal*, *Morning Briefing*, *Old Habits*, *You're Fired!*,
     *Seen It All Before*, *PAYDAY!*, *The Guild Pays*, *Admin Fee*, *Guild Seal*, *Wanted*, *On the Job*, *Under
     Escort*, *The Grandfather Clause*, *Moth-Eaten Guild Coat*, *The Good Pen*, *Employee of the Month*, *Unimpressed*
-    (Seen It All Before's status).
+    (Seen It All Before's status). h23 reserves its two kits' names the same way. Deckard's (his name too): *Deckard*,
+    *Courtesy Bolt*, *Drop the Smile*, *Sweet Nothings*, *Fair Trade*, *Wicked Glamour*, *Fairy Lights*, *Darling*, *No
+    Strings Attached*, *Make an Example*, *Gracious Exit*, *Lovely Hair*, *Honestly*, *Entirely Without Malice*, *Dread
+    Form*, *Frightened*, *Dread Dividend*, *The Gentleman's Cane*, *Silk Waistcoat of Unlimited Confidence*, *The Very Nice
+    Ring*. Ra'el's (his name too, with the straight apostrophe): *Ra'el*, *Strike a Match*, *Flaming Orb*, *Flaming
+    Stick*, *Wildfire*, *Flashover*, *Fan the Flames*, *Backdraft*, *Cinder Step*, *Hot Potato*, *Heat Haze*, *Nature's
+    Reset Button*, *Scorch*, *Controlled Burn*, *Marshmallow Break*, *Kindled*, *The Eternal Pilot Light*, *Flame-Retardant
+    Robe (Allegedly)*, *Marshmallow on a Stick*.
 - **Sustain (D9 and Nov 18, the user: "linked to the characters themselves ... without overloading each character with
   a self-heal"; "I want everyone else brought up but by conditional healing").** No party gets a generic heal (§3).
   Healing others belongs to the healers: Ellaria, Josiah and Valdris, whose Forge Armor hammers the dents out of armor
@@ -485,11 +502,14 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
   strike spends his enchantment's last charge; Phat Gus's stress eating (the first Eat skill each turn with a foe next to
   him, never on an object hit), with the Winter Coat (Built In) adding 2; h21: Priscilla's Gold Star biscuit (her
   sidequest done, once a fight: 4 + her level), with the Robe With a Biscuit Pocket adding 3; Master Dorkhai's Admin Fee
-  (once a round, when an ally finishes one of his jobs: 4), with the Moth-Eaten Guild Coat adding 2; Marwyn's surge, +2
+  (once a round, when an ally finishes one of his jobs: 4), with the Moth-Eaten Guild Coat adding 2; h23: Deckard's Dread Dividend (once a round, when a foe he
+  Frightened is defeated: 4), with the Silk Waistcoat of Unlimited Confidence adding 2, and Ra'el's Marshmallow Break (once a
+  round, when a foe his fire set Burning dies: 3), with Marshmallow on a Stick adding 2; Marwyn's surge, +2
   per foe he Taunted; Josiah's samples from Poisoned deaths) and hero items (Zarathor's Loyalty Card, Syllamin's Jar of
   Tears). Pool skills and items add more of the same verbs (Stress Ball, Savage Bite, Five-Second Rule, Keg Stand,
-  Leeches, the Bib, the Dog Bed). Each of h19's three and Priscilla heals only himself / herself (Biz never restores HP
-  to a living robot: he tapes, scraps and reboots them); Master Dorkhai heals only himself and never heals an ally.
+  Leeches, the Bib, the Dog Bed). Each of h19's three, Priscilla, Deckard and Ra'el heals only himself / herself (Biz never restores HP
+  to a living robot: he tapes, scraps and reboots them); Master Dorkhai heals only himself and never heals an ally; Deckard and Ra'el never heal an ally (the healers of others stay Ellaria,
+  Josiah and Valdris).
   Death-saves aside, no heal reads an HP threshold (Hair Trigger only changes Basanos' form), none is a combat-start
   shield, and none of these is an aimed heal: they never revive or cleanse. Ellaria is unchanged (D11).
 - Mix of AP costs (1–3), cooldowns and one or two "big" skills with charges/long cooldowns.
@@ -498,8 +518,8 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
 
 Every brief below matches the registered kit (`js/data/heroes/<id>.js`; level-by-level texts in
 `docs/notes/v2-digest.md` §2 and each hero's notes, which win if this section ever drifts). Numbers are level I unless
-a range is shown. All 22 heroes are available from the start (§3; V3 added Benedick, h19 Rasma, Biz and Phat Gus and
-h21 Priscilla and Master Dorkhai, the last six below).
+a range is shown. All 24 heroes are available from the start (§3; V3 added Benedick, h19 Rasma, Biz and Phat Gus, h21
+Priscilla and Master Dorkhai and h23 Deckard and Ra'el, the last eight below).
 
 ### Zarathor the Bedazzled — Tiefling Warlock (he/him)
 Fire-wielding tiefling obsessed with wild magic and **bling**: gold chains, rings, a gold tooth, sunglasses indoors.
@@ -962,6 +982,29 @@ master. Role: quest-giver support who still swings. 32 HP (+4/level), move 4, ar
 - Sprite: a stocky, grizzled grey-haired human in a sealing-wax red guild coat with a brass badge, an old sword, his
   ledger and a little notice board strapped to his back.
 
+### Deckard the Trustworthy - Human Fey Warlock (he/him)
+h23, the 23rd hero (the user, Nov 28-29; normative spec `.tmp/h23/addendum-deckard.md`). Available from the start.
+User's brief: *a human warlock of the fae; extremely sinister, and it is never entirely clear whether he will betray the
+party; a "form of dread" (the user's correction: the form BUFFS him, and it is the enemies who fear); otherwise quite
+beguiling.* The doubt is barks and logs only: he never betrays (no friendly fire, nothing of his hurts or moves an ally).
+His pact is fey (words: deal, terms, favour, gift, glamour), never infernal; his patron has no name and no pronoun.
+Extremely sinister and extremely polite, and it is never clear whose side he is on (he is on yours). Sweet Nothings charms, Fair
+Trade swaps places with a foe and Confuses it, Wicked Glamour Dazzles, Fairy Lights, Darling Marks a circle, Make an Example
+punishes the Frightened. **Drop the Smile** puts him in Dread form for two turns: +2 damage with every skill hit, 1 less damage from
+every skill hit, and his damaging skills (not the basic) Frighten every foe they damage; a Frightened foe backs off 2 tiles at its turn start and
+deals half damage to him. Dread Dividend heals him 4 once a round when a foe he Frightened is defeated. No Strings Attached costs him
+HP to give an ally Empowered. Entirely Without Malice (Hype): the form, then 8 to every foe within 4, all Frightened.
+**Role** beguiler · Dread form · ranged control. **Stats** 24 HP (+4), AP 3, move 4, armor 0, init +2. **Basic** Courtesy Bolt (5, range 4; the basic never Frightens). **Start** Drop the Smile, Sweet Nothings. **Pool** Drop the Smile (1 AP, cooldown 4 / 3 / 4, the form for 2 turns, 3 at III), Sweet Nothings (Charm, not bosses), Fair Trade, Wicked Glamour, Fairy Lights, Darling, No Strings Attached, Make an Example, Gracious Exit, Lovely Hair, Honestly. **Signature** Entirely Without Malice. **Passive** Form of Dread with **Dread Dividend** (his one conditional heal: 4 HP once a round, 6 with the Silk Waistcoat of Unlimited Confidence, self only). **Items** The Gentleman's Cane (the form 1 turn longer), the Silk Waistcoat of Unlimited Confidence, The Very Nice Ring. Bosses and immovable foes stay put but still deal half damage; Frightened is not stun-like (it never pays Master Dorkhai's Pest Control); the flinch crosses plain ground only, so a fear never sets off anything that could hurt an ally. **Sustain**: Deckard: Dread Dividend 4 (6 with the waistcoat), self only; the healers of others stay Ellaria, Josiah, Valdris.
+
+### Ra'el the Controlled - Elf Wildfire Druid (he/him)
+h23, the 24th hero (the user, Nov 29; normative spec `.tmp/h23/addendum-rael.md`). Available from the start. Written Ra'el
+with the straight apostrophe (U+0027) everywhere. User's brief: *a male elven wildfire druid, Pebbles's master; pretty much
+ranged fire spells, including a flaming orb, an AoE damage orb he can move around; in the same party as Pebbles they
+have lots of interactions (but no gameplay bonus).*
+*An elf who has watched forests burn and grow back for centuries and calls fire gardening. Pebbles's master; the dog disputes the wording.*
+**Role** ranged fire · steers a flaming orb · wildfire. **Stats** 24 HP (+4), AP 3, move 4, armor 0, init 0. **Basic** Strike a Match (4 fire + Burn 1, range 4). **Start** Flaming Orb, Flaming Stick. **Pool** Flaming Orb, Flaming Stick, Wildfire, Flashover, Fan the Flames, Backdraft, Cinder Step, Hot Potato, Heat Haze. **Signature** Nature's Reset Button (10 fire + Burn 2 to every foe within 3 of the orb, the ground burns as Wildfire, plain ground only). **Passive** Controlled Burn (a foe he set Burning dies while still Burning: the fire jumps, foes next to it Burn 2) with **Marshmallow Break** (his one conditional heal: 3 HP once a round, self only). **The orb**: a flying summon (8 / 10 / 12 HP) that rides his turn with 2 AP of its own, moves 3, never provokes, is fire-proof, and Scorches every foe beside it (3 / 4 / 4 + Burn 1) once a turn; one at a time; foes only are ever hurt. **Pebbles**: when both are in the party they talk to each other (barks and a log, no numbers). **Sustain**: Ra'el: Marshmallow Break 3 (5 with Marshmallow on a Stick), self only; the healers of others stay Ellaria, Josiah, Valdris. **Items** The Eternal Pilot Light (+10% damage; the first destroyed orb of a fight refunds Flaming Orb's cooldown), Flame-Retardant Robe (Allegedly), Marshmallow on a Stick. Scorch once a turn (no cooldown, a gate); Flaming Orb cooldown 3 / 3 / 2.
+**Pebbles** pair lines live in his file only: `DD.Rael.PEB` (9 moments, 35 exchanges), played with both active, never in a sim, no number reads the other.
+
 ### 6.1 Design notes — open overlaps (documented, not redesigned)
 Skills from the user's briefs that ended up doing nearly the same job. They are fine in play (different heroes,
 different forms); a later design pass may differentiate them. Nothing here changes the game.
@@ -1037,6 +1080,18 @@ different forms); a later design pass may differentiate them. Nothing here chang
   Walking Stick Whack / Hammer of Faith (a hit + push 2): no heal, III drops a wind-up · Seen It All Before ≈ In His
   Shell (half damage): one or two hits, no AP spent beyond 1, no shell · Old Habits ≈ With All Due Respect (a big single
   melee hit): his pays for standing still · PAYDAY! ≈ Divine Forge (party damage per hit): +1, all fight, no Block.
+- **Deckard (h23)** (near shapes, each distinct by its stated rider): Deckard ≈ Zarathor (the other warlock: Zarathor is a
+  tiefling who pays gold and fire for bling; Deckard beguiles and, after one dropped smile, frightens) · Corelos binds with
+  runes, Debt and the Infernal Lawyer (Deckard's pact is fey: deals, favours, glamour, never paperwork) · Sweet Nothings is
+  one of the roster's charms (Pebbles, Corelos, Buga, Syllamin; Syllamin's charm comes with insults and damage) and Fair
+  Trade is the first "swap with a foe" (it Confuses) · Basanos's form is a body, Deckard's is an aura of fear on his own
+  skill hits (and a buff on him: foes flinch, he never does) · Priscilla / Marbles: none.
+- **Ra'el (h23)** (near shapes, each distinct by its stated rider): Ra'el ≈ Ellaria (the other druid): one non-animal
+  summon, no heals of others, no roots · Pebbles (the fire dog): Ra'el is ranged, leaves no trails and has no "next to a
+  Burning foe" payoff; his orb is fire-proof, he is not; the two talk when both are in the party, and nothing of either
+  reads the other · Zarathor: no tile-aimed circle, no gold, an area he steers · Corelos / Marbles: no contract, no wild
+  magic · Valdris enables Burn for others, Ra'el spreads his own · Josiah: a ring around a summon too, but the orb moves,
+  hits every turn and has HP · Rasma: no enchants. Wildfire is its own surface that hurts only the other side.
 - **Quests (h21)**: Priscilla's sidequests vs Master Dorkhai's jobs: one quest system, two verbs. Hers come from her
   absent master, one a fight; she collects, the Gold Star is hers. His are given to allies, due at his next turn; the
   ally earns the Guild Seal.
@@ -1293,7 +1348,9 @@ mechanically true.
 teach the evening class at a goblin finishing school (*The Finishing School*), Biz goes through a scrap pile left out
 for him (*Free to a Good Home*), and Phat Gus finds a picnic laid out by the woods (*A Picnic for One (Squirrel)*);
 **h21**: a paper bird brings Priscilla an urgent shopping list from her master (*An URGENT Paper Bird*), and Master
-Dorkhai finds a notice board buried in jobs nobody took (*Help Wanted*); acts 1-3, like every hero event, each with one
+Dorkhai finds a notice board buried in jobs nobody took (*Help Wanted*); **h23**: a polite figure in a hedge offers
+Deckard's party a feast and one small favour (*A Very Reasonable Offer*), and a farmer hands Ra'el a field of stubble, a grudge against a hedge and a permit nobody can
+read (*A Controlled Burn*); acts 1-3, like every hero event, each with one
 free choice and one risk / reward trade. **Act-4 events**
 (`js/data/events_act4.js`, `acts: [4]`, never a fight; enough for every event stop of the gauntlet): The DM's Support
 Group, Svammiel's Suggestion Box, League Recruitment Drive, The Coven's Bake Sale, Galbraith's Book Signing, The

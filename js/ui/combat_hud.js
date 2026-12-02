@@ -1430,7 +1430,7 @@
 .hud-vbtn.hv-compass.turned .hv-rose { box-shadow: inset 0 0 0 1px var(--gold-4), 0 0 7px 1px rgba(243,211,138,.55); }
 .static-ui .hud-vbtn .hv-needle { transition: none; }
 
-.hud-party { position: absolute; left: var(--hg); top: 3.3rem; width: var(--hl); display: flex; flex-direction: column; gap: .38rem; pointer-events: none; max-height: calc(100% - 3.75rem); overflow-y: auto; overflow-x: visible; padding: .85rem .2rem .3rem 0; scrollbar-width: none; }
+.hud-party { position: absolute; left: var(--hg); top: 3.3rem; width: var(--hl); display: flex; flex-direction: column; gap: .38rem; pointer-events: none; max-height: calc(100% - 3.75rem); overflow-y: auto; overflow-x: visible; padding: 1.55rem .2rem .3rem 0; scrollbar-width: none; }
 .hud-party::-webkit-scrollbar { display: none; }
 .hud-card { --hc: #c9a24f; position: relative; pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .55rem; row-gap: .2rem; align-items: center; padding: .4rem .55rem .42rem .5rem; border-radius: 10px; cursor: pointer; background: linear-gradient(180deg, rgba(58,38,24,.95), rgba(28,18,11,.96)); border: 1px solid rgba(198,156,75,.35); box-shadow: inset 0 1px 0 rgba(255,230,170,.08), 0 4px 12px rgba(0,0,0,.45); transition: border-color .15s ease, box-shadow .15s ease, transform .12s ease, filter .25s ease; }
 .hud-card::before { content: ''; position: absolute; left: -1px; top: .55rem; bottom: .55rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--hc); }

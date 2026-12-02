@@ -32,6 +32,8 @@
     rasma: 'ev_ras_finishing_school', biz: 'ev_biz_scrap', gus: 'ev_gus_picnic',
     // h21, heroes 21-22 (the same landing rule, plan D5)
     priscilla: 'ev_pri_urgent_bird', dorkhai: 'ev_dor_help_wanted',
+    // h23, heroes 23-24 (the same landing rule, plan D5)
+    deckard: 'ev_dec_reasonable_offer', rael: 'ev_rae_controlled_burn',
   };
   // second events for Slate and Mayor Buga (DESIGN §11 offers two ideas each)
   const HERO_EXTRA = { ev_sla_sculptor: 'slate', ev_buga_toaster_cult: 'buga' };
@@ -46,12 +48,14 @@
     basanos: 'Basanos', valdris: 'Valdris', hjalmar: 'Hjalmar', pebbles: 'Pebbles', benedick: 'Benedick',
     rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus',
     priscilla: 'Priscilla', dorkhai: 'Master Dorkhai',   // h21 (plan D7: his full name, title included)
+    deckard: 'Deckard', rael: 'Ra\'el',   // h23 (the apostrophe is one word for the party filter)
   };
   // heroes with exactly one hero event whose text features them: the v2 roster's last six, then V3's, then h19's
   const ONE_EVENT_HEROES = ['kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles'];
   const V3_ONE_EVENT_HEROES = ['benedick'];
   const H19_ONE_EVENT_HEROES = ['rasma', 'biz', 'gus'];
   const H21_ONE_EVENT_HEROES = ['priscilla', 'dorkhai'];
+  const H23_ONE_EVENT_HEROES = ['deckard', 'rael'];
   // the user's pronouns: she/her for these four (h21: Priscilla, plan D6), he/him for every other hero
   const SHE = ['ellaria', 'sparrow', 'kiri', 'priscilla'];
   const HE_WORDS = ['he', 'him', 'his', 'himself'];
@@ -83,7 +87,7 @@
   const FORESHADOW = { idle_dm: [/tucks his feet up/, /Something under the table bumps/], act_clear: [/A text from "S"/],
     boss_start: [/glances at the floor/], act_intro_3: [/says it to the floor/], victory: [/checks under the table/] };
   // a number of doors or heroes written out (they come from the registry): never in act-4 text
-  const COUNT_WORDS = /\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty-one|twenty-two|twenty) (?:mini-?bosses|doors|rooms|heroes|lanes|favourites|toys)\b/i;
+  const COUNT_WORDS = /\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty-one|twenty-two|twenty-three|twenty-four|twenty) (?:mini-?bosses|doors|rooms|heroes|lanes|favourites|toys)\b/i;
   const POCKET_GOLD = 15;
   const CONSOLATION_GOLD = 30;
   const DEBT_SCAR = 'scar_owes_the_dm';   // Corelos' fine print
@@ -858,6 +862,42 @@
         c.ok(c.out.text.indexOf('tips him 30 gold') >= 0, 'the outcome names the clerk\'s tip');
       }),
     ],
+    // h23: heroes 23-24 (addendum-deckard §17, addendum-rael §14.4); neither names a level-up
+    ev_dec_reasonable_offer: [
+      { branches: ['talk', 'favour'], check: function (c) {
+        c.noLevels(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        if (c.gold === 90) { c.hpSame(); c.ok(c.out.text.indexOf('hands over 90 gold') >= 0, 'the outcome names the figure\'s 90 gold'); return 'talk'; }
+        c.goldIs(0); c.hurt(c.st, 0.25); c.hpSame(c.st); return 'favour';
+      } },
+      det(function (c) {
+        const u = c.upgradeAny();
+        c.ok(u.i !== c.st || c.alive.length === 1, 'another hero trains (hero ' + u.i + '; Deckard is hero ' + c.st + ')');
+        if (u.i >= 0) c.ok(c.out.text.indexOf(DD.Run.heroName(u.i) + ' wakes up') >= 0, 'the outcome names the hero who trained');
+        c.hurt(c.st, 0.1); c.hpSame(c.st);
+        c.goldIs(u.gold); c.noLevels(); c.noFight(); c.noItems(); c.noScars();
+      }),
+      det(function (c) {
+        c.goldIs(30); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        c.ok(c.out.text.indexOf('presses 30 gold') >= 0, 'the outcome names the gate\'s 30 gold');
+      }),
+    ],
+    ev_rae_controlled_burn: [
+      { branches: ['planned', 'wind'], check: function (c) {
+        c.noLevels(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        if (c.gold === 90) { c.hpSame(); c.ok(c.out.text.indexOf('pays 90 gold') >= 0, 'the outcome names the farmer\'s 90 gold'); return 'planned'; }
+        c.goldIs(0); c.hurt(c.st, 0.25); c.hpSame(c.st); return 'wind';
+      } },
+      det(function (c) {
+        const u = c.upgradeAny();
+        c.ok(u.i !== c.st || c.alive.length === 1, 'another hero trains (hero ' + u.i + '; Ra\'el is hero ' + c.st + ')');
+        if (u.i >= 0) c.ok(c.out.text.indexOf(DD.Run.heroName(u.i) + ' takes notes') >= 0, 'the outcome names the hero who trained');
+        c.goldIs(u.gold); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars();
+      }),
+      det(function (c) {
+        c.goldIs(30); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        c.ok(c.out.text.indexOf('tips the party 30 gold') >= 0, 'the outcome names the farmer\'s tip');
+      }),
+    ],
   };
 
   /** Resolve every choice of `def` from `base` over seeds until every required branch was seen; check each outcome. */
@@ -950,7 +990,7 @@
       t.ok(evs.some(function (ev) { return ev.hero === hid; }), hid + ': has a hero event');
     });
     // the six heroes of the v2 roster have exactly one event each, and theirs is about them; so do V3's Benedick, h19's three and h21's two
-    ONE_EVENT_HEROES.concat(V3_ONE_EVENT_HEROES, H19_ONE_EVENT_HEROES, H21_ONE_EVENT_HEROES).forEach(function (hid) {
+    ONE_EVENT_HEROES.concat(V3_ONE_EVENT_HEROES, H19_ONE_EVENT_HEROES, H21_ONE_EVENT_HEROES, H23_ONE_EVENT_HEROES).forEach(function (hid) {
       const evh = evs.filter(function (ev) { return ev.hero === hid; });
       t.eq(evh.length, 1, hid + ': one event');
       if (evh[0]) t.ok(evh[0].text.indexOf(HERO_NAMES[hid]) >= 0, hid + ': the event text features ' + HERO_NAMES[hid]);
@@ -1080,6 +1120,35 @@
         });
       });
       t.log(stats.resolved + ' resolutions, ' + stats.branches + ' branches');
+    });
+  });
+
+  // h23 (addendum-rael §14.4): Ra'el's event adds one Pebbles sentence when Pebbles is in the party, and nothing else
+  T.suite('narrative: h23 — Ra\'el\'s controlled burn: the Pebbles sentence is text only (no number differs, the event never requires Pebbles)', function (t) {
+    runLab(t, function () {
+      const def = DD.getEvent('ev_rae_controlled_burn');
+      if (!def || !DD.getHero('rael') || !DD.getHero('pebbles')) { t.skip('Ra\'el or Pebbles not loaded'); return; }
+      const comp = companions('rael').filter(function (id) { return id !== 'pebbles'; });
+      const withP = baseRun(['rael', 'pebbles', comp[0], comp[1]], 1, 'narr:h23:p');
+      const withoutP = baseRun(['rael', comp[0], comp[1], comp[2]], 1, 'narr:h23:np');
+      DD.Run.state = DD.util.deepClone(withoutP);
+      t.ok(DD.RunMap.eventAvailable(def, 1, DD.Run.state), 'offered without Pebbles');
+      [0, 2].forEach(function (ci) {
+        for (let k = 0; k < 6; k++) {
+          const res = [withP, withoutP].map(function (base) {
+            const s = fromBase(base, 'h23:' + ci + ':' + k);
+            DD.Run.openEvent(def.id, null, { noShow: true });
+            const b = snap(s);
+            const out = DD.Run.chooseEventOption(ci);
+            const a = snap(s);
+            return { text: out.text, gold: a.gold - b.gold, hp0: a.hp[0] - b.hp[0] };
+          });
+          t.eq(res[0].gold, res[1].gold, 'choice ' + ci + ' seed ' + k + ': the same gold with and without Pebbles');
+          t.eq(res[0].hp0, res[1].hp0, 'choice ' + ci + ' seed ' + k + ': Ra\'el\'s HP changes the same');
+          t.ok(/Pebbles/.test(res[0].text) && !/Pebbles/.test(res[1].text), 'choice ' + ci + ' seed ' + k + ': the Pebbles sentence only with him');
+          t.eq(res[0].text.replace(/ Pebbles [^.]*\.(?: [^.]*\.)*$/, ''), res[1].text, 'choice ' + ci + ' seed ' + k + ': the rest of the text is identical');
+        }
+      });
     });
   });
 
@@ -2402,7 +2471,7 @@
     const names = Object.keys(HERO_NAMES).map(function (id) { return HERO_NAMES[id]; });
     Object.keys(DD.defs.heroes).forEach(function (id) { if (!/^test_/.test(id)) names.push(DD.getHero(id).name); });
     names.forEach(function (n) {
-      String(n).split(/[^A-Za-z]+/).forEach(function (w) { if (w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The' && words.indexOf(w) < 0) words.push(w); });
+      String(n).split(/[^A-Za-z']+/).map(function (w) { return w.replace(/^'+|'+$/g, ''); }).forEach(function (w) { if (w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The' && words.indexOf(w) < 0) words.push(w); });
     });
     return new RegExp('\\b(' + words.join('|') + ')\\b');
   }

@@ -4,7 +4,7 @@
  * order scaling in DD.Balance.scale, DD.registerCameo and the DD.Cameo stand-in, the narration act variants
  * (key@a<act>: runs, sandbox fights and stale states) and the V3 load order of both manifests (with h19's twin: Rasma,
  * Biz and Phat Gus after Benedick, docs/notes/h19-contract.md; h21's twin: the quest piece, Priscilla and Master
- * Dorkhai, and the quest-kind registry with the DD.Quests stand-in, docs/notes/h21-contract.md).
+ * Dorkhai, and the quest-kind registry with the DD.Quests stand-in, docs/notes/h21-contract.md; h23's twin: Deckard and Ra'el after Dorkhai, docs/notes/h23-contract.md).
  * Every knob change is undone in a finally (DD.Balance.snapshot / restore); no literal "last act" is assumed.
  */
 (function () {
@@ -262,6 +262,34 @@
     t.ok(!!DD.Quests && typeof DD.Quests === 'object', 'DD.Quests exists (' + (DD.Quests && DD.Quests.stub ? 'the core stand-in' : 'js/engine/quests.js') + ')');
     t.log('h21 heroes registered so far: ' + (['priscilla', 'dorkhai'].filter(function (id) { return !!DD.getHero(id); }).join(', ') || 'none (the stubs)') +
       '; quest kinds: ' + Object.keys(DD.defs.questKinds || {}).length);
+  });
+
+  // h23 (heroes 23-24, docs/notes/h23-contract.md; plan .tmp/h23/plan.md D1, D2, D5): Deckard and Ra'el load once each,
+  // right after Master Dorkhai (before Benedick in the UI order, but the manifest order is file order); wave 0 ships them
+  // as empty stubs, so only loading is checked here, never what they register
+  T.suite('core: V3 manifests (h23) - Deckard and Ra\'el load once each, in order', function (t) {
+    const M = window.DD_MANIFEST || [], X = window.DD_EXTRA_SCRIPTS || [], missing = window.DD_MISSING || [];
+    function at(list, p) { return list.indexOf(p); }
+    function once(list, p) { return list.filter(function (q) { return q === p; }).length === 1; }
+    const game = ['js/data/heroes/dorkhai.js', 'js/data/heroes/deckard.js', 'js/data/heroes/rael.js'];
+    const tests = ['tests/content/hero_dorkhai.js', 'tests/content/hero_deckard.js', 'tests/content/hero_rael.js'];
+    [[M, game, 'js/data/enemies/act1.js'], [X, tests, 'tests/content/shared.js']].forEach(function (c) {
+      const list = c[0], files = c[1];
+      for (let i = 1; i < files.length; i++) {
+        t.ok(once(list, files[i]) && at(list, files[i]) === at(list, files[i - 1]) + 1, files[i] + ' once, right after ' + files[i - 1]);
+      }
+      t.ok(at(list, files[files.length - 1]) < at(list, c[2]), files[files.length - 1] + ' before ' + c[2] + ' (the hero block)');
+    });
+    game.slice(1).concat(tests.slice(1)).forEach(function (p) {
+      t.ok(missing.indexOf(p) < 0, p + ' exists (a stub until its owner lands it)');
+    });
+    // by file path, not a bare word ("rael" and "deckard" could sit inside any other word or message)
+    const H23_FILE = /(?:heroes\/|hero_)(?:deckard|rael)\.js/;
+    t.ok(H23_FILE.test('SyntaxError @ file:///x/js/data/heroes/rael.js:3') && H23_FILE.test('x @ file:///x/tests/content/hero_deckard.js:1') &&
+      !H23_FILE.test('Israel is not defined @ file:///x/js/data/enemies/act1.js:9') && !H23_FILE.test('a deckard is not a file @ file:///x/tests/engine_tests.js:9'),
+    'the load-error check matches an h23 file\'s path, not a word like "Israel" or "deckard"');
+    t.ok(!(DD.errors || []).some(function (e) { return H23_FILE.test(e); }), 'no load error from an h23 file');
+    t.log('h23 heroes registered so far: ' + (['deckard', 'rael'].filter(function (id) { return !!DD.getHero(id); }).join(', ') || 'none (the stubs)'));
   });
 
   // h21 (addendum-quests §3, §5, §16 Q0): the quest-kind registry and the DD.Quests stand-in. The stand-in answers every

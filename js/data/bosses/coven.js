@@ -116,6 +116,9 @@
       // h21 (addendum-priscilla §20.4, addendum-dorkhai §20.4)
       ['priscilla', 'Priscilla, dearie! Granny has a little errand for you. Come closer.'],
       ['dorkhai', 'Master Dorkhai, dearie! Granny has a little job for you...'],
+      // h23 (addendum-deckard §17, addendum-rael §15)
+      ['deckard', 'Deckard, dearie! Such a lovely smile. Granny has a gift for you.'],
+      ['rael', 'Ra\'el, dearie! Come warm Granny\'s cauldron.'],
     ],
     cov_brine: [
       ['pebbles', 'Off! Pebbles, off! Hot dog away from my seaweed!'],

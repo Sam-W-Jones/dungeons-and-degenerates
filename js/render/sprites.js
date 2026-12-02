@@ -2651,6 +2651,51 @@
     ctx.restore();
   }
 
+  /** A colour lifted until it reads on a dark board (a dark status colour such as a velvet violet becomes a pale one). */
+  function lifted(col) {
+    const c = U.parseColor(col);
+    if (!c) return '#c9b8ff';
+    const lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+    if (lum >= 0.5) return col;
+    // same hue, pale and saturated (shading toward white only greys a dark violet)
+    const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b), dl = mx - mn;
+    let h = 0;
+    if (dl > 0) h = mx === c.r ? ((c.g - c.b) / dl + 6) % 6 : mx === c.g ? (c.b - c.r) / dl + 2 : (c.r - c.g) / dl + 4;
+    const sat = dl > 8 ? 0.75 : 0.1, k = function (n) { const a = (n + h * 60 / 30) % 12; return 0.68 - sat * 0.32 * Math.max(-1, Math.min(a - 3, 9 - a, 1)); };
+    return 'rgb(' + Math.round(k(0) * 255) + ',' + Math.round(k(8) * 255) + ',' + Math.round(k(4) * 255) + ')';
+  }
+  /**
+   * QA dk-3: a timed buff that counts its turns down (a form: status def type 'buff' + showTurns) glows on the ground
+   * under its bearer in its own (lifted) colour, so the form reads at a glance at the default zoom. Pure paint; the glow
+   * pulses on the sprite clock and is gone when the status is.
+   */
+  function drawFormAura(ctx, n, o, X, Y, s) {
+    const st = o.statuses;
+    if (!st || !DD.getStatus || o.lying > 0.5) return;
+    let col = null;
+    st.forEach(function (id) {
+      if (col) return;
+      const d = DD.getStatus(id);
+      if (d && d.type === 'buff' && d.showTurns) col = lifted(d.color);
+    });
+    if (!col) return;
+    const M = metricsN(n), pulse = 0.5 + 0.5 * Math.sin(o.t * 2.4), rx = Math.max(30, M.width * 1.45) * s, ry = rx * 0.46;
+    ctx.save();
+    if (o.alpha < 1) ctx.globalAlpha *= o.alpha;
+    ctx.translate(X, Y + 2 * s);
+    ctx.scale(1, ry / rx);
+    const gr = ctx.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx);
+    gr.addColorStop(0, rgba(col, 0.5 + 0.12 * pulse));
+    gr.addColorStop(0.7, rgba(col, 0.32));
+    gr.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+    ctx.lineWidth = Math.max(1.6, 2.4 * s);
+    ctx.strokeStyle = rgba(col, 0.85 + 0.15 * pulse);
+    ctx.beginPath(); ctx.arc(0, 0, rx * (0.62 + 0.05 * pulse), 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+
   /**
    * spec.underlay(g, t, opts): painted before (behind) the body at ground level (no hover, bob, lean or jump lift),
    * never tinted or flashed with it: spotlights, floor glyphs, light cones behind a unit.
@@ -2806,6 +2851,7 @@
     const s = zoom * (sheep ? clamp(n.scale, 0.8, 1.6) : n.scale) * o.scaleMul;
     const X = sx + o.offX * zoom, Y = sy + (o.offY - o.lift) * zoom;
     // opts.underlay / opts.statusFx === false: the bare body (silhouette masks, portraits, measurements)
+    if (o.statuses && opts.underlay !== false && opts.statusFx !== false) drawFormAura(ctx, n, o, X, sy + o.offY * zoom, s);
     if (n.underlay && opts.underlay !== false) drawUnderlay(ctx, n, o, X, sy + o.offY * zoom, s);
     const buffered = o.flash > 0.01 || (o.tint && o.tintAmt > 0.01) || o.alpha < 0.999;
     if (!buffered || !drawBuffered(ctx, n, o, X, Y, s, sheep)) drawDirect(ctx, n, o, X, Y, s, sheep);
