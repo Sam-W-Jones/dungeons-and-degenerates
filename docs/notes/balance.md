@@ -2995,3 +2995,83 @@ here 0.55; pooled 0.73 with the interval short of 1.0.
 **Levers that would fix the misses (the audit starts no iteration).** Deckard T5n(a): plan 3.5 LOW list, next steps after the cooldown: HP 24 -> 26, Dread Dividend 4 -> 5, a longer charm at III;
 an AutoPlay raise of the form price in plain fights helps T7 entry. T7 fear count and T10 cannot be reached by a knob (the pass's analysis stands): the lead decides whether Sweet Nothings /
 Fair Trade / the basic Frighten in the form, or the bands move to the kit. Ra'el T8: the orb share is a design call against the 1.22-1.43x pool share. E and Rasma: stop-and-report to the lead.
+
+## h23 tune (Dec 2) - the independent audit of the Dec 2 tune (tune:audit, Dec 3-4; trimmed by the user's "Trim the audit")
+
+The tree audited is the two tuners' final code: `js/data/heroes/deckard.js` = `.tmp/h23/tune/deckard/deckard.it4.js` (D1 flee + every damaging hit
+Frightens in the form, D2 AutoPlay, D3 HP 26, D4 Dread Dividend 5 / 7; D5 not taken) and `js/data/heroes/rael.js` = `.tmp/h23/tune/rael/it3/rael.js.final`
+(orb lifetime 3, Scorch 5 / 6 / 6, orb 10 / 12 / 14 HP, Strike a Match 3, R1 AI terms, the Backdraft object fix). The audit changed no number.
+`git diff 14ae7cd --stat`: the two hero files, their two suites, their two notes, `docs/DESIGN.md` (the two briefs and the section 5 lines) and the
+auditor's files (this file, `docs/notes/h23-digest.md`, `README.md`); no enemy row (`js/data/balance.js` unchanged), no other hero's file.
+Seeds (stock `tools/sim.sh`, `healers=ellaria,josiah,valdris&raw=1&verbose=1`, one page at a time): normal 240000-240299, casual 241000-241099,
+brutal 242000-242099, forced Deckard 243000 (T_A) / 243100 (T_B), forced Ra'el 243200 (T_A) / 243300 (T_B), smoke 245000-245099.
+Raw pages and scripts: `.tmp/h23/tune/audit/` (`compose.sh` writes `keys.txt`; `pool/` adds the Ra'el tuner's it3 normal pages 223000-223299, run
+on the identical code of both heroes after both tuners' last edits: 600 normal runs). Forced R_H is against the pooled Betty / Buga references
+(162600, 171600, 172600, 183000, 204500: 395 / 2,000 = 19.75%; those heroes, triples and every enemy row unchanged since); the trim ran no
+reference on the audit's own seeds (a deviation from the paired method, as both tuners did).
+
+| target | audit reading (n, Wilson / delta-method 95%) | tuners' last reading | verdict |
+|---|---|---|---|
+| T1 four-act | 23.7% (71/300, 19.2-28.8); pooled 600: **23.8%** (143/600, 20.6-27.4) | 24.3% (Deckard it4) / 24.0% (Ra'el it3) | PASS |
+| T2 act 3 cleared | 34.0% (102/300); pooled 34.3% (30.6-38.2) | - | PASS |
+| T3 | Svammiel 79.8% (71/89) / pooled **78.6%** (143/182, 72.1-83.9), 12.61 rounds; doors 97.5% (950/974; coven 95.9, league 99.0 over the 98.5 report line); 0 stalls in 7,516 pooled normal fights | v3.5 gate 81.7% | Svammiel point 1.4 under 80, CI overlaps: REPORT; doors PASS |
+| T3s | 1 stall in all audit pages (~11k fights): seed 243110 (Deckard T_B, Svammiel, Corelos alone at 6 / 62 against Svammiel at 40 / 414, Deckard down since mid-fight), replayed with `dump=1`: the known lone-hero-against-Svammiel grind, no Frightened unit, no orb | v3.5: 3 in 31.7k | PASS |
+| T4 | brutal **7%** (7/100, 3-14); casual 78% (69-85) | v3.5 8.0% / 81% | PASS / report |
+| T5n(a) Deckard forced | **1.24** (0.96-1.61; 49/200 = 24.5%: T_A 41/100, T_B 8/100); with the tuner's it4 pages (same code) 1.14 (0.93-1.39; 90/400) | 1.17 paired (0.83-1.66) / 1.01 pooled ref | **PASS** (point 0.01 under the 1.25 ceiling; pooled 1.14) |
+| T5n(b) Deckard pool | audit 300: 0.68x (7/48, 14.6%, 7.2-27.2 vs median 21.6%); pooled 600: **1.02x** (22/105, 21.0%, 14.3-29.7 vs 20.5%) | 0.76x (n 43) / 1.08x (n 131) | PASS (audit alone within noise) |
+| T5n(a) Ra'el forced | **0.94** (0.69-1.27; 37/200: T_A 35, T_B 2); with the tuner's final-code 224500 pages 0.94 (0.75-1.17; 74/400) | 0.87 (0.69-1.10) | PASS |
+| T5n(b) Ra'el pool | audit 300: 1.18x (14/55); pooled 600: **1.23x** (24/95, 25.3%, 17.6-34.8) | 1.15x (n 40) | PASS (under the 1.30x finding line) |
+| T5h (pool 600) | Priscilla 1.17x (21/88; v3.4 1.32), Rasma **0.93x** (17/89; v3.5 audit 0.63x, v3.4 0.90), Phat Gus 1.21x (27/109; 1.09), Biz 1.26x (24/93; 1.38); Master Dorkhai 1.06x (21/97, report), Pebbles 0.91x (17/91, report) | - | PASS / report (no forced pages for Pebbles or Dorkhai, per the trim) |
+| T5o (report) | Zarathor 31.0% (36/116, 23.3-39.9; v3.4 39.6, **-8.6**), Pebbles 18.7% (12.0-27.9; 25.5, **-6.8**), Syllamin 33.3% (33.6), Corelos 20.0% (21.8) | - | Zarathor and Pebbles outside the +-5 rail, both CIs hold the v3.4 point: REPORT |
+| E Ellaria's parties | pooled 53.8% (49/91, 43.7-63.7; n < 150); without Deckard 53.9%, without Ra'el 52.6% | v3.5 audit 50.8% | above the 52% floor (n short of 150): REPORT |
+| T6 | Josiah 15.9, Ellaria 11.2, Valdris 3.4 (others 54%: the standing OTHERS < 60% flag); next non-healer Sparrow 3.0; `lift:deckard` / `lift:rael` to others 0.00 | - | PASS (Valdris report as before) |
+| T7 Deckard (forced 2,525 fights; normal pool 1,332) | regular fights: entry **69.6%** forced / 66.8% normal (pages 60.4-73.4); uptime 31.2% / 29.8%; uses **0.75** / 0.73 (0.9-1.6); foes Frightened **1.22** / 1.19 a regular fight (3-10); flees **0.39** / 0.37 (>= 1.5); boss: entry 91.0% / 92.3%, uses **1.31** / 1.29 (1.8-3.2), flees 0.04 (by rule); doors entry 95.0%; all fights: entry 78.1%, uptime 34.4%, fear 2.14; Make an Example on a Frightened foe 24 / 34 casts (71%); Sweet Nothings + Fair Trade 1.14 a fight; **allyHarm 0 in every fight** | entry 68.5 / 65.7, uses 0.74, fear 1.18, flees 0.40 | entry, uptime, boss entry, Example, charms, allyHarm PASS; **uses, fear count, flees MISS** (as the tuner said) |
+| T8 Ra'el (forced 2,462 fights; normal pool 1,212) | orb in 98.8% / 98.7% of fights, by round 2 92.2% / 91.7% PASS; 1.43 orb turns a conjure (deaths 0.75-0.82, burn-outs 0.34-0.37 a fight: the >= 2-turns share is not instrumented, likely MISS); Scorch **1.36** / 1.39 uses (>= 2), **1.30** / 1.28 foes a use (>= 1.8); **orb share 18.5% / 18.4%** (25-40; regular fights 25-26%, bosses 11-12%); jumps 1.68 / 1.71 PASS; Wildfire burns **0.38** / 0.33 a fight (>= 1); oilBurn 9 HP in 200 runs | orb share 18.1%, Scorch 1.41 / 1.25, Wildfire 0.13 | **MISS** on Scorch, foes a use, orb share, Wildfire (the tuner's named misses) |
+| T8 allyHarm | normal pool **0** in 1,212 fights; forced T_B 0; forced T_A **6 fights (16 HP), all in ONE run (seed 243257)**, every one an ally next to Ra'el taking 1-2 `cause: 'other'` damage from him once per damaging skill he used, from the act-1 boss on: the cursed generic weapon Flail of Uncontrolled Flailing's backswing (items.js, any wearer), which his `guarded()` counter does not exclude (it excludes only the item knockbacks); not his kit (see the replay below) | 0 on the final code | counter artifact: REPORT (gate holds on his kit); request below |
+| T10 | `lift:deckard` **0.44 fires, 1.53 HP** a fight (pool lift row; forced kit 0.34 / 1.64; waistcoat-worn 0.33 / 1.87) | 0.33-0.44 / 1.5 | **MISS** (0.5-1.2 / 2-6) |
+| T10 | `lift:rael` 1.51 fires, 2.86 HP (Marshmallow worn 1.35 / 4.03); to others 0 | 1.45 / 2.95 | PASS |
+| T11 (report) | `lift:priscilla` 0.81 / 3.63, `lift:dorkhai` 2.49 / 5.80, `lift:pebbles` 1.90 / 5.02 | v3.4 0.81 / 3.66, 2.46 / 6.18 | in noise |
+| T12 | 0 errors, 0 `DD.warn` on every audit page; smoke: see below | - | PASS |
+
+**Findings.**
+1. **Deckard's Frightened foe still TARGETS him on its fleeing turn** (`.tmp/h23/tune/audit/harness/target.js`, `shots/target.json`): a Bandit Bard Critic
+   Frightened by his Courtesy Bolt flees 3 tiles, then uses Bad Review (4 damage + Weakened, range 6) on him: the hit lands for 0 (the fear's x0) but the
+   Weakened rider lands. The lead's default for the user's "Flee" says "that turn it never attacks or targets Deckard"; the code zeroes the damage and
+   prices him at 0 in `DD.AI.estimate`, but a status rider still has AI value and still applies. Damage-only foes (the Goblin Slingshot Kid) leave him
+   alone. Not a numbers fix (owner: `deckard.js`; the AI target list would need a "not him this turn" filter like stealth, or the fled turn would
+   need the riders cancelled too); the descs ("never attacks him") overstate it for rider skills.
+2. **T7 uses / fear / flees and T10 still miss** after D1-D4 exactly as the Deckard tuner reported: one 2-turn window per regular fight at cooldown 4.
+   D5's condition (forced under 0.80) does not hold (1.24 / 1.14), so D5 was not taken; the audit forced point (1.24) leaves no room for a cooldown
+   step under the 1.25 ceiling on its own seeds (pooled 1.14 would).
+3. **Ra'el's T8 share misses stand** (18.4-18.5% of his damage from the orb; Scorch 1.4 uses, 1.3 foes a use; Wildfire 0.3-0.4 burns a fight). His pool
+   share 1.23x sits under the 1.30x line with little room: more orb power needs a paired cut (the tuner's suggestion: Scorch +1 with Flaming Stick -1).
+4. **The T8 allyHarm counter counts a generic cursed item.** Seed 243257 (T_A): every one of the 6 fights with allyHarm on the page is that run, the ally
+   damage is `cause: 'other'` from Ra'el once per damaging skill, to adjacent allies only (the flail's 2 minus armor), never from the orb, Wildfire or a
+   push; diag `.tmp/h23/tune/audit/diag/diag_243200.txt` (page replay with a damage logger) and `diag_243257.txt` (the single run, his items). The
+   Ra'el tuner's brazier fix was a real kit fix; this one is not his kit. The v3.5 audit's 5 unexplained forced fights were probably the same.
+5. **Determinism flake (not the tuned heroes).** The integration suite "V3 - determinism ..." fails in both of this audit's full runs, on the h21
+   party (Priscilla, Master Dorkhai, Hjalmar, Betty; neither tuned hero in it), at the same log line 147 but in OPPOSITE directions (run 1: Master
+   Dorkhai "swaps places with Hjalmar" -> "hires Hjalmar for pest control"; run 2 the reverse), so the two plays of that fight differ from run to run,
+   not because of the grown cosmetic pools. It passes isolated (`suite=determinism`: 5 suites, 128 assertions, twice) and passed in the Ra'el tuner's
+   full run (Dec 3 22:24, the same code); the Ra'el review (h23) saw it once too. Owner: the integration suite / `dorkhai.js` (a mechanic or an
+   AutoPlay choice that reads state other than `state.rng`, e.g. the cosmetic `DD.rng` at `dorkhai.js` 472 / 736 / 751 or an order-dependent cache): REPORT to the lead.
+
+**Smoke and suite.** Smoke 245000-245099 (normal): 30 / 100 won (22-40), 1,283 fights, 0 errors, 0 `DD.warn`, 0 stalls, allyHarm 0. The ONE full `tools/test.sh`
+(the trim: once): **1578 suites, 199886 assertions ok, 7 failures in 4 sections, 0 swallowed "Error in"** - identical counts to the earlier full run of this audit
+(Dec 3). 6 failures are the stale integration pins both tuners reported (`tests/content/integration.js`, not theirs or mine: Scorch I 3 -> 5 twice; the
+stun-immune foe's hit on its fleeing turn 4 -> 0, Dread Dividend +4 -> +5 and 10 -> 14 -> 15 in "Deckard's fear"; +4 -> +5 in "Priscilla's errand"); the 7th is
+the determinism flake (finding 5). No failure in `hero_deckard` or `hero_rael`.
+
+**Shots** (`.tmp/h23/tune/audit/shots/`, the probe harness `harness/` sources `tools/chrome_slot.sh`, game query `debug=1&fixtures=1`, read):
+`deckard_bolt_fear.png` (Dread form on, Courtesy Bolt for 7, "Test Grunt is Frightened.", the fear chip on the grunt), `deckard_flee.png` (the grunt fled to the
+far side, "Test Grunt flees from Deckard in terror. A tactical retreat, it insists."), `rael_orb_cluster.png` (the orb steered between three grunts, Short Wick
+chip 3 on its card, Scorch 5 to each, the knight beside it untouched).
+
+**Requests (to the lead; none is a numbers fix the auditor may make).**
+- `js/data/heroes/deckard.js` (finding 1): on the turn a Frightened foe fled it must not target Deckard at all (the AI.estimate x0 does not stop a rider skill),
+  or the descs / tip / release note must say "deals him no damage" instead of "never attacks him".
+- `js/data/heroes/rael.js` `guarded()`: exclude the generic cursed Flail of Uncontrolled Flailing's backswing (`tags: ['item_flail']`) like the item knockbacks, so
+  T8's allyHarm gate counts his kit only.
+- `tests/content/integration.js`: the 6 stale pins listed by both tuners; the determinism flake (finding 5).
+- T7 (uses / fear / flees), T10 (Deckard) and T8 (orb share, Scorch, Wildfire) stay named misses: a design call (more form windows, e.g. the D5 cooldown step,
+  with Deckard's forced point at 1.24; a paired orb step for Ra'el at 1.23x pool).

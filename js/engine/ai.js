@@ -51,14 +51,17 @@
    */
   function activeTaunter(u) { const t = taunter(u); return t && G().hostile(u, t) ? t : null; }
   AI.activeTaunter = activeTaunter;
-  /** Units the AI wants to hurt: hostile, active, not stealthed; only the taunter while taunted. */
+  /**
+   * Units the AI wants to hurt: hostile, active, not stealthed, not shunned (DD.Targeting.shuns: a status of u that leaves
+   * that foe alone, Deckard's Frightened on its fleeing turn); only the taunter while taunted.
+   */
   AI.targetsFor = function (u) {
     const t = activeTaunter(u);
-    if (t) return [t];
-    return S().units.filter(function (o) { return active(o) && G().hostile(u, o) && !has(o, 'stealth'); });
+    if (t) return DD.Targeting.shuns(u, t) ? [] : [t];
+    return S().units.filter(function (o) { return active(o) && G().hostile(u, o) && !has(o, 'stealth') && !DD.Targeting.shuns(u, o); });
   };
   function isFoe(u, o, taunt) {
-    if (!active(o) || !G().hostile(u, o) || has(o, 'stealth')) return false;
+    if (!active(o) || !G().hostile(u, o) || has(o, 'stealth') || DD.Targeting.shuns(u, o)) return false;
     return !taunt || o === taunt;
   }
 
@@ -1014,9 +1017,9 @@
     DD.Act.touch();
   };
 
-  /** A tracked unit the shot can no longer follow: gone, downed, or a stealthed foe (§4.4 stealth). */
+  /** A tracked unit the shot can no longer follow: gone, downed, a stealthed foe (§4.4 stealth) or one it shuns (T.shuns). */
   function lostTrack(unit, t) {
-    return !active(t) || (G().hostile(unit, t) && has(t, 'stealth'));
+    return !active(t) || (G().hostile(unit, t) && has(t, 'stealth')) || DD.Targeting.shuns(unit, t);
   }
 
   /** Current target tile of an intent (after pushes); null if a tracked unit is gone or stealthed. */

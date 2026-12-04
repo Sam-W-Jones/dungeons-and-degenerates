@@ -43,11 +43,11 @@ tree after wave 2 and its reviews; the balance pass comes next and owns the numb
 
 ## 3. The two kits
 
-**Deckard** (24 HP +4, AP 3, move 4, armor 0, init +2; basic Courtesy Bolt 5, range 4, never Frightens)
+**Deckard** (26 HP +4 (24 before the Dec 2 tune), AP 3, move 4, armor 0, init +2; basic Courtesy Bolt 5, range 4, Frightens in the form since the Dec 2 tune)
 
 | skill | AP / cd | I | II | III |
 |---|---|---|---|---|
-| Drop the Smile (starter) | 1 / 4, 3, 4 | the form 2 turns: +2 damage per skill hit, 1 less taken per skill hit, his skills Frighten every foe they hit | cd 4 | 3 turns |
+| Drop the Smile (starter) | 1 / 4, 3, 4 | the form 2 turns: +2 damage per skill hit, 1 less taken per skill hit, every foe his skills damage (Courtesy Bolt included) is Frightened | cd 4 | 3 turns |
 | Sweet Nothings (starter) | 1 / 4, 3, 3 | Charm 1 turn, range 4, not bosses | range 5 | + Marked 3 |
 | Fair Trade | 1 / 3, 2, 2 | swap with a foe, Confused 1, range 4 | range 5 | + 4 Block |
 | Wicked Glamour | 2 / 1 | 8 + Dazzled 1 | 10 | 12 |
@@ -58,15 +58,15 @@ tree after wave 2 and its reviews; the balance pass comes next and owns the numb
 | Lovely Hair, Honestly | 1 / 3, 2, 2 | Inspired 2 | | Inspired 3 |
 | Entirely Without Malice (100 Hype) | 2 | the form (3 turns), then 8 (+2) to every foe within 4, Frightened | | |
 
-Frightened (foe-held, 1 turn): at its turn start it backs off 2 tiles over plain ground; its hits on him deal half; bosses and immovable foes stay put but still deal half; not stun-like.
-Dread Dividend (his one heal): a foe he Frightened is defeated: 4 HP (6 with the Silk Waistcoat), once a round, self only, `lift:deckard`.
-Items: The Gentleman's Cane (+10% damage, the form 1 turn longer), Silk Waistcoat of Unlimited Confidence (+4 HP, Dividend 6), The Very Nice Ring (Sweet Nothings and Fair Trade +1 range, No Strings 1 less HP).
+Frightened (foe-held, 1 turn; the user's "Flee", Dec 2): on its turn it flees its full move away from him over safe ground (no hazard, ledge, object, surface or trigger tile, never through a wall), walks no farther and its hits on him land for 0 that turn; otherwise its hits on him deal half; bosses and immovable foes stand their ground but still deal half; not stun-like. (v3.5: backed off 2 tiles at its turn start.)
+Dread Dividend (his one heal): a foe he Frightened is defeated: 5 HP (7 with the Silk Waistcoat; 4 / 6 in v3.5), once a round, self only, `lift:deckard`.
+Items: The Gentleman's Cane (+10% damage, the form 1 turn longer), Silk Waistcoat of Unlimited Confidence (+4 HP, Dividend 7), The Very Nice Ring (Sweet Nothings and Fair Trade +1 range, No Strings 1 less HP).
 
-**Ra'el** (24 HP +4, AP 3, move 4, armor 0, init 0; basic Strike a Match 4 fire + Burn 1, range 4)
+**Ra'el** (24 HP +4, AP 3, move 4, armor 0, init 0; basic Strike a Match 3 fire + Burn 1, range 4 (4 in v3.5))
 
 | skill | AP / cd | I | II | III |
 |---|---|---|---|---|
-| Flaming Orb (starter) | 2 / 3, 3, 2 | orb 8 HP, Scorch 3 | 10 HP, Scorch 4 | 12 HP, Scorch 4 + Burn 1 |
+| Flaming Orb (starter) | 2 / 3, 3, 2 | orb 10 HP, Scorch 5 | 12 HP, Scorch 6 | 14 HP, Scorch 6 + Burn 1 (v3.5: 8 / 10 / 12 HP, Scorch 3 / 4 / 4) |
 | Flaming Stick (starter) | 2 / 1 | 7 + Burn 1, range 5 | 9 + Burn 1 | 11 + Burn 2 |
 | Wildfire | 2 / 2 | Burn 2, 2 rounds | 3 rounds | Burn 3, 3 rounds |
 | Flashover | 1 / 2 | 2 per stack (max 8), adjacent Burn 1 | 3 per stack (max 12) | Burn 2 |
@@ -77,9 +77,9 @@ Items: The Gentleman's Cane (+10% damage, the form 1 turn longer), Silk Waistcoa
 | Heat Haze (around the orb) | 1 / 2 | r 1, Weakened 1 turn | r 2 | 2 turns |
 | Nature's Reset Button (100 Hype) | 2 | 10 fire + Burn 2 to every foe within 3 of the orb (of him with none); the ground burns as Wildfire | | |
 
-The orb: flying hero-side summon, one at a time, 2 AP of its own, moves 3, never provokes, fire-proof, Scorch once a turn (a gate, not a cooldown); foes only are ever hurt.
+The orb: flying hero-side summon, one at a time, 2 AP of its own, moves 3, never provokes, fire-proof, Scorch once a turn (a gate, not a cooldown); foes only are ever hurt; it burns out at the end of the third of his turns after the conjure (the user's "Lifetime", Dec 2; the status Short Wick shows the turns left). Backdraft no longer hits an object it pushes a foe into (Dec 2).
 Controlled Burn: a Kindled foe dies Burning, adjacent foes Burn 2. Marshmallow Break (his one heal): 3 HP (5 with Marshmallow on a Stick), once a round, self only, `lift:rael`.
-Items: The Eternal Pilot Light (+10% damage; the first destroyed orb refunds Flaming Orb's cooldown), Flame-Retardant Robe (Allegedly) (+4 HP, +1 armor), Marshmallow on a Stick.
+Items: The Eternal Pilot Light (+10% damage; the first destroyed orb refunds Flaming Orb's cooldown, not one that burns out), Flame-Retardant Robe (Allegedly) (+4 HP, +1 armor), Marshmallow on a Stick.
 
 ## 4. Sim kit counters (iteration "int")
 
@@ -186,3 +186,66 @@ worst-case name) at the four sizes; nobody added a 25th. The next hero needs a l
 ## 4c. Release gate (v3.5)
 
 Two full `tools/test.sh` runs: PASS, 1577 suites, 199840 assertions, 0 failures, 0 swallowed errors, identical. Replay of the audit's first normal page (exact query, seeds 180000-180099): identical except the cosmetic Ra'el/Pebbles exchange counters (the kill exchange added after the audit); wins 25/100, 1266 fights. Fresh smoke 190000-190199: 0 errors, 0 DD.warn, 0 stalls, 20% and 17% wins. Shots (party select 1024x640 and 1920x1080, hall, title, combat, Dread form on, orb placed / steered / scorching) read clean. Open items stay as in section 4b (T5n Deckard forced reading, T7/T10, T8, E under 52%, Rasma).
+
+## 4d. The Dec 2 tune and its audit (v3.5.1; full table in docs/notes/balance.md "h23 tune (Dec 2)")
+
+What changed (the user's answers of Dec 2 and the lead's D1-D4 / R1-R3; section 3 above now quotes the new numbers): **Deckard** - in the Dread form every
+damaging hit Frightens (Courtesy Bolt included); a Frightened foe FLEES its full move away from him over safe ground on its turn, walks no farther and deals him
+0 that turn (half otherwise; bosses and immovable foes stand their ground at half); HP 24 -> 26; Dread Dividend 4 / 6 -> 5 / 7; AutoPlay prices the form higher
+with a foe in reach (D2); Drop the Smile cooldown stays 4 / 3 / 4 (D5 not taken). **Ra'el** - the orb burns out at the end of the third of his turns after the
+conjure (Short Wick shows the count; no Pilot Light refund for a burn-out); Scorch 3 / 4 / 4 -> 5 / 6 / 6 (+ Burn 1 at III); orb HP 8 / 10 / 12 -> 10 / 12 / 14;
+Strike a Match 4 -> 3; Scorch / Wildfire AutoPlay terms; Backdraft no longer hits the object a foe is pushed into. Nobody else changed (no enemy row, no other hero).
+
+Audit (Dec 3-4, trimmed: normal 240000-240299, casual 241000, brutal 242000, forced 243000-243399, smoke 245000; pooled with the Ra'el tuner's final-code normal
+pages 223000-223299 for 600 runs): T1 23.8% (20.6-27.4), T2 34.3%, Svammiel 78.6% (72.1-83.9, report), brutal 7%, casual 78%, 1 stall replayed (a lone Corelos
+against Svammiel), 0 errors / 0 warns. **T5n PASS for both**: Deckard forced 1.24 (0.96-1.61; with it4 1.14), pool 1.02x; Ra'el forced 0.94 (0.69-1.27), pool
+1.23x. T5h PASS (Rasma back to 0.93x); Zarathor (-8.6) and Pebbles (-6.8) outside the +-5 report rail, inside noise; E 53.8% (n 91). **T7** entry 69.6% / uptime
+31% / boss entry 91% PASS, but form uses 0.75 a regular fight, foes Frightened 1.22 and flees 0.39 MISS; **T10** `lift:deckard` 0.44 fires / 1.53 HP MISS; **T8**
+orb share 18.4%, Scorch 1.4 uses x 1.3 foes, Wildfire 0.3-0.4 burns MISS (named), allyHarm 0 on his kit (6 forced fights were the generic cursed Flail's
+backswing on one run, a counter gap). Findings for the lead: a fleeing Frightened foe can still aim a 0-damage rider skill (Weakened) at Deckard; the
+determinism suite flakes on the h21 party in full runs; integration.js holds 6 stale pins. Full suite once: 1578 suites, 7 failures (those), 0 "Error in".
+
+## Tune fixes (Dec 4) - tunefix:fix (the four items the audit left; the lead's decisions)
+
+1. **Deckard: flee means he is left alone.** On its fleeing (or cowering) turn a Frightened foe now aims NOTHING at him: no attack, no
+   skill, no status rider, no taunt, no area centred on his tile, no wind-up that tracks him; it still acts on others. No hook existed,
+   so the smallest engine change: a declarative status extra `shuns(st, unit, other)` read through `DD.Targeting.shuns` by
+   `T.unitMatches`, `T.tileMatches`, `AI.targetsFor`, the AI's `isFoe` and `lostTrack` (`js/engine/targeting.js`, `js/engine/ai.js`; the
+   owner's note is in docs/notes/hero-deckard.md "Deviations"; RULES: please list `shuns` in ARCHITECTURE section 5.3). Frightened
+   declares it for Deckard on the turn it fled. **Areas**: one aimed elsewhere may still include him, for 0 damage that turn (decision
+   written down). Pure, so AI.estimate, dry runs and AutoPlay agree. Test `hero_deckard: tune fix (Dec 4) ...` = the audit's probe (an
+   unafraid Bandit Bard Critic Weakens him; Frightened, it flees and lands nothing) plus the rule on a test archer; with `shuns` switched
+   off 6 of its assertions fail. The texts ("never attacks him") stay true; DESIGN's brief adds "it aims nothing at him".
+2. **Ra'el: the counter gap.** `guarded()` leaves out the cursed Flail's backswing (tag `item_flail`) like item knockbacks, so `allyHarm`
+   counts his kit only. Test `hero_rael: tune fix (Dec 4) ...`.
+3. **integration.js pins** now read the live values: Scorch I (`rae_scorch` level 1), Strike a Match (`rae_basic`), the seals Ra'el
+   holds (with Scorch 5 the two Scorches finish A Day's Work, which pays a seal: the old "4 + 1" passed by 3 + 2), `DD.Deckard.DIV` (both
+   Dividend pins and "10 -> 15"); the stun-immune foe's hit on its fleeing turn is 0 (the boss and the immovable foe stay at half); the
+   "backs off" / "flinch" wording is "flees" / "a flight". DESIGN section 5 Sustain: Dread Dividend 5, 7 with the waistcoat.
+4. **The determinism flake: root cause found, in the test's mask, not in a mechanic.** `maskedLog` dropped any log line holding a
+   cosmetic-pool fragment BEFORE it cut a line's cosmetic tail. v3.5 added Deckard's move bark `'Pardon me.'` (exactly 10 characters, so
+   a fragment), which sits inside the engine's swap quip `'Pardon me. Excuse me. Coming through.'` (actions.js SWAP_QUIPS, drawn on
+   DD.rng). So "Master Dorkhai swaps places with Hjalmar." (a mechanics line) vanished from the masked log whenever that quip was drawn,
+   and the two plays draw on DD.rng differently (grown pools), and DD.rng is seeded from Math.random per page: a random flake at line
+   147, either direction, alone or in a full run. Proof: a temporary hunt over 6 fixed cosmetic seeds (h21 party, both plays): the fight
+   state was identical every time, and the masked swap count fell from 2 to 1 or 0 exactly when that quip was drawn. Fix
+   (tests/content/integration.js only): cut the cosmetic tails first (break, swap, and barrel shot / whack quips), then test fragments;
+   plus an assertion that a quipped swap line survives the mask whichever quip it drew. Stricter, not looser: no line that was kept
+   before is dropped now. No game file changed for it.
+
+Verification: see "Full run (Dec 4)" below.
+
+### Full run (Dec 4) - tunefix:verify (independent)
+
+- **Flee probe** (own harness, `.tmp/h23/tunefix/verify/flee.js`, `debug=1&fixtures=1`): every registered non-test enemy (69), 3 seeds,
+  Frightened by Courtesy Bolt in the form, then its real turn via `Combat.endTurn()`; recorded every `skill:used` (single target, centre
+  tile, area), every `addStatus` / `damage` from it onto Deckard and every wind-up it declared. 162 fleeing turns: all fled, **0 aimed at
+  him**, 0 touched him by area; the unafraid control aimed at him in 156 of 207 runs. Rooted and adjacent (cowering, 2 seeds): 106 cowering
+  turns, 0 aimed at him (control 102 of 138 aimed). Bosses and immovable foes (15 kinds x 3): never moved, never shun him, an 8 hit lands
+  for 4.
+- **Ra'el**: `flailBackswing` excludes only `item_flail` damage to a non-hostile target; the verifier added `A().simulating` to its guard
+  (a dry run inside a guarded skill must not grow the item share). Counter only, no balance effect.
+- **Full `tools/test.sh` twice**: `PASS - 1580 suites, 199913 assertions ok, 0 failures` both times, identical counts; the only "Error in"
+  lines are the suites' own injected throws (boom / intentional / exploded), identical in both runs.
+- **Smoke** `tools/sim.sh "debug=1&raw=1&seeds=100&from=246000&healers=ellaria,josiah,valdris"` (`.tmp/h23/tunefix/smoke.txt`): 21 / 100
+  won (14-30), 1,139 fights, 0 errors, 0 `DD.warn`, 0 stalls, 0 timeouts, allyHarm 0 (Deckard and Ra'el, every kind).

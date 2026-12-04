@@ -3,18 +3,21 @@
  * swap-and-confuse, dazzle and mark from range, and a Dread form he chooses to enter. Spec: .tmp/h23/addendum-deckard.md.
  * - THE DREAD FORM (the user's correction, plan D17: it BUFFS HIM and ENEMIES FEAR HIM): Drop the Smile (1 AP) puts dec_dread
  *   on him for 2 turns, the one he casts it on counting (the cane adds one): +2 damage with every skill hit, 1 less damage
- *   from every skill hit he takes, and his damaging skills (not the basic) Frighten every foe they damage. He is never afraid, never
- *   weakened, and nothing about the form costs him anything near foes.
- * - dec_fear (Frightened) sits on FOES: for one turn the foe backs off 2 tiles from him at its turn start (bosses and
- *   immovable foes stay put), and its hits on him deal half damage. Not stun-like and not one of Master Dorkhai's
- *   Pest Control controls (nothing here reads another hero).
+ *   from every skill hit he takes, and every damaging skill hit of his (the basic included, Dec 2) Frightens the foe. He is never
+ *   afraid, never weakened, and nothing about the form costs him anything near foes.
+ * - dec_fear (Frightened) sits on FOES (the user, Dec 2: "Flee"): on its next turn the foe FLEES, its full move away from him
+ *   over safe ground (never onto a hazard, a ledge or a trigger tile, never through a wall), and that turn it never attacks
+ *   him: it aims nothing at him (the status `shuns` him, Dec 4) and its hits on him land for nothing; otherwise its hits on
+ *   him deal half damage. Bosses and immovable foes stand their ground: half damage only. Not stun-like and not one of
+ *   Master Dorkhai's Pest Control controls (nothing here reads another hero).
  * - Dread Dividend (his ONE conditional heal, Nov 18): once a round, when a foe he Frightened is defeated, he heals himself
- *   4 (6 with the Silk Waistcoat), labelled 'lift:deckard' and behind an active() check. Never a button, a threshold
+ *   5 (7 with the Silk Waistcoat; 4 / 6 before the Dec 2 tune), labelled 'lift:deckard' and behind an active() check. Never a button, a threshold
  *   or a revive. Healers of others stay Ellaria, Josiah and Valdris.
  * - He never betrays: nothing of his hurts or forces an ally. No Strings Attached costs only HIM HP; Fair Trade swaps him
  *   with a FOE; Gracious Exit moves only him. The doubt ("it is never entirely clear...") is cosmetic barks, once each a
  *   fight, on DD.rng, never while simulating. Fey, not infernal: deal, terms, favour, gift, glamour.
- * Registers: hero deckard, 11 skills (dec_*), 2 statuses, 3 items, 3 tips. No summons, objects or engine edits.
+ * Registers: hero deckard, 11 skills (dec_*), 2 statuses, 3 items, 3 tips. No summons or objects. Engine: Frightened declares
+ *   `shuns` (DD.Targeting.shuns, read by targeting.js and ai.js; the Dec 4 tune fix, docs/notes/hero-deckard.md "Deviations").
  * Public helpers for tests / the sim: DD.Deckard (stats(cs) = D18 kit counters, painters, constants).
  */
 (function () {
@@ -27,11 +30,12 @@
   const CANE = 'dec_cane', COAT = 'dec_waistcoat', RING = 'dec_ring';
   const FORM_DMG = 2;            // +damage with every skill hit while in the form
   const TAKEN = -1;              // damage taken per skill hit while in the form
-  const FLINCH = 2;              // tiles a Frightened foe backs off at its turn start
-  const FEAR_MULT = 0.5;         // a Frightened foe's hits on him
-  const DIV = 4, DIV_COAT = 6;   // Dread Dividend
+  const FEAR_MULT = 0.5;         // a Frightened foe's hits on him (0 on the turn it flees: it never attacks him then)
+  const FLEE_PROVOKE = 15;       // how much farther (x10 per tile) a fleeing foe must get to risk an attack of opportunity
+  const DIV = 5, DIV_COAT = 7;   // Dread Dividend (tune Dec 2, D4: was 4 / 6)
   const SIG_TURNS = 3;
   const FEAR_VALUE = 5;          // AutoPlay's price of one Frightened foe (damage-equivalent; never shown; h23 balance it1: 3 -> 5)
+  const SMILE_NEAR_BASE = 26, SMILE_NEAR_CAP = 44;   // AutoPlay: the basic-only form with a foe in reach (tune Dec 2, D2: was 14 / 32)
   const DOUBT_CHANCE = 0.25, HUSH_CHANCE = 0.2;
   const VIOLET = '#6a4c9c', VELVET = '#2b2142', SILK = '#cfd2e6', WISP = '#9fe6c8', DREAD_COL = '#9b87d6';
   const COUNTERS = ['turns', 'formEntries', 'formTurns', 'fearApplied', 'flinches', 'halvedHits', 'halvedSaved', 'formDmg', 'takenSaved',
@@ -99,8 +103,8 @@
     id: DREAD, name: 'Dread Form', icon: '🌑', color: VELVET, type: 'buff', stacking: 'refresh', maxStacks: 1,
     decay: 'turnEnd', skipFresh: false, showTurns: true, defaultTurns: 2,
     desc: function () {
-      return 'Dread form: +' + FORM_DMG + ' damage with every skill hit, 1 less damage from every skill hit he takes, and his damaging skills ' +
-        '(not the basic) Frighten every foe they damage.';
+      return 'Dread form: +' + FORM_DMG + ' damage with every skill hit, 1 less damage from every skill hit he takes, and every foe his ' +
+        'skills damage (Courtesy Bolt included) is Frightened.';
     },
     telegraphFlat: function () { return FORM_DMG; },
     takenFlat: function (st, unit, d) { return d && d.cause === 'skill' ? TAKEN : 0; },
@@ -110,8 +114,7 @@
         if (!d || !holds(d.source, st) || !skillHit(d) || !(d.dealt + d.blocked > 0)) return;
         const src = d.source, f = d.target;
         count(src, 'formDmg', FORM_DMG);
-        if (!d.skill || d.skill.id === 'dec_basic') return;
-        if (!active(f) || !(f.hp > 0)) return;
+        if (!d.skill || !active(f) || !(f.hp > 0)) return;
         const inst = A().addStatus(f, FEAR, { turns: 1 }, src);
         if (inst && !A().simulating) {
           count(src, 'fearApplied');
@@ -131,62 +134,85 @@
     },
   });
 
-  /** A tile with nothing on it that could react to a foe stepping there: free, flat, no object, surface, hazard or drop. */
-  function plainStep(from, x, y, unit) {
+  /** A tile a fleeing foe may cross or stop on: in bounds, no object, surface, hazard, trigger terrain or (for a walker) drop. */
+  function safeStep(x, y, unit) {
     const tl = G().tile(x, y);
-    if (!tl || !G().inBounds(x, y) || !G().isFree(x, y, unit) || G().isDrop(x, y)) return false;
-    if (tl.obj || tl.surface || G().hazardAt(x, y, unit) || G().terrain(tl).onEnter) return false;
-    return G().canStep(unit, from, { x: x, y: y });
+    if (!tl || !G().inBounds(x, y) || tl.obj || tl.surface) return false;
+    if (!G().isFlying(unit) && G().isDrop(x, y)) return false;
+    return !G().hazardAt(x, y, unit) && !G().terrain(tl).onEnter;
   }
-  /** How many of the 2 tiles straight back from him the foe can really back off (0-2), over plain ground only. */
-  function flinchSteps(src, unit) {
-    const dir = U.dirTo(src, unit);
-    let n = 0, x = unit.x, y = unit.y;
-    if (!dir || (!dir.x && !dir.y)) return 0;
-    const dx = U.sign(dir.x), dy = dx ? 0 : U.sign(dir.y);
-    for (let i = 0; i < FLINCH; i++) {
-      if (!plainStep({ x: x, y: y }, x + dx, y + dy, unit)) break;
-      x += dx; y += dy; n++;
-    }
-    return n;
+  /**
+   * Where a Frightened foe runs to: the reachable tile (its full move, walls and foes in the way as for any walk) farthest
+   * from him over safe tiles only; an attack of opportunity on the way costs it FLEE_PROVOKE (it risks one to gain 2 tiles).
+   * Null when no tile is farther than where it stands. Pure (reads the grid only).
+   */
+  function fleeSpot(src, unit) {
+    const reach = G().reachable(unit, DD.Combat.effectiveMov(unit), { aoo: true });
+    let best = null, bestSc = dist(unit, src) * 10;
+    reach.forEach(function (e) {
+      if (!e.path || !e.path.length || !e.path.every(function (p) { return safeStep(p.x, p.y, unit); })) return;
+      const sc = dist(e, src) * 10 - (e.provokes ? e.provokes.length : 0) * FLEE_PROVOKE - (e.cost || 0) * 0.01;
+      if (sc > bestSc) { best = e; bestSc = sc; }
+    });
+    return best;
   }
+  /** Is this the turn the foe holding fear st fled (or cowered) on? Then it never attacks him and walks no farther. */
+  function fledNow(st) { const s = S(); return !!st && !!s && st.fled === s.turn; }
 
-  let flinching = 0;   // inside a flinch: what a push sets off is his (allyHarm)
-  /** A Frightened foe backs off at the start of its turn (bosses and immovable foes stay put, charmed and stunned ones too). */
-  function flinch(unit, st) {
+  let flinching = 0;   // inside a flee: what the walk sets off is his (allyHarm)
+  /**
+   * A Frightened foe's turn start (the user, Dec 2: "Flee"): it runs its full move away from him over safe ground, then
+   * walks no farther and never attacks him that turn. Bosses and immovable foes stand their ground (half damage only);
+   * a charmed, polymorphed or stunned foe does nothing different. A rooted or cornered one cowers where it is.
+   */
+  function flee(unit, st) {
     flinching++;
-    try { flinch2(unit, st); } finally { flinching--; }
+    try { flee2(unit, st); } finally { flinching--; }
   }
-  function flinch2(unit, st) {
-    const src = byId(st && st.source);
-    if (!active(src) || !active(unit) || !hostile(src, unit)) return;
+  function flee2(unit, st) {
+    const src = byId(st && st.source), s = S();
+    if (!s || !active(src) || !active(unit) || !hostile(src, unit)) return;
     if (A().isImmovable(unit) || A().isBoss(unit)) return;
     if (has(unit, 'charmed') || has(unit, 'sheep') || A().isStunned(unit)) return;
-    const n = flinchSteps(src, unit);
-    if (!(n > 0)) return;
-    // slide: false and plain tiles only, so a flinch never sets off a tile effect (a barrel, a trap, lava, a surge) that could
-    // reach an ally: nothing of his hurts or forces an ally, even by chain reaction
-    const r = A().push(src, unit, U.dirTo(src, unit), n, { bump: 0, slide: false });
-    if (!r || !(r.moved > 0) || A().simulating) return;
-    count(src, 'flinches');
-    FX().text(unit, '😨', { color: DREAD_COL, size: 15, parallel: true });
+    const to = A().cantMove(unit) ? null : fleeSpot(src, unit);
+    const x0 = unit.x, y0 = unit.y;
+    // its own walk (it provokes like any walk): only safe tiles, so it never sets off a tile effect that could reach an ally
+    if (to) A().moveAlong(unit, to.path, { provoke: true });
+    st.fled = s.turn;
+    if (!active(unit) || A().simulating) return;
+    const moved = unit.x !== x0 || unit.y !== y0;
+    if (moved) count(src, 'flinches');
+    FX().text(unit, moved ? '😨💨' : '😨', { color: DREAD_COL, size: 15, parallel: true });
     const d = dd(src);
     if (!d.flinchLogged[unit.id]) {
       d.flinchLogged[unit.id] = true;
-      A().log(unit.name + ' backs away from ' + src.name + ', politely.', 'status');
+      A().log(moved ? unit.name + ' flees from ' + src.name + ' in terror. A tactical retreat, it insists.' :
+        unit.name + ' is too scared of ' + src.name + ' to go near him.', 'status');
     }
-    A().maybeBark(src, 'fear', 0.4);
+    if (moved) A().maybeBark(src, 'fear', 0.4);
   }
+  /** Its hits on him: nothing on the turn it fled (it never attacks him then), half otherwise. */
+  function fearMult(st) { return fledNow(st) ? 0 : FEAR_MULT; }
 
   DD.registerStatus({
     id: FEAR, name: 'Frightened', icon: '😨', color: DREAD_COL, type: 'debuff', stacking: 'refresh', maxStacks: 1,
     decay: 'turnEnd', showTurns: true, defaultTurns: 1,
-    desc: function () { return 'Afraid of Deckard: at the start of its turn it backs off ' + FLINCH + ' tiles from him, and its hits on him deal half damage.'; },
+    desc: function () {
+      return 'Afraid of Deckard: on its turn it flees, its full move away from him (never onto a hazard), and never attacks him; ' +
+        'its hits on him deal half damage. Bosses stand their ground: half damage only.';
+    },
+    // after it fled it walks no farther this turn (it may still act on others from where it ended)
+    noMove: function (st) { return fledNow(st); },
+    // ...and aims nothing at him that turn (Dec 4, the user's "Flee": he is left alone): no attack, no skill, no status rider,
+    // no area centred on him, no wind-up that tracks him (DD.Targeting.shuns, read by the targeting rules and the AI). An area
+    // aimed elsewhere may still reach him; its hit on him is 0 (fearMult). Pure: the AI's and AutoPlay's dry runs see the same
+    shuns: function (st, unit, other) { return !!other && other.id === st.source && fledNow(st); },
+    heldThrough: function () { return false; },
     hooks: {
-      onTurnStart: flinch,
-      modifyOutgoingDamage: function (d, st) { if (d && holds(d.source, st) && d.target && d.target.id === st.source) d.mult *= FEAR_MULT; },
-      // pure: DD.AI.estimate (enemy planning, AutoPlay's danger model) stops overrating hits on him
-      estimateDealt: function (e, st) { if (e && holds(e.attacker, st) && e.target && e.target.id === st.source) e.mult *= FEAR_MULT; },
+      onTurnStart: flee,
+      modifyOutgoingDamage: function (d, st) { if (d && holds(d.source, st) && d.target && d.target.id === st.source) d.mult *= fearMult(st); },
+      // pure: DD.AI.estimate (enemy planning, AutoPlay's danger model) reads the same numbers, so a fleeing foe never picks him
+      estimateDealt: function (e, st) { if (e && holds(e.attacker, st) && e.target && e.target.id === st.source) e.mult *= fearMult(st); },
       onDealDamage: function (d, st) {
         if (!d || !holds(d.source, st) || !d.target || d.target.id !== st.source || !(d.dealt + d.blocked > 0)) return;
         const deck = byId(st.source);
@@ -200,9 +226,9 @@
   // ---- the passive: Form of Dread and Dread Dividend -------------------------------------------------------
   function passiveDesc(user) {
     const turns = user ? ' for ' + plural(formTurns(user, DD.skillLevel(DD.getSkill('dec_drop_smile'), levelOf(user, 'dec_drop_smile'))), 'turn') : '';
-    return 'Drop the Smile puts him in Dread form' + turns + ': +' + FORM_DMG + ' damage per skill hit, 1 less damage taken per skill hit, and his ' +
-      'damaging skills (not the basic) Frighten every foe they damage. A Frightened foe backs off ' + FLINCH + ' tiles at its turn start and deals half ' +
-      'damage to him. Dread Dividend: once a round, when a foe he Frightened is defeated, he heals ' + (user ? divN(user) : DIV) + ' HP.';
+    return 'Drop the Smile puts him in Dread form' + turns + ': +' + FORM_DMG + ' damage per skill hit, 1 less damage taken per skill hit, and every ' +
+      'foe his skills damage (Courtesy Bolt included) is Frightened. On its turn a Frightened foe flees its full move away from him and never attacks him; ' +
+      'its hits on him deal half damage (bosses stand their ground). Dread Dividend: once a round, when a foe he Frightened is defeated, he heals ' + (user ? divN(user) : DIV) + ' HP.';
   }
   function start(u) { u.data = u.data || {}; u.data.dec = fresh(); }
 
@@ -274,8 +300,8 @@
   function skill(def) { def.owner = def.owner || HERO; SKILLS[def.id] = def; return DD.registerSkill(def); }
   function foeOk(u, f) { return active(u) && active(f) && hostile(u, f); }
   /**
-   * AutoPlay's price of the fear a 2-AP skill of his puts on foes while he is in the form (about 5 a foe: a flinch and half
-   * damage to him; the dry run prices neither). Never shown to the player.
+   * AutoPlay's price of the fear a damaging skill of his (the basic included) puts on foes while he is in the form (about 5 a
+   * foe: it flees and leaves him alone, half damage to him; the dry run prices neither). Never shown to the player.
    */
   function fearScore(ctx) {
     const u = ctx && ctx.user;
@@ -293,6 +319,7 @@
     target: { type: 'unit', range: [1, 4], los: true, filter: 'enemy' },
     desc: function (L, user) { return 'Deals ' + L.dmg + ' damage to a foe within ' + reach(user, 'dec_basic', L, 4) + '.'; },
     flavor: 'He apologises first. It helps nobody, but it is polite.',
+    aiScore: function (ctx) { return fearScore(ctx); },
     execute: function (ctx) {
       const u = ctx.user, f = ctx.targetUnit;
       if (!foeOk(u, f)) return;
@@ -310,13 +337,13 @@
     canUse: function (ctx) { return ctx && ctx.user && inForm(ctx.user) ? 'Already frightening.' : true; },
     desc: function (L, user) {
       return 'Slips into Dread form for ' + plural(formTurns(user, L), 'turn') + ', this one counting: +' + FORM_DMG + ' damage per skill hit, 1 less taken per skill hit, ' +
-        'and his damaging skills (not the basic) Frighten every foe they damage. Sweet Nothings and Fair Trade deal no damage.';
+        'and every foe his skills damage (Courtesy Bolt included) is Frightened: it flees from him. Sweet Nothings and Fair Trade deal no damage.';
     },
     flavor: 'Nobody has ever seen what is under it. Nobody has asked twice.',
     forgetWarning: FORGET,
     preview: function (ctx) {
       const o = {};
-      if (ctx && ctx.user) o[ctx.user.id] = { text: '🌑 Dread form: +' + FORM_DMG + ' damage, 1 less taken, his damaging skills Frighten' };
+      if (ctx && ctx.user) o[ctx.user.id] = { text: '🌑 Dread form: +' + FORM_DMG + ' damage, 1 less taken, every foe he damages is Frightened' };
       return o;
     },
     aiScore: function (ctx) { return smileScore(ctx); },
@@ -345,7 +372,7 @@
   }
   /**
    * AutoPlay's price of the form (never shown): nothing unless a foe is within 5 after one move and 1 AP remains after the cast. The rest of
-   * the turn buys +2 per skill hit (and fear, about 5 a foe, from his 2-AP skills); the next turn about 0.8 of that. AutoPlay
+   * the turn buys +2 per skill hit and fear (about 5 a foe, from every damaging hit, the basic included); the next turn about 0.8 of that. AutoPlay
    * compares gross values, so the AP the cast itself costs, and the charm it would otherwise lose to, are added back.
    */
   function smileScore(ctx) {
@@ -357,10 +384,14 @@
     if (!foes.some(function (f) { return dist(u, f) <= 5 + (u.mov || 4); })) return 0;   // within 5 after one move
     const near = foes.filter(function (f) { return dist(u, f) <= 4; }).length;
     const lights = DD.Combat.slotsOf(u).some(function (sl) { return sl.id === 'dec_lights' && !(sl.cd > 0); });
-    let thisTurn;   // (basic only below)
-    if (damagerReady(u, cost)) return Math.min(44, (lights ? Math.min(3, Math.max(1, near)) : 1) * (FORM_DMG + 3) * 1.8 + 22);   // h23 balance it2: a fear skill ready (it1 priced the basic-only form the same: act 1 lost 11 points)
-    thisTurn = FORM_DMG * ((u.ap || 0) - cost);   // only the basic: +2 a shot, no fear
-    return Math.min(32, thisTurn * 1.8 + 14);
+    const shots = (u.ap || 0) - cost;   // the basic: +2 a shot, and each shot frightens a foe in reach (tune Dec 2, D1)
+    const thisTurn = FORM_DMG * shots + FEAR_VALUE * Math.min(shots, near);
+    // tune Dec 2 (D2): with a foe in reach the form beats a plain shot or a step (about +10 over it), never a kill shot (those
+    // read 15+ over a plain shot); with none in reach yet it waits for the step in, as before
+    const basic = near > 0 ? Math.min(SMILE_NEAR_CAP, thisTurn * 1.8 + SMILE_NEAR_BASE) : Math.min(32, thisTurn * 1.8 + 14);
+    if (!damagerReady(u, cost)) return basic;
+    // a fear skill ready (h23 balance it2); never below the basic-only price (tune Dec 2, D2: a socketed 2-AP skill used to make it LOWER)
+    return Math.max(basic, Math.min(44, (lights ? Math.min(3, Math.max(1, near)) : 1) * (FORM_DMG + 3) * 1.8 + 22));
   }
 
   // Starter: Sweet Nothings (a charm)
@@ -780,7 +811,7 @@
       'curse, and nobody has ever quite worked out whose side he is on. When he drops the smile, the Dread form makes him hit ' +
       'harder, and the monsters he hurts suddenly remember somewhere else to be.',
     color: VIOLET, unlock: null, pronoun: 'he',
-    stats: { hp: 24, ap: 3, mov: 4, armor: 0, init: 2 }, growth: { hp: 4 }, flags: {}, resist: {},
+    stats: { hp: 26, ap: 3, mov: 4, armor: 0, init: 2 }, growth: { hp: 4 }, flags: {}, resist: {},
     sprite: DEC_SPRITE,
     basic: 'dec_basic', signature: 'dec_signature',
     passive: PASSIVE,
@@ -814,7 +845,7 @@
       swap: ['{ally}, darling, do trade places. I insist.', 'Take my spot, {ally}. It\'s perfectly safe. Mostly.', 'After you, {ally}. No, truly. After you.',
         '{ally}! Lead on! I\'m right behind you. Right behind.'],
       dread: ['Don\'t mind my face. It does that.', 'Let me take off the nice part.', 'Smile\'s off. Shall we begin?', 'I\'m told this is the frightening bit.'],
-      fear: ['Oh, there it is. That look. Lovely.', 'Yes. Back away. Slowly. Good.', 'Shh. It\'s alright. It\'s not alright.'],
+      fear: ['Oh, there it is. That look. Lovely.', 'Yes. Run. Tell the others about me.', 'Shh. It\'s alright. It\'s not alright.'],
       deal: ['No strings. Don\'t check. Please don\'t check.', 'A gift! A gift is a gift is a gift.', 'Take it. Everyone takes it.'],
       flatter: ['Honestly, your hair. I\'m not joking.', 'Radiant. Look at you. Don\'t look at me.', 'You should be so proud. I am. Of me, for noticing.'],
       charm: ['I only want what\'s best for you.', 'Oh, I do love a good listener.', 'You\'re so right. About everything. Now come here.'],
@@ -830,7 +861,7 @@
   // ---- loading-screen tips -----------------------------------------------------------------------------------------------
   DD.registerNarration('tips', [
     'Deckard\'s Dread form lasts two of his turns, this one included. Drop the Smile, then Fairy Lights, Darling frightens the whole room.',
-    'A Frightened foe backs off 2 tiles and deals half damage to Deckard. Make an Example hits it harder.',
+    'A Frightened foe flees from Deckard on its turn and will not attack him. Make an Example hits it harder.',
     'No Strings Attached costs Deckard HP, not the ally. He insists it is a gift.',
   ]);
 
@@ -849,7 +880,7 @@
 
   // ---- test / debug API -------------------------------------------------------------------------------------------------------
   DD.Deckard = {
-    HERO: HERO, FORM_DMG: FORM_DMG, TAKEN: TAKEN, FLINCH: FLINCH, FEAR_MULT: FEAR_MULT, DIV: DIV, DIV_COAT: DIV_COAT, SIG_TURNS: SIG_TURNS,
+    HERO: HERO, FORM_DMG: FORM_DMG, TAKEN: TAKEN, FEAR_MULT: FEAR_MULT, FLEE_PROVOKE: FLEE_PROVOKE, fleeSpot: fleeSpot, DIV: DIV, DIV_COAT: DIV_COAT, SIG_TURNS: SIG_TURNS,
     DOUBT_CHANCE: DOUBT_CHANCE, HUSH_CHANCE: HUSH_CHANCE, COUNTERS: COUNTERS.slice(), FORGET: FORGET, BARKS: DD.getHero(HERO) ? DD.getHero(HERO).barks : null,
     DEC_SPRITE: DEC_SPRITE, PASSIVE: PASSIVE, SKILLS: SKILLS,
     stats: stats, inForm: inForm, formTurns: formTurns, sigTurns: sigTurns, divN: divN, hpOf: hpOf, passiveDesc: passiveDesc, dividend: dividend,

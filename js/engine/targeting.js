@@ -95,6 +95,22 @@
     return T.pure(function () { return base + (T.range(user, def, lv)[1] - T.range(null, def, lv)[1]); });
   };
 
+  /**
+   * [Dec 4, hero-deckard request] A status def may declare `shuns(st, unit, other) => bool` (pure, cheap): while true the
+   * unit holding it aims NOTHING at `other` — no unit-target skill (T.unitMatches), no tile-target skill centred on its
+   * tile (T.tileMatches), and the AI does not count it as a foe (AI.targetsFor, the planners' foe test, a wind-up tracking
+   * it loses track). An area aimed elsewhere may still include it. Deckard's Frightened: on the turn a foe flees, it
+   * leaves him alone. Pure.
+   */
+  T.shuns = function (unit, other) {
+    if (!unit || !other || unit === other || !unit.statuses || !unit.statuses.length) return false;
+    for (let i = 0; i < unit.statuses.length; i++) {
+      const st = unit.statuses[i], sd = DD.getStatus(st.id);
+      if (sd && typeof sd.shuns === 'function' && DD.safe('status ' + sd.id + ' shuns', sd.shuns, sd, [st, unit, other]) === true) return true;
+    }
+    return false;
+  };
+
   /** Unit filter relative to user (§3.2). */
   T.unitMatches = function (user, u, filter, single) {
     if (!u || u.dead) return false;
@@ -103,6 +119,7 @@
     if (u.flags && u.flags.untargetable) return false;
     const foe = DD.Grid.hostile(user, u);
     if (single && foe && user.side === 'enemy' && hasStatus(u, 'stealth')) return false;
+    if (single && T.shuns(user, u)) return false;
     switch (filter) {
       case 'enemy': return foe;
       case 'ally': return !foe && u !== user;
@@ -232,6 +249,7 @@
     const t = G.tile(x, y);
     if (!t) return false;
     const u = G.unitAt(x, y);
+    if (u && active(u) && T.shuns(user, u)) return false;   // never centred on a unit the user shuns (T.shuns)
     switch (filter) {
       case undefined: case null: case 'any': return true;
       case 'empty': return G.isFree(x, y) && !G.isDrop(x, y);

@@ -998,6 +998,9 @@ dealt, blocked, killed, overkill, highGround, credit, nullified, prevented, oppo
   the tick at the end of that turn, so `turns: 1` = "through its next turn"; false = that turn's end counts),
   `stunLike` (it loses its next turn like Stun: 0 AP / the AI turn passes, wind-ups interrupted, `stunImmune` covers it),
   `noMove: true | (st, unit) => bool` (can't take move actions, like Root: a grapple, a hold; pushes still work),
+  `shuns(st, unit, other) → bool` (v3.5.1: the unit may not aim anything at `other` - no single-target pick, no tile
+  skill centred on it, no AI target, a wind-up tracking it loses it; read through `DD.Targeting.shuns`; Deckard's
+  Frightened on its fleeing turn),
   `takenMult: number | (st, unit) => number` (damage-taken multiplier, applied next to Vulnerable and read by
   `DD.AI.estimate`), `telegraphFlat(st, unit) → number` (flat change of the unit's damage numbers: wind-ups and reach
   estimates, see §5.6). The pre-v2 `enemyDecay: 'afterPlan'` is gone (no planning phase). v2: `element` (the element of

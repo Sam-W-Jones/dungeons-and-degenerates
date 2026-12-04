@@ -238,7 +238,7 @@
     // the summon
     const sm = DD.getSummon('rae_orb_summon');
     t.eq(sm.pronoun, 'it', 'the orb is "it"');
-    t.eq(sm.hp, 10, 'def hp 10 (hpMult sets 8 / 10 / 12)');
+    t.eq(sm.hp, 10, 'def hp 10 (hpMult sets 10 / 12 / 14: Dec 2 tune, 8 / 10 / 12 before)');
     t.eq(sm.mov, 3, 'moves 3');
     t.eq(sm.ap, 2, '2 AP');
     t.ok(sm.flags.flying && sm.flags.noProvoke && sm.resist.fire === 0, 'flying, never provokes, fire-proof');
@@ -295,9 +295,9 @@
   });
 
   // ---- 2. the Flaming Orb: conjure ------------------------------------------------------------------------------
-  T.suite('hero_rael: Flaming Orb — conjure (range 4, free flyable tile), 8 / 10 / 12 HP, cooldown 3 / 3 / 2, one at a time, warms up a turn, no state.rng, the Pilot Light', function (t) {
+  T.suite('hero_rael: Flaming Orb — conjure (range 4, free flyable tile), 10 / 12 / 14 HP, cooldown 3 / 3 / 2, one at a time, warms up a turn, no state.rng, the Pilot Light', function (t) {
     if (!ready(t)) return;
-    [[1, 8, 3, 3], [2, 10, 4, 3], [3, 12, 4, 2]].forEach(function (c) {
+    [[1, 10, 5, 3], [2, 12, 6, 3], [3, 14, 6, 2]].forEach(function (c) {
       fight({ enemies: [{ id: 'test_grunt', x: 9, y: 4 }] });
       const s = DD.Combat.state, u = R(), lv = c[0];
       const sl = give(u, 'rae_orb', lv);
@@ -354,6 +354,52 @@
     t.eq(ql.cd, 3, 'without the item no refund');
   });
 
+  T.suite('hero_rael: the orb burns out (the user, Dec 2: a lifetime) — it acts on 3 of his turns, Short Wick shows 3 / 2 / 1, it goes out at the end of the third; no kill credit, no Pilot Light refund, a dispel does not stop the count, he can recast then', function (t) {
+    if (!ready(t)) return;
+    t.eq(Rz().ORB_LIFE, 3, 'lifetime: 3 of his turns');
+    [1, 2, 3].forEach(function (lv) { t.ok(desc('rae_orb', lv).indexOf('burns out after 3 of your turns') >= 0, 'Flaming Orb desc ' + lv + ': burns out after 3 of your turns'); });
+    t.ok(DD.getSummon('rae_orb_summon').desc.indexOf('Burns out after 3 of Ra\'el\'s turns') >= 0, 'the orb\'s own desc says it');
+    const wd = DD.getStatus(Rz().WICK);
+    t.ok(!!wd && wd.showTurns === true && wd.decay === 'never', 'Short Wick: shows its turns in the HUD, display only (decay never)');
+    fight({ heroes: [{ x: 2, y: 4, items: ['rae_pilot_light'] }], enemies: [{ id: 'test_grunt', x: 10, y: 8 }] });
+    const s = DD.Combat.state, u = R(), sl = give(u, 'rae_orb', 1);
+    const r0 = JSON.stringify(s.rng.getState());
+    conjure(t, 1, 4, 4);
+    const o = orb();
+    if (!o) return;
+    function wickOf() { const st = A().getStatus(o, Rz().WICK); return st ? st.turns : 0; }
+    function toHis() { let g = 0; DD.Combat.endTurn(); while (g++ < 8 && DD.Combat.current() !== u) DD.Combat.endTurn(); }
+    t.eq(wickOf(), 3, 'conjured: Short Wick 3 (the conjuring turn does not count)');
+    const seen = [];
+    for (let k = 1; k <= 3; k++) {
+      toHis();
+      t.ok(!o.dead && o.ap === 2, 'his turn ' + k + ' after the conjure: the orb is out with 2 AP');
+      seen.push(wickOf());
+      if (k === 2) A().removeStatus(o, Rz().WICK, { silent: true });   // a dispel: the count is the orb's own
+      if (k === 3) t.ok(DD.Combat.canUse(u, sl) !== true, 'his third turn: no second orb yet');
+    }
+    t.eq(seen.join(','), '3,2,1', 'Short Wick reads 3, 2, 1 on his turns (back after a dispel)');
+    const out = logged(/burns out/, function () { DD.Combat.endTurn(); });
+    t.ok(o.dead && !orb(), 'it goes out at the end of his third turn');
+    t.eq(out.length, 1, 'one log line: the Flaming Orb burns out');
+    t.eq(Rz().peek(u).refund, false, 'burning out is not being destroyed: no Pilot Light refund');
+    const st = Rz().stats(s);
+    t.eq(st.orbBurnouts + '/' + st.orbDeaths, '1/0', 'counted as a burn-out, not a death');
+    const os = A().statOf(o);
+    t.ok(!os || !(os.dmg > 0), 'no damage booked for its own end');
+    t.eq(JSON.stringify(s.rng.getState()), r0, 'no state.rng draw');
+    let g = 0;
+    while (g++ < 8 && DD.Combat.current() !== u) DD.Combat.endTurn();
+    u.ap = 3;
+    t.eq(DD.Combat.canUse(u, sl), true, 'his next turn: Flaming Orb is ready again (cooldown 3)');
+    // killed earlier: a normal death (the refund still pays), and its count stops
+    fight({ heroes: [{ x: 2, y: 4, items: ['rae_pilot_light'] }], enemies: [{ id: 'test_grunt', x: 10, y: 8 }] });
+    const p = R(), pl = give(p, 'rae_orb', 1);
+    conjure(t, 1, 4, 4);
+    kill(orb());
+    t.eq(pl.cd + ':' + Rz().stats(DD.Combat.state).orbDeaths, '0:1', 'destroyed before it burns out: a death, and the Pilot Light refund');
+  });
+
   // ---- 3. the orb's rules and FRIENDLY FIRE ----------------------------------------------------------------------
   T.suite('hero_rael: the orb — flies 3, one move a turn for 1 AP, Scorch once a turn on the 8 tiles around it (foes only), never provokes, fire-proof, a body, acts while he is down', function (t) {
     if (!ready(t)) return;
@@ -381,8 +427,8 @@
     const hp0 = hpOf([u, k, f3]);
     const b = foes().map(function (x) { return x.hp; });
     t.ok(DD.Combat.useSkill(o, sc, o.x, o.y), 'Scorch used');
-    t.eq(f1.hp, b[0] - 3, 'a foe beside it takes 3 fire damage');
-    t.eq(f2.hp, b[1] - 3, 'the other too (diagonal)');
+    t.eq(f1.hp, b[0] - 5, 'a foe beside it takes 5 fire damage (Dec 2 tune: 3 -> 4 -> 5)');
+    t.eq(f2.hp, b[1] - 5, 'the other too (diagonal)');
     t.eq(hpOf([u, k, f3]), hp0, 'the ally beside the orb, Ra\'el and a foe 3 tiles away are untouched');
     t.eq(burn(f1), 0, 'no Burn at I');
     t.eq(o.ap, 0, 'a move and a Scorch: no AP left');
@@ -397,8 +443,8 @@
     t.eq(DD.Combat.canUse(o, sc), 'Already scorched this turn.', 'once a turn');
     t.ok(DD.Combat.move(o, 3, 4), 'the orb floats away for its last AP (a free retreat)');
     t.eq(o.ap, 0, 'no AP left');
-    // II / III: damage 4; III: Burn 1 (Kindled)
-    [[2, 4, 0], [3, 4, 1]].forEach(function (c) {
+    // II / III: damage 6; III: Burn 1 (Kindled)
+    [[2, 6, 0], [3, 6, 1]].forEach(function (c) {
       fight({ enemies: [{ id: 'test_grunt', x: 6, y: 4, hpMult: 3 }] });
       conjure(t, c[0], 4, 4);
       DD.Combat.endTurn();
@@ -418,7 +464,7 @@
     t.eq(A().addStatus(ob, 'burn', { stacks: 2 }, null), null, 'fire-proof: Burn refused');
     t.eq(A().damage(null, ob, 5, { element: 'fire' }), 0, 'fire-proof: fire damage 0');
     t.ok(A().damage(null, ob, 3, { cause: 'other' }) > 0, 'but a plain hit hurts it');
-    t.eq(ob.hp, 5, 'HP 8 - 3');
+    t.eq(ob.hp, 7, 'HP 10 - 3');
     t.ok(DD.AI.targetsFor ? DD.AI.targetsFor(foe()).indexOf(ob) >= 0 : true, 'foes target it like any hero-side unit');
     kill(ob);
     t.ok(ob.dead && !orb(), 'it dies at 0 HP and stays dead (no revive)');
@@ -617,9 +663,9 @@
     ranged({ heroes: [{ x: 2, y: 4 }] });
     let g = foe(0), h0 = g.hp;
     t.ok(DD.Targeting.isValidTarget(R(), R().basic, 6, 4) && !DD.Targeting.isValidTarget(R(), R().basic, 7, 4), 'the basic reaches 4');
-    t.ok(desc('rae_basic', 1, R()).indexOf('4 fire damage to a foe within 4 and Burn it 1') >= 0, 'basic desc');
+    t.ok(desc('rae_basic', 1, R()).indexOf('3 fire damage to a foe within 4 and Burn it 1') >= 0, 'basic desc (Dec 2 tune: 4 -> 3)');
     use(t, R(), R().basic, 6, 4, 'Strike a Match');
-    t.eq(h0 - g.hp, 4, '4 fire damage');
+    t.eq(h0 - g.hp, 3, '3 fire damage');
     t.eq(burn(g), 1, 'Burn 1');
     t.ok(has(g, 'rae_kindled'), 'Kindled');
     t.eq(R().ap, 2, '1 AP');
@@ -730,6 +776,15 @@
       t.eq(b.x + ',' + b.y, '5,' + (5 + c[2]), 'the one south of it goes south');
       t.eq(slotOf(R(), 'rae_backdraft').cd, 3, 'cooldown 3');
     });
+    // Dec 2 tune (a sim fight): a foe pushed into a brazier BONKs, but the brazier is not hit, so no real fire splashes on the ally beside it
+    fight({ heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 8, y: 5 }], order: [HERO, 'test_knight'], enemies: [{ id: 'test_grunt', x: 6, y: 4, hpMult: 10 }] });
+    A().placeObject(7, 4, 'brazier');
+    quietConjure(1, 5, 4);
+    const bg = foe(0), bt = hero('test_knight'), bh = bg.hp, bth = bt.hp;
+    t.ok(cast(t, 'rae_backdraft', 1, R().x, R().y), 'Backdraft into a brazier');
+    t.eq(bg.x + ',' + (bh - bg.hp), '6,6', 'the foe stays put and takes 3 fire + the 3 BONK');
+    t.ok(!!DD.Grid.tile(7, 4).obj && DD.Grid.tile(7, 4).obj.hp === 3 && !((DD.Grid.tile(8, 5).surface || {}).id === 'fire'), 'the brazier stands: no fire splashed');
+    t.eq(bt.hp + ':' + burn(bt), bth + ':0', 'the ally beside the brazier is untouched');
     [[1, 1, 1], [2, 2, 1], [3, 2, 2]].forEach(function (c) {
       orbBoard(1);
       const a = foe(0), b = foe(2), d = foe(3);
@@ -915,7 +970,7 @@
     t.eq(u.maxHp, 28, 'Robe: +4 max HP');
     t.eq(u.armor, 1, 'Robe: +1 armor');
     t.near(u.dmgBonus, 0.1, 1e-9, 'Pilot Light: +10% damage');
-    t.eq(DD.getItem('rae_pilot_light').desc, '+10% damage. Once a fight, when your Flaming Orb is destroyed, Flaming Orb is ready to conjure again at once.', 'Pilot Light desc');
+    t.eq(DD.getItem('rae_pilot_light').desc, '+10% damage. Once a fight, when your Flaming Orb is destroyed (not when it burns out), Flaming Orb is ready to conjure again at once.', 'Pilot Light desc');
     t.eq(DD.getItem('rae_robe').desc, '+4 max HP, +1 armor.', 'Robe desc');
     t.eq(DD.getItem('rae_marshmallow').desc, 'Marshmallow Break heals 5 HP instead of 3.', 'Marshmallow desc');
     t.eq(DD.getItem('rae_marshmallow').name, 'Marshmallow on a Stick', 'name');
@@ -1153,11 +1208,17 @@
     t.ok(d.aiScore({ user: u, target: { x: 7, y: 5 } }) < d.aiScore({ user: u, target: { x: 6, y: 5 } }) || true, 'in a foe\'s face scores less');
     fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 11, y: 9, hpMult: 6 }] });
     t.eq(DD.getSkill('rae_orb').aiScore({ user: R(), target: { x: 5, y: 4 } }), -8, 'into an empty room: -8 (cancels the +8 AutoPlay adds for any summon)');
-    t.eq(DD.getSkill('rae_scorch').aiScore({ foes: [1, 2, 3] }), 15, 'Scorch: 4 per foe in the ring and 1.5 per extra foe');
-    t.eq(DD.getSkill('rae_scorch').aiScore({ foes: [1] }) + ':' + DD.getSkill('rae_scorch').aiScore({ foes: [] }), '4:0', 'one foe: a little; none: nothing');
+    t.eq(DD.getSkill('rae_scorch').aiScore({ foes: [1, 2, 3] }), 50, 'Scorch: 14 per foe in the ring and 4 per extra foe (Dec 2 tune, AI only)');
+    t.eq(DD.getSkill('rae_scorch').aiScore({ foes: [1] }) + ':' + DD.getSkill('rae_scorch').aiScore({ foes: [] }), '14:0', 'one foe: worth the dive (the orb burns out anyway); none: nothing');
+    // Dec 2 tune (AI only): Wildfire counts the foes beside the patch; the conjure scores the shipped way (2 a foe within 7, -3 a foe beside the tile)
+    fight({ heroes: [{ x: 1, y: 4 }], enemies: [{ id: 'test_grunt', x: 9, y: 4, hpMult: 6 }, { id: 'test_grunt', x: 9, y: 5, hpMult: 6 }] });
+    t.eq(d.aiScore({ user: R(), target: { x: 5, y: 4 } }) + ':' + d.aiScore({ user: R(), target: { x: 2, y: 4 } }) + ':' + d.aiScore({ user: R(), target: { x: 8, y: 4 } }), '4:2:1', '2 a foe within 7 of the tile (steps), -3 a foe right beside it');
+    fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 6, y: 4, hpMult: 6 }, { id: 'test_grunt', x: 8, y: 4, hpMult: 6 }, { id: 'test_grunt', x: 10, y: 8, hpMult: 6 }] });
+    const wsl = give(R(), 'rae_wildfire', 1), wctx = DD.Targeting.buildCtx(R(), wsl, { x: 6, y: 4 });
+    t.eq(DD.getSkill('rae_wildfire').aiScore(wctx), 4, 'Wildfire: 3 per foe in the patch, 1 per foe right beside it, nothing for one far off');
     const rh = DD.Combat.makeRunHero({ id: HERO, level: 1 });
     t.ok(!!DD.resolve(DD.getSkill('rae_orb').forgetWarning, null, rh, ''), 'forgetWarning on Flaming Orb (the campaign sim never forgets it)');
-    // the orb heads for the crowd (a decoy with 12 HP at III), and Scorches when the crowd is worth the dive
+    // the orb heads for the crowd (a decoy with 14 HP at III), and Scorches when the crowd is worth the dive
     if (!DD.AutoPlay || typeof DD.AutoPlay.takeTurn !== 'function') { t.skip('no AutoPlay.takeTurn'); return; }
     [1, 3].forEach(function (lv) {
       fight({ heroes: [{ x: 1, y: 4 }], enemies: [{ id: 'test_grunt', x: 8, y: 4, hpMult: 6 }, { id: 'test_grunt', x: 8, y: 5, hpMult: 6 }] });
@@ -1170,7 +1231,7 @@
       const near = foes().filter(function (x) { return Math.abs(x.x - o.x) <= 1 && Math.abs(x.y - o.y) <= 1; }).length;
       const hit = foes().some(function (x, i) { return x.hp < h0[i]; });
       t.log('level ' + lv + ': the orb went from 4,4 to ' + o.x + ',' + o.y + ' (' + near + ' foes in its ring), Scorched: ' + hit);
-      if (lv === 3) t.ok(DD.Grid.dist(o, foe(0)) < d0, 'AutoPlay moved the 12 HP orb toward the crowd (' + d0 + ' -> ' + DD.Grid.dist(o, foe(0)) + ')');
+      if (lv === 3) t.ok(DD.Grid.dist(o, foe(0)) < d0, 'AutoPlay moved the 14 HP orb toward the crowd (' + d0 + ' -> ' + DD.Grid.dist(o, foe(0)) + ')');
       t.eq(DD.problems.length - p0, 0, 'no warnings');
     });
   });
@@ -1498,6 +1559,18 @@
     t.eq(foe().x, 4, 'the foe was pushed into the knight and stopped (or the item did not proc): still at 4');
     const st = Rz().stats(DD.Combat.state);
     t.eq(st.allyHarm, 0, 'the counter does not blame his kit for the item\'s bump (knight ' + hk + ' -> ' + k.hp + ')');
+  });
+
+  T.suite('hero_rael: tune fix (Dec 4) — the cursed Flail\'s backswing on an adjacent ally is the item\'s, not his kit: allyHarm stays 0 (the audit\'s 6 forced fights)', function (t) {
+    if (!ready(t) || !DD.getItem('flail_of_flailing')) { t.skip('no flail_of_flailing'); return; }
+    fight({ heroes: [{ x: 3, y: 5, items: ['flail_of_flailing'] }, { id: 'test_knight', x: 3, y: 6 }], order: [HERO, 'test_knight'],
+      enemies: [{ id: 'test_grunt', x: 6, y: 5, hpMult: 6 }] });
+    const k = hero('test_knight'), hk = k.hp, f = foe(), hf = f.hp;
+    cast(t, 'rae_basic', 1, 6, 5);
+    t.ok(f.hp < hf, 'premise: Strike a Match hit the foe (' + hf + ' -> ' + f.hp + ')');
+    t.ok(hk - k.hp > 0, 'premise: the backswing hit the knight beside him (' + hk + ' -> ' + k.hp + ', 2 less his armor)');
+    const st = Rz().stats(DD.Combat.state);
+    t.eq(st.allyHarm, 0, 'the counter does not blame his kit for the Flail\'s backswing');
   });
 
   // ---- 13. zz sim --------------------------------------------------------------------------------------------------------------------

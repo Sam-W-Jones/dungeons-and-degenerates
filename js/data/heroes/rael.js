@@ -2,9 +2,10 @@
  * Ra'el the Controlled, Elf Wildfire Druid (he/him; h23, the 24th hero; available from the start). Spec:
  * .tmp/h23/addendum-rael.md. An elf who has watched forests burn and grow back for centuries and calls fire gardening.
  * Pebbles's master (how that began is never said). Ranged fire spells, a Flaming Orb he steers, a fire that spreads.
- *   The orb: a flying hero-side summon (rae_orb_summon, one at a time, 8 / 10 / 12 HP by the level of Flaming Orb) that
+ *   The orb: a flying hero-side summon (rae_orb_summon, one at a time, 10 / 12 / 14 HP by the level of Flaming Orb) that
  *   rides his turn with 2 AP of its own, never provokes, is fire-proof and has ONE skill, Scorch: every foe on the 8
- *   tiles around it takes fire damage. It warms up for a turn (0 AP on the turn it is conjured). Foes only, ever.
+ *   tiles around it takes fire damage. It warms up for a turn (0 AP on the turn it is conjured), acts on 3 of his turns
+ *   and burns out at the end of the last (the user, Dec 2: a lifetime; Short Wick shows the count). Foes only, ever.
  *   Wildfire: its own surface (rae_wildfire) that hurts only the other side, so it feeds no Hot Dog and burns no ally.
  *   Every Burn he (or the orb) applies goes through kindle(): Burn plus the status Kindled, so Controlled Burn can tell
  *   "his fire" from anybody else's. A Kindled foe that dies Burning passes the fire on (Burn 2 to the foes next to it)
@@ -17,7 +18,7 @@
  *   (pdown: Pebbles is the one down), cosmetic DD.rng, never while simulating, once a fight a moment. NO gameplay bonus:
  *   nothing in his numbers, scores, prices, items or descs reads Pebbles (pebbles.js stays frozen, plan D12).
  *   No state.rng anywhere in his kit. Load time only registers.
- * Registers: hero rael, 12 skills (rae_*, the orb's rae_scorch included), 1 summon, 1 surface, 1 status, 3 hero items,
+ * Registers: hero rael, 12 skills (rae_*, the orb's rae_scorch included), 1 summon, 1 surface, 2 statuses, 3 hero items,
  * 3 tips. Test / debug API: DD.Rael (PEB, stats, setCosmetic, ...).
  */
 (function () {
@@ -28,10 +29,21 @@
   const HERO = 'rael', ORB = 'rae_orb_summon', WILD = 'rae_wildfire', KINDLED = 'rae_kindled';
   const PILOT = 'rae_pilot_light', ROBE = 'rae_robe', MARSH = 'rae_marshmallow';
   const NAME = 'Ra\'el';
-  const SCORCH_BASE = 4;   // rae_scorch.aiScore per foe in its ring (plus 1.5 per extra foe); h23 balance it1: 2 -> 4 (0.9 Scorches a fight)
+  // rae_scorch.aiScore per foe in its ring, plus per extra foe (AI only, no power). h23 it1: 2 -> 4; Dec 2 tune: 4 / 1.5 -> 14 / 4
+  // (the orb burns out anyway: it dives on one foe and much more on two)
+  const SCORCH_BASE = 14, SCORCH_EXTRA = 4;
+  // Scorch by the level of Flaming Orb (the conjure's desc reads it too). Dec 2 tune: 3 / 4 / 4 + Burn 1 -> R2 (it1) 4 / 5 / 5 -> R3 (it3)
+  // 5 / 6 / 6 + Burn 1 (R3 unpaired: he read under 0.80 forced after it1-it2, so no step came off his other spells)
+  const SCORCH_LV = [{ dmg: 5 }, { dmg: 6 }, { dmg: 6, burn: 1 }];
   const ORB_SIGHT = 7;   // the conjure scores up with foes within this of the tile: the orb flies 3 a turn, so 7 is two turns from a fight (the addendum said 4: AutoPlay then never opened with it)
+  // the orb's HP by the level of Flaming Orb (hpMult on the summon's 10). Dec 2 tune it2: 8 / 10 / 12 -> 10 / 12 / 14 (it died before
+  // its first Scorch in most conjures)
+  const ORB_HP = [10, 12, 14];
   const BUMP = 3;   // the engine's bump damage (Act.push default)
   const JUMP_BURN = 2, MARSH_HEAL = 3, MARSH_HEAL_ITEM = 5, KINDLE_TURNS = 3, WILD_CAP = 13;
+  // the user (Dec 2): the orb has a lifetime. It acts on ORB_LIFE of his turns, then goes out at the end of the last one
+  // (the count lives on the orb, rae_wick only shows it); Flaming Orb's cooldown 3 / 3 / 2 lets him recast about then
+  const ORB_LIFE = 3, WICK = 'rae_wick';
   const EMBER = '#c8512a', FLAME = '#ff7a1f', GOLD = '#ffd34d', ASH = '#8d8a84';
   const FLY = { flags: { flying: true } };
   const RING = [{ x: -1, y: -1 }, { x: 0, y: -1 }, { x: 1, y: -1 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: -1, y: 1 }, { x: 0, y: 1 }, { x: 1, y: 1 }];
@@ -106,7 +118,7 @@
   // ---- bookkeeping (unit.data.rae lives on Ra'el; dry runs deep-copy it; the orb holds nothing) ---------------------
   function fresh() {
     return { healRound: -1, moments: {}, refund: false, hello: false, orbs: [], oil: 0,
-      st: { turns: 0, conjures: 0, orbTurns: 0, orbDeaths: 0, scorchUses: 0, scorchHits: 0, scorchDmg: 0, raelDmg: 0, burnJumps: 0, jumpBurn: 0,
+      st: { turns: 0, conjures: 0, orbTurns: 0, orbDeaths: 0, orbBurnouts: 0, scorchUses: 0, scorchHits: 0, scorchDmg: 0, raelDmg: 0, burnJumps: 0, jumpBurn: 0,
         marshFires: 0, marshHp: 0, wildfireTiles: 0, wildfireBurns: 0, allyHarm: 0, oilBurn: 0, pebExchanges: 0, firstConjureRound: 0 } };
   }
   function dataOf(u) {
@@ -148,24 +160,34 @@
     list.forEach(function (e) { const u = e[0]; n += Math.max(0, e[1] - Math.max(0, u.hp)) + Math.max(0, burnOf(u) - e[2]); });
     return n;
   }
+  let guarding = 0, flailHarm = 0;   // inside guarded(): the HP the generic cursed Flail's backswing took from bystanders
   /** Run fn; any HP lost or Burn gained by a bystander is allyHarm, except what plain oil / brambles / webs did (oilBurn). */
   function guarded(r, fn) {
     if (A().simulating || !peek(r)) return fn();
-    const before = snap(r), oil0 = peek(r).oil;
+    const before = snap(r), oil0 = peek(r).oil, flail0 = flailHarm;
     // a wearer's item (Big Stick, Mjölnir's Cousin Darryl) may knock a foe back from the hit it reacts to, and the ENGINE's bump
-    // then costs the ally behind it 3: not his kit (his own pushes pay no ally a bump), so it is measured apart and not counted
+    // then costs the ally behind it 3: not his kit (his own pushes pay no ally a bump), so it is measured apart and not counted.
+    // The same for the cursed Flail of Uncontrolled Flailing's backswing (2 to each adjacent ally, tag item_flail; Dec 4 fix)
     const knock = A().knockback;
     let item = 0, out;
     A().knockback = function () {
       const b = snap(r);
       try { return knock.apply(this, arguments); } finally { item += harmSince(b); }
     };
+    guarding++;
     try { out = fn(); } finally {
+      guarding--;
       A().knockback = knock;
       const harm = harmSince(before), oil = peek(r).oil - oil0;
+      item += flailHarm - flail0;
       if (harm - oil - item > 0) tally(r, 'allyHarm', harm - oil - item);
     }
     return out;
+  }
+  /** A wearer's Flail backswing (his passive's onDealDamage: the wearer is the source) during a guarded skill: the item's, not his kit's. */
+  function flailBackswing(d) {
+    if (!(guarding > 0) || A().simulating || !d || !d.target || !Array.isArray(d.tags) || d.tags.indexOf('item_flail') < 0 || hostile(d.source, d.target)) return;
+    flailHarm += Math.max(0, d.dealt || 0);
   }
 
   // ---- Wildfire: the tile set, lighting a tile --------------------------------------------------------------------
@@ -333,6 +355,7 @@
     moment(d.target, 'hurt');
   }
   function dealt(d) {
+    flailBackswing(d);
     if (!d || !isRael(d.source) || A().simulating || !d.target || !hostile(d.source, d.target)) return;
     tally(d.source, 'raelDmg', Math.max(0, d.dealt || 0));
   }
@@ -399,15 +422,39 @@
       onDowned: down, onAllyDowned: allyDown, onCombatEnd: end },
   };
 
-  // ---- the orb's end: the Pilot Light refund -----------------------------------------------------------------------
+  // ---- the orb's lifetime and its end: the wick, burning out, the Pilot Light refund ---------------------------------
+  function orbLife(o) { return (o && o.data && o.data.raeOrb) || null; }
+  /** Show the turns left on the orb (rae_wick, display only: a dispel or a cleanse never changes the count). */
+  function wick(o, left) {
+    if (!active(o)) return;
+    const st = A().getStatus(o, WICK) || A().addStatus(o, WICK, { turns: left, silent: true }, null);
+    if (st) st.turns = left;
+  }
+  /** The orb's turn end (it shares his turn group): the conjuring turn does not count; the last one puts it out. */
+  function orbTick(o) {
+    const L = orbLife(o);
+    if (!L || L.out || !active(o)) return;
+    if (L.fresh) { L.fresh = false; return; }
+    L.left = Math.max(0, L.left - 1);
+    if (L.left > 0) { wick(o, L.left); return; }
+    L.out = true;
+    if (!A().simulating) { A().log('The Flaming Orb burns out.', 'hero'); DD.FX.particles(o, { kind: 'smoke', count: 10 }); }
+    const hp0 = o.hp;
+    // the orb's own end: no kill credit for anyone, and the kill's damage stat is taken back (Biz's self-destruct precedent)
+    if (A().kill(o, o, { cause: 'other', force: true, text: 'Out!' })) {
+      const st = A().statOf(o);
+      if (st) st.dmg = Math.max(0, st.dmg - hp0);
+    }
+  }
   function orbDown(unit) {
-    const r = ownerOf(unit), d = peek(r);
+    const r = ownerOf(unit), d = peek(r), L = orbLife(unit);
     if (!r || r === unit || !d) return;
     if (!A().simulating) {
-      tally(r, 'orbDeaths');
+      tally(r, L && L.out ? 'orbBurnouts' : 'orbDeaths');
       const o = d.orbs.filter(function (x) { return x.id === unit.id; })[0];
       if (o && o.end === null) o.end = (S() && S().round) || o.born;
     }
+    if (L && L.out) return;   // burning out is not being destroyed: no refund, no lament
     if (hasItem(r, PILOT) && !d.refund && active(r)) {
       d.refund = true;
       A().setCooldown(r, 'rae_orb', 0);
@@ -421,6 +468,15 @@
     id: KINDLED, name: 'Kindled', icon: '🔥', color: FLAME, type: 'debuff', stacking: 'refresh', maxStacks: 1, decay: 'turnEnd',
     defaultTurns: KINDLE_TURNS, showTurns: true,
     desc: function () { return 'Ra\'el\'s fire is on it. If it dies Burning, the fire jumps to the foes next to it.'; },
+  });
+  // display only (decay never: the orb's own count turns it down at the end of each of his turns, see orbTick)
+  DD.registerStatus({
+    id: WICK, name: 'Short Wick', icon: '🕯️', color: GOLD, type: 'buff', stacking: 'refresh', maxStacks: 1, decay: 'never',
+    defaultTurns: ORB_LIFE, showTurns: true,
+    desc: function (st) {
+      const n = Math.max(1, (st && st.turns) || 1);
+      return 'Ra\'el\'s turns left: ' + n + '. It burns out at the end of the last one.';
+    },
   });
 
   /** Wildfire hurts the other side only (base side: a charmed foe on loan still burns; the orb and heroes never do). */
@@ -551,7 +607,7 @@
   // basic
   skill({
     id: 'rae_basic', name: 'Strike a Match', icon: '🔥', kind: 'attack', tags: ['ranged', 'fire'], ap: 1, cooldown: 0,
-    levels: [{ dmg: 4, burn: 1 }],
+    levels: [{ dmg: 3, burn: 1 }],
     target: { type: 'unit', range: [1, 4], filter: 'enemy', los: true },
     desc: function (L, user) { return 'Deal ' + L.dmg + ' fire damage to a foe within ' + reach(user, 'rae_basic', 4) + ' and Burn it ' + L.burn + '.'; },
     flavor: 'He carries a whole box. He has never once used one on a candle.',
@@ -572,7 +628,7 @@
   skill({
     id: 'rae_orb', name: 'Flaming Orb', icon: '🔆', kind: 'summon', tags: ['summon', 'fire', 'sphere'], ap: 2,
     cooldown: function (L) { return L.cd; },
-    levels: [{ hp: 8, sc: 3, cd: 3 }, { hp: 10, sc: 4, cd: 3 }, { hp: 12, sc: 4, scb: 1, cd: 2 }],
+    levels: [{ hp: ORB_HP[0], sc: SCORCH_LV[0].dmg, cd: 3 }, { hp: ORB_HP[1], sc: SCORCH_LV[1].dmg, cd: 3 }, { hp: ORB_HP[2], sc: SCORCH_LV[2].dmg, scb: SCORCH_LV[2].burn, cd: 2 }],
     target: { type: 'tile', range: [1, 4], los: false, filter: 'empty',
       canTarget: function (ctx) {
         const p = ctx.target;
@@ -581,7 +637,7 @@
     canUse: function (ctx) { return orbProblem(ctx.user); },
     desc: function (L, user) {
       return 'Conjure a Flaming Orb (' + L.hp + ' HP, Scorch ' + L.sc + (L.scb ? ' and Burn ' + L.scb : '') + ') on a free tile within ' +
-        reach(user, 'rae_orb', 4) + '. It flies, acts on your turn from the next one, and only one can be out. Click it or press Tab to steer it.';
+        reach(user, 'rae_orb', 4) + '. It flies, acts on your turn from the next one, burns out after ' + ORB_LIFE + ' of your turns, and only one can be out. Click it or press Tab to steer it.';
     },
     flavor: 'A small sun, on loan from the part of the forest that was on fire anyway.',
     forgetWarning: 'The little sun lives in here. Without it Ra\'el is a druid with a match.',
@@ -589,7 +645,10 @@
       const u = ctx.user;
       if (!u || !ctx.target || orbOf(u)) return;
       const orb = A().summon(u, ORB, ctx.target.x, ctx.target.y, { level: ctx.level, hpMult: ctx.L.hp / 10, name: 'Flaming Orb' });
-      if (!orb || A().simulating) return;
+      if (!orb) return;
+      (orb.data || (orb.data = {})).raeOrb = { left: ORB_LIFE, fresh: true, out: false };
+      wick(orb, ORB_LIFE);
+      if (A().simulating) return;
       const d = peek(u);
       if (d) {
         d.orbs.push({ id: orb.id, born: (S() && S().round) || 0, end: null });
@@ -599,7 +658,8 @@
       DD.FX.particles(orb, { kind: 'fire', count: 14 });
       if (!moment(u, 'orb')) A().maybeBark(u, 'orb', 0.6);
     },
-    // a crowd the orb can reach in two turns, not already in its face; into an empty room it is pointless (the +8 AutoPlay adds for any summon cancels)
+    // a crowd the orb can reach in two turns, not already in its face; into an empty room it is pointless (the +8 AutoPlay
+    // adds for any summon cancels). Dec 2 tune: a bonus for a tile within 4 of foes was tried and dropped (the warming orb died first)
     aiScore: function (ctx) {
       if (!ctx || !ctx.target || !ctx.user) return 0;
       const near = Math.min(3, foesNear(ctx.user, ctx.target, ORB_SIGHT).length);
@@ -648,7 +708,16 @@
         if (!moment(u, 'fire')) A().maybeBark(u, 'wildfire', 0.4);
       });
     },
-    aiScore: function (ctx) { return ctx && ctx.foes ? ctx.foes.length * 2 : 0; },
+    // Dec 2 tune (AI only): the foes in the patch, and a little for each foe right beside it (where foes will stand next)
+    aiScore: function (ctx) {
+      if (!ctx || !ctx.foes || !ctx.tiles) return 0;
+      const inside = {};
+      ctx.tiles.forEach(function (p) { inside[p.x + ',' + p.y] = 1; });
+      const edge = foesNear(ctx.user, ctx.target || ctx.user, 3).filter(function (f) {
+        return !inside[f.x + ',' + f.y] && ORTH.some(function (d) { return inside[(f.x + d.x) + ',' + (f.y + d.y)]; });
+      }).length;
+      return ctx.foes.length * 3 + edge;
+    },
   });
 
   function burningProblem(ctx) { return ctx.targetUnit && burnOf(ctx.targetUnit) > 0 ? true : 'It isn\'t burning. Light it first.'; }
@@ -709,7 +778,8 @@
     DD.FX.text(f, 'BONK!', { color: '#ffe08a', size: 16 });
     A().damage(u, f, BUMP, { cause: 'bump', tags: ['bump'] });
     if (hit && active(hit)) A().damage(u, hit, BUMP, { cause: 'bump', tags: ['bump'] });
-    if (res.blockedBy === 'object') A().damageObject(u, f.x + U.sign(dir.x), f.y + (dir.x ? 0 : U.sign(dir.y)), BUMP, { cause: 'bump' });
+    // the object a foe is pushed into is not hit (Dec 2 tune: a brazier broken by the bump splashed real fire on an ally
+    // beside it, allyHarm in 1 fight in 100; his pushes never set off the world's fire, only Wildfire's own lighting does)
     return res;
   }
   function orbRing(ctx) {
@@ -874,7 +944,7 @@
   // the orb's one skill: Scorch (owner 'summon'; once a turn by its own gate, a cooldown of 1 would make it every other turn)
   skill({
     id: 'rae_scorch', name: 'Scorch', owner: 'summon', icon: '☀️', kind: 'attack', tags: ['aoe', 'fire'], ap: 1, cooldown: 0,
-    levels: [{ dmg: 3 }, { dmg: 4 }, { dmg: 4, burn: 1 }],
+    levels: SCORCH_LV,
     target: { type: 'self' }, area: { shape: 'square', size: 1 },
     canUse: function (ctx) { return ctx.slot && ctx.slot.usedThisTurn ? 'Already scorched this turn.' : true; },
     desc: function (L) { return 'Every foe next to this orb takes ' + L.dmg + ' fire damage' + (L.burn ? ' and Burn ' + L.burn : '') + '. Allies are never hurt.'; },
@@ -899,7 +969,7 @@
       if (peek(r)) guarded(r, run); else run();
     },
     // worth the dive: a little for one foe, more for a crowd (h23: the addendum priced one foe at 0, and the sim saw 0.9 Scorches a fight)
-    aiScore: function (ctx) { const n = ctx && ctx.foes ? ctx.foes.length : 0; return n ? SCORCH_BASE * n + 1.5 * (n - 1) : 0; },
+    aiScore: function (ctx) { const n = ctx && ctx.foes ? ctx.foes.length : 0; return n ? SCORCH_BASE * n + SCORCH_EXTRA * (n - 1) : 0; },
   });
 
   // ---- the orb ----------------------------------------------------------------------------------------------------
@@ -908,7 +978,7 @@
     tags: ['elemental', 'fire', 'sphere'], flags: { flying: true, noProvoke: true }, resist: { fire: 0 }, pronoun: 'it',
     sprite: ORB_SPRITE,
     skills: ['rae_scorch'],
-    hooks: { onDeath: orbDown },
+    hooks: { onDeath: orbDown, onTurnEnd: orbTick },
     barks: {
       spawn: ['*fwoomp*', '*a small, round, warm opinion*', '*crackles, waiting*'],
       attack: ['*FWOOSH*', '*crackle crackle*'],
@@ -916,13 +986,13 @@
       death: ['*pff*', '*goes out, a little embarrassed*'],
     },
     desc: 'Ra\'el\'s Flaming Orb: a small sun on a leash made of etiquette. Flies 3, acts on Ra\'el\'s turn from the turn after it is conjured, never provokes, ' +
-      'fire-proof. 8, 10 or 12 HP by the level of Flaming Orb.',
+      'fire-proof. ' + ORB_HP[0] + ', ' + ORB_HP[1] + ' or ' + ORB_HP[2] + ' HP by the level of Flaming Orb. Burns out after ' + ORB_LIFE + ' of Ra\'el\'s turns (Short Wick counts them down).',
   });
 
   // ---- items ------------------------------------------------------------------------------------------------------
   DD.registerItem({
     id: PILOT, name: 'The Eternal Pilot Light', slot: 'weapon', rarity: 'legendary', icon: '🔥', hero: HERO, stats: { dmg: 0.1 },
-    desc: '+10% damage. Once a fight, when your Flaming Orb is destroyed, Flaming Orb is ready to conjure again at once.',
+    desc: '+10% damage. Once a fight, when your Flaming Orb is destroyed (not when it burns out), Flaming Orb is ready to conjure again at once.',
     flavor: 'It has burned since before the forest. It would like a word with the forest.',
     hooks: {},   // the orb's onDeath reads it
   });
@@ -1013,7 +1083,8 @@
 
   // ---- test / debug API ------------------------------------------------------------------------------------------------
   DD.Rael = {
-    HERO: HERO, ORB: ORB, WILD: WILD, KINDLED: KINDLED, JUMP_BURN: JUMP_BURN, MARSH_HEAL: MARSH_HEAL, MARSH_HEAL_ITEM: MARSH_HEAL_ITEM, WILD_CAP: WILD_CAP,
+    HERO: HERO, ORB: ORB, WILD: WILD, KINDLED: KINDLED, ORB_LIFE: ORB_LIFE, WICK: WICK, orbTick: orbTick,
+    JUMP_BURN: JUMP_BURN, MARSH_HEAL: MARSH_HEAL, MARSH_HEAL_ITEM: MARSH_HEAL_ITEM, WILD_CAP: WILD_CAP,
     PEB: PEB, PEB_CHANCE: PEB_CHANCE, setCosmetic: setCosmetic, stats: stats, PASSIVE: PASSIVE, RAE_SPRITE: RAE_SPRITE, ORB_SPRITE: ORB_SPRITE,
     orbOf: orbOf, kindle: kindle, wildfireTiles: wildfireTiles, lightTile: lightTile, passiveDesc: passiveDesc, marshmallow: marshmallow, burnJump: burnJump,
     moment: moment, exchange: exchange, pebblesOf: pebblesOf, peek: peek, ringFoes: ringFoes,

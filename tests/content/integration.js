@@ -1079,13 +1079,18 @@
     /** h21: the log without its cosmetic lines (the narrator's and the cameos', any line holding a pool fragment: whether a line
      *  plays at all is a cosmetic DD.rng roll too): round · cls · text. */
     function maskedLog(cs) {
-      return cs.log.filter(function (e) {
-        return !(e.cls === 'cameo' || e.cls === 'narrator' || /\b[Aa]n extra\b/.test(e.text) || FRAGS.some(function (f) { return e.text.indexOf(f) >= 0; }));
-      }).map(function (e) {
+      // Dec 4 (tune fix): the cosmetic tails go BEFORE the fragment test. A mechanics line ending on a quip was dropped whole
+      // when the quip held a pool fragment (Deckard's move bark 'Pardon me.' is inside the swap quip 'Pardon me. Excuse me.
+      // Coming through.'), so whether "X swaps places with Y." was kept hung on a DD.rng pick: the h21 flake at line 147
+      return cs.log.map(function (e) {
         // an object break ends on a cosmetic quip (actions.js BREAK_QUIPS / SPELL_BREAK_QUIPS, DD.rng): keep the numbers
-        // a swap ends on a cosmetic quip too (actions.js SWAP_QUIPS, cosmeticRng)
-        return e.round + '·' + e.cls + '·' + e.text.replace(/(: \d+ damage)\. .+$/, '$1.').replace(/( swaps places with [^.]+\.) .+$/, '$1');
-      });
+        // a swap and a barrel shot / whack end on a cosmetic quip too (actions.js SWAP_QUIPS, DETONATE_QUIPS, cosmeticRng)
+        const text = e.text.replace(/(: \d+ damage)\. .+$/, '$1.').replace(/( swaps places with [^.]+\.) .+$/, '$1')
+          .replace(/( takes a shot at [^.]+\.| a good whack\.) .+$/, '$1');
+        return { round: e.round, cls: e.cls, text: text };
+      }).filter(function (e) {
+        return !(e.cls === 'cameo' || e.cls === 'narrator' || /\b[Aa]n extra\b/.test(e.text) || FRAGS.some(function (f) { return e.text.indexOf(f) >= 0; }));
+      }).map(function (e) { return e.round + '·' + e.cls + '·' + e.text; });
     }
     /** One act-4 door fought by AutoPlay from a fresh run; returns what the mechanics left behind. */
     function play() {
@@ -1183,6 +1188,10 @@
       });
     }
     FRAGS = collectFrags();
+    // Dec 4: a mechanics line keeps its place whatever quip it drew (the flake: a quip holding a pool fragment hid the line)
+    const quipped = ['Master Dorkhai swaps places with Hjalmar. Pardon me. Excuse me. Coming through.', 'Betty swaps places with Master Dorkhai. Tag, you\'re it.'];
+    t.eq(maskedLog({ log: quipped.map(function (s) { return { round: 12, cls: 'hero', text: s }; }) }).join(' | '),
+      '12·hero·Master Dorkhai swaps places with Hjalmar. | 12·hero·Betty swaps places with Master Dorkhai.', 'the mask keeps a swap line, its quip cut, whichever quip it drew');
     runLab(function () {
       withActs(Math.max(A4, DD.finalAct()), function () {
         PARTIES.forEach(function (P) {
@@ -1928,15 +1937,20 @@
     const have0 = work.have, f1 = foes()[0], f2 = foes()[1];
     const d1 = lost(f1, function () { cast(t, o, 'rae_scorch', 1, o, 'the orb Scorches'); });
     const d2 = f2.maxHp - f2.hp;
-    t.eq(d1, 3, 'the orb\'s Scorch deals 3 to a foe');
+    // the live numbers (the Dec 2 tune moved Scorch I 3 -> 5 and Strike a Match 4 -> 3): read, never pinned
+    const SC = DD.skillLevel(DD.getSkill('rae_scorch'), 1).dmg, MATCH = DD.skillLevel(DD.getSkill('rae_basic'), 1);
+    t.eq(d1, SC, 'the orb\'s Scorch deals ' + SC + ' (Scorch I) to a foe');
     t.eq(work.have - have0, d1 + d2, 'the job counts the orb\'s damage for Ra\'el (' + (work.have - have0) + ' = ' + d1 + ' + ' + d2 + ')');
-    // a seal on Ra'el: his own hit +1, the orb's Scorch (next turn) 3 still
+    // a seal on Ra'el: his own hit +1 a seal, the orb's Scorch (next turn) unchanged. Since Scorch I is 5 the two Scorches
+    // finish the job (8), which already paid him a seal: read his seals rather than assume one
     A().addStatus(r, 'dor_seal', { stacks: 1 }, d);
+    const seals = DD.Dorkhai.sealsOf(r);
+    t.ok(seals >= 1, 'premise: Ra\'el holds ' + seals + ' Guild Seal(s) (the job ' + work.status + ')');
     const base = lost(f1, function () { cast(t, r, 'rae_basic', 1, f1, 'Strike a Match with a seal'); });
-    t.eq(base, 4 + 1, 'his own hit: 4 + 1 for the seal');
+    t.eq(base, MATCH.dmg + seals, 'his own hit: ' + MATCH.dmg + ' + ' + seals + ' for the seal(s)');
     t.ok(backTo(r), 'back to Ra\'el');
     const sealed = lost(f2, function () { cast(t, o, 'rae_scorch', 1, o, 'the orb Scorches with a seal on Ra\'el'); });
-    t.eq(sealed, 3, 'the orb\'s Scorch with a seal on Ra\'el: still 3 (the seal is on the hero, never on the orb)');
+    t.eq(sealed, SC, 'the orb\'s Scorch with a seal on Ra\'el: still ' + SC + ' (the seal is on the hero, never on the orb)');
     t.eq(DD.Dorkhai.sealsOf(o), 0, 'the orb holds no seal');
   });
 
@@ -1976,11 +1990,12 @@
   });
 
   // ---- fear on a boss, a stun-immune foe, an immovable foe; Dread Dividend on anyone's kill ---------------------------------
-  T.suite('integration: h23 - Deckard\'s fear: a boss and an immovable foe stay put but hit him for half, a stun-immune foe is still Frightened and backs off; a kill by Ra\'el pays Dread Dividend', function (t) {
+  T.suite('integration: h23 - Deckard\'s fear: a boss and an immovable foe stay put but hit him for half, a stun-immune foe is still Frightened and flees; a kill by Ra\'el pays Dread Dividend', function (t) {
     if (!ready(t)) return;
     fight({ seed: 'int-h23-fear', order: ['deckard', 'rael'], heroes: [{ id: 'deckard', x: 2, y: 4 }, { id: 'rael', x: 2, y: 6 }],
       enemies: [{ id: 'test_grunt', x: 5, y: 3, hpMult: 12 }, { id: 'test_grunt', x: 5, y: 4, hpMult: 12 }, { id: 'test_grunt', x: 5, y: 5, hpMult: 12 }, { id: 'test_grunt', x: 9, y: 9 }] });
     const k = hero('deckard'), r = hero('rael'), g = foes();
+    const DIV = DD.Deckard.DIV;   // the live Dread Dividend (Dec 2 tune: 4 -> 5)
     g[0].isBoss = true;
     g[1].flags = Object.assign({}, g[1].flags, { immovable: true });
     g[2].flags = Object.assign({}, g[2].flags, { stunImmune: true });
@@ -1992,34 +2007,35 @@
     g.slice(0, 3).forEach(function (f) { f.hp = f.maxHp; });
     const at = g.slice(0, 3).map(function (f) { return f.x + ',' + f.y; });
     g.slice(0, 3).forEach(function (f) { DD.Hooks.fire('onTurnStart', f, f); });
-    t.eq(g[0].x + ',' + g[0].y, at[0], 'the boss does not flinch');
-    t.eq(g[1].x + ',' + g[1].y, at[1], 'the immovable foe does not flinch');
-    t.ok(g[2].x >= 7 && g[2].y === 5, 'the stun-immune foe backs off 2 tiles (' + at[2] + ' -> ' + g[2].x + ',' + g[2].y + ')');
-    // every one of them hits him for half (8 -> 4); a calm foe hits for the full 8 (the form is off here)
+    t.eq(g[0].x + ',' + g[0].y, at[0], 'the boss stands its ground');
+    t.eq(g[1].x + ',' + g[1].y, at[1], 'the immovable foe stands its ground');
+    t.ok(g[2].x >= 7 && g[2].y === 5, 'the stun-immune foe flees from him (' + at[2] + ' -> ' + g[2].x + ',' + g[2].y + ')');
+    // the boss and the immovable foe hit him for half (8 -> 4); the foe that fled this turn leaves him alone (0); a calm foe hits for 8 (the form is off here)
     A().removeStatus(k, 'dec_dread', { silent: true });
-    [g[0], g[1], g[2]].forEach(function (f, i) {
+    [[g[0], 4, 'the boss hits him for half (8 -> 4)'], [g[1], 4, 'the immovable foe hits him for half (8 -> 4)'],
+      [g[2], 0, 'the stun-immune foe, on the turn it fled, deals him nothing (8 -> 0)']].forEach(function (c) {
       k.hp = k.maxHp;
-      t.eq(lost(k, function () { foeHit(f, k, 8); }), 4, ['the boss', 'the immovable foe', 'the stun-immune foe'][i] + ' hits him for half (8 -> 4)');
+      t.eq(lost(k, function () { foeHit(c[0], k, 8); }), c[1], c[2]);
     });
     k.hp = k.maxHp;
     t.eq(lost(k, function () { foeHit(g[3], k, 8); }), 8, 'a calm foe hits him for the full 8');
-    // Dread Dividend: a Frightened foe killed by RA'EL's hit heals Deckard (4, once a round), nobody else
+    // Dread Dividend: a Frightened foe killed by RA'EL's hit heals Deckard (DIV, once a round), nobody else
     k.hp = 10;
     const f = g[2];
     f.hp = 1;
     fear(f, k);
     const got = lifts(function () { A().damage(r, f, 999, { cause: 'skill', skill: { id: 'rae_basic', name: 'Strike a Match', tags: ['fire'] } }); });
-    t.eq(got.join(','), 'lift:deckard>deckard +4', 'a kill by Ra\'el of a foe Deckard Frightened: Dread Dividend, +4, to him alone (' + got.join(', ') + ')');
-    t.eq(k.hp, 14, 'Deckard 10 -> 14');
-    // never the flinch: a Frightened foe at 1 HP backs off and lives (no kill by flinch; no heal)
+    t.eq(got.join(','), 'lift:deckard>deckard +' + DIV, 'a kill by Ra\'el of a foe Deckard Frightened: Dread Dividend, +' + DIV + ', to him alone (' + got.join(', ') + ')');
+    t.eq(k.hp, 10 + DIV, 'Deckard 10 -> ' + (10 + DIV));
+    // fleeing never kills: a Frightened foe at 1 HP flees and lives (no heal)
     const h = g[3];
     h.hp = 1; fear(h, k);
     const got2 = lifts(function () { DD.Hooks.fire('onTurnStart', h, h); });
-    t.ok(!h.dead && h.hp === 1 && got2.length === 0, 'a flinch never kills (the foe lives at 1 HP, no Dread Dividend)');
+    t.ok(!h.dead && h.hp === 1 && got2.length === 0, 'fleeing never kills (the foe lives at 1 HP, no Dread Dividend)');
   });
 
   // ---- Priscilla's errand with both ---------------------------------------------------------------------------------
-  T.suite('integration: h23 - Priscilla\'s errand: a Wildfire kill drops a specimen like any kill (Marshmallow Break pays Ra\'el once); a flinch never kills, so no specimen from it', function (t) {
+  T.suite('integration: h23 - Priscilla\'s errand: a Wildfire kill drops a specimen like any kill (Marshmallow Break pays Ra\'el once); a flight never kills, so no specimen from it', function (t) {
     if (!ready(t, ['priscilla']) || !DD.Priscilla || !DD.Quests || DD.Quests.stub || !DD.getQuestKind('pri_q_corpses')) { t.skip('needs priscilla.js and the quest piece (isolated run)'); return; }
     const s = fight({ seed: 'int-h23-pri', order: ['rael', 'deckard', 'priscilla'], heroes: [{ id: 'rael', x: 2, y: 4 }, { id: 'deckard', x: 2, y: 6 }, { id: 'priscilla', x: 1, y: 8 }],
       enemies: [{ id: 'test_grunt', x: 6, y: 4 }, { id: 'test_grunt', x: 9, y: 8, hpMult: 6 }, { id: 'test_grunt', x: 9, y: 2, hpMult: 6 }] });
@@ -2038,17 +2054,17 @@
     t.eq(specimens().length + (side.have - have0), n0 + 1, 'its death left one specimen for her (on the floor or bagged: ' + specimens().length + ' there, have ' + side.have + ')');
     t.ok(got.every(function (x) { return x.indexOf('lift:rael>rael') === 0; }) && got.length <= 1, 'whatever healed, it was Ra\'el\'s Marshmallow Break on Ra\'el, once (' + got.join(', ') + ')');
     t.log('Wildfire kill: lifts ' + (got.join(', ') || 'none') + '; specimens ' + specimens().length + ', her have ' + side.have + '/' + side.need);
-    // a flinch: a Frightened foe at 1 HP backs off; nothing dies of it and nothing drops
+    // a flight: a Frightened foe at 1 HP flees; nothing dies of it and nothing drops
     const g = foes()[0];
     g.hp = 1;
     fear(g, k);
     const n1 = specimens().length, have1 = side.have;
     DD.Hooks.fire('onTurnStart', g, g);
-    t.ok(!g.dead && specimens().length === n1 && side.have === have1, 'the flinch kills nobody and drops no specimen');
+    t.ok(!g.dead && specimens().length === n1 && side.have === have1, 'fleeing kills nobody and drops no specimen');
     // a kill of a Frightened foe by anyone pays both: Dread Dividend to Deckard and a specimen for her
     k.hp = 10;
     const got2 = lifts(function () { A().damage(r, g, 999, { cause: 'other' }); });
-    t.ok(got2.indexOf('lift:deckard>deckard +4') >= 0, 'the kill of a Frightened foe: Dread Dividend (' + got2.join(', ') + ')');
+    t.ok(got2.indexOf('lift:deckard>deckard +' + DD.Deckard.DIV) >= 0, 'the kill of a Frightened foe: Dread Dividend (' + got2.join(', ') + ')');
     t.eq(specimens().length + (side.have - have1), n1 + 1, 'and a specimen for her');
   });
 

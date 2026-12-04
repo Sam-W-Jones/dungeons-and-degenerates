@@ -1,7 +1,7 @@
 /* Dungeons and Degenerates — tests/content/hero_deckard.js
  * Suites "hero_deckard: ..." for js/data/heroes/deckard.js (owner: HERO-DECKARD; spec .tmp/h23/addendum-deckard.md section 14,
  * plan D9 / D17 / D18): the hero def and pool, each skill at every level (desc == execute), the Dread form (a BUFF on him:
- * +2 damage, 1 less taken), fear (a foe-held debuff: it backs off and hits him for half; he is never afraid), Dread Dividend
+ * +2 damage, 1 less taken), fear (a foe-held debuff: it flees and never attacks him, half damage; he is never afraid), Dread Dividend
  * (his one conditional heal: the D9 guard), the signature, the items, no betrayal (no ally is ever hurt or moved by him),
  * the voice lints, v2 edge cases, AutoPlay, combos with the cast (skipped when a hero file isn't loaded), the cosmetic doubt,
  * the sprite painters at five yaws, the D18 counters and the zz sim (sim=1 only).
@@ -149,9 +149,9 @@
     t.ok(h.role.length <= 46, 'role fits the card');
     t.eq(h.complexity, 2, 'complexity');
     t.eq(h.color, '#6a4c9c', 'colour');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 24, ap: 3, mov: 4, armor: 0, init: 2 }), 'stats');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 26, ap: 3, mov: 4, armor: 0, init: 2 }), 'stats');
     t.eq(h.growth.hp, 4, 'growth');
-    t.eq(h.stats.hp + 3 * h.growth.hp, 36, 'level 4 HP is 36 (above the act-3 floor of 29)');
+    t.eq(h.stats.hp + 3 * h.growth.hp, 38, 'level 4 HP is 38 (above the act-3 floor of 29)');
     t.eq(h.summons.length, 0, 'no summons');
     t.eq(h.skillPool.length, 9, 'a pool of nine');
     t.eq(JSON.stringify(h.startingSkills), JSON.stringify(['dec_drop_smile', 'dec_sweet']), 'two starters');
@@ -436,16 +436,23 @@
   });
 
   // ---- 4. fear -------------------------------------------------------------------------------------------------------------
-  T.suite('hero_deckard: fear - his skill hits (not the basic) Frighten; a Frightened foe backs off and hits him for half', function (t) {
+  T.suite('hero_deckard: fear - every damaging hit in the form Frightens (the basic too); a Frightened foe flees and never attacks him', function (t) {
     if (!ready(t)) return;
-    // every skill hit but the basic frightens the foe it hits; Sweet Nothings and Fair Trade deal no damage and frighten nobody
+    // every damaging skill hit frightens the foe it hits, the basic included (tune Dec 2, D1); Sweet Nothings and Fair Trade deal no damage and frighten nobody
     fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 5 }, { id: 'test_grunt', x: 5, y: 5, hpMult: 5 }, { id: 'test_grunt', x: 6, y: 4, hpMult: 5 }, { id: 'test_grunt', x: 9, y: 9, hpMult: 5 }] });
     enter(Dk(), 9);
+    cast(t, 'dec_sweet', 1, foe(1));
+    cast(t, 'dec_trade', 1, foe(2));
+    t.ok(!has(foe(1), 'dec_fear') && !has(foe(2), 'dec_fear'), 'Sweet Nothings and Fair Trade frighten nobody');
     cast(t, 'dec_basic', 1, foe(0));
-    t.ok(!has(foe(0), 'dec_fear'), 'the basic frightens nobody');
-    cast(t, 'dec_sweet', 1, foe(0));
-    cast(t, 'dec_trade', 1, foe(0));
-    t.ok(!has(foe(0), 'dec_fear'), 'Sweet Nothings and Fair Trade frighten nobody');
+    t.ok(has(foe(0), 'dec_fear'), 'Courtesy Bolt frightens the foe it hits in the form');
+    t.eq(st(foe(0), 'dec_fear').source, Dk().id, 'its source is Deckard');
+    fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 5 }] });
+    cast(t, 'dec_basic', 1, foe(0));
+    t.ok(!has(foe(0), 'dec_fear'), 'out of the form the basic frightens nobody');
+    t.ok(DD.getSkill('dec_basic').aiScore({ user: Dk(), targetUnit: foe(0) }) === 0, 'and AutoPlay prices no fear on it out of the form');
+    enter(Dk(), 9);
+    t.ok(DD.getSkill('dec_basic').aiScore({ user: Dk(), targetUnit: foe(0) }) > 0, 'in the form the basic carries the fear price');
     fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 5 }, { id: 'test_grunt', x: 5, y: 5, hpMult: 5 }, { id: 'test_grunt', x: 6, y: 4, hpMult: 5 }, { id: 'test_grunt', x: 9, y: 9, hpMult: 5 }] });
     enter(Dk(), 9);
     cast(t, 'dec_lights', 1, { x: 5, y: 4 });
@@ -470,32 +477,36 @@
     fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 5 }] });
     cast(t, 'dec_glamour', 1, foe(0));
     t.ok(!has(foe(0), 'dec_fear'), 'no fear outside the form');
-    // the flinch: at the foe's turn start it backs off 2 tiles from him
+    // the flee (the user, Dec 2): at its turn start it runs its full move away from him, then walks no farther
     fight({ enemies: [{ id: 'test_grunt', x: 4, y: 4 }] });
     f = foe(0); fear(f);
-    const hpF = f.hp;
+    const hpF = f.hp, d0 = Math.abs(f.x - Dk().x) + Math.abs(f.y - Dk().y), mv = DD.Combat.effectiveMov(f);
+    t.ok(mv >= 1, 'premise: the grunt can move (' + mv + ')');
     DD.Hooks.fire('onTurnStart', f, f);
-    t.ok(f.x === 6 && f.y === 4, 'the foe backed off 2 tiles (4,4 -> ' + f.x + ',' + f.y + ')');
-    t.eq(f.hp, hpF, 'no bump damage');
-    // a wall, a unit or an object stops it silently
-    fight({ enemies: [{ id: 'test_grunt', x: 8, y: 4 }, { id: 'test_grunt', x: 9, y: 4 }] });
-    f = foe(0); fear(f);
+    const d1 = Math.abs(f.x - Dk().x) + Math.abs(f.y - Dk().y);
+    t.eq(d1 - d0, mv, 'on open ground it fled its full move away from him (' + d0 + ' -> ' + d1 + ')');
+    t.eq(f.hp, hpF, 'no damage from fleeing');
+    t.ok(A().cantMove(f), 'then it walks no farther this turn');
+    t.eq(DD.AI.estimate(f, Dk(), 8, null, false, null), 0, 'and the AI prices a hit on him at 0 that turn (it never attacks him)');
+    t.eq(lost(Dk(), function () { foeHit(f, Dk(), 8); }), 0, 'a hit on him that turn lands for nothing');
+    t.ok(!A().cantMoveNext(f), 'the walk lock is for its fleeing turn only (no false "rooted" prediction)');
+    // boxed in by other units: it cowers where it is, and still never attacks him
+    fight({ heroes: [{ x: 3, y: 4 }], enemies: [{ id: 'test_grunt', x: 4, y: 4 }, { id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 4, y: 3 }, { id: 'test_grunt', x: 4, y: 5 }] });
+    f = foe(0); A().addStatus(f, 'root', { turns: 1 }, Dk()); fear(f);
     DD.Hooks.fire('onTurnStart', f, f);
-    t.eq(f.x, 8, 'a foe with another unit behind it stays');
-    t.eq(f.hp, f.maxHp, 'with no bump damage');
-    fight({ enemies: [{ id: 'test_grunt', x: 9, y: 4 }] });
-    f = foe(0); fear(f);
-    DD.Hooks.fire('onTurnStart', f, f);
-    t.eq(f.x, 9, 'a foe at the wall stays');
-    t.eq(f.hp, f.maxHp, 'with no bump damage');
-    // bosses, immovable, charmed and stunned foes do not flinch; a boss still hits him for half
+    t.ok(f.x === 4 && f.y === 4, 'a rooted foe cowers where it is');
+    const hpD = Dk().hp;
+    DD.AI.act(f);
+    t.eq(Dk().hp, hpD, 'and on its turn it does not attack him even next to him');
+    // bosses, immovable, charmed and stunned foes do not flee; a boss still hits him for half
     fight({ enemies: [{ id: 'test_grunt', x: 4, y: 4 }, { id: 'test_grunt', x: 4, y: 5 }, { id: 'test_grunt', x: 4, y: 6 }, { id: 'test_grunt', x: 4, y: 7 }] });
     foe(0).isBoss = true;
     foe(1).flags = Object.assign({}, foe(1).flags, { immovable: true });
     A().addStatus(foe(2), 'charmed', { turns: 1 }, Dk());
     A().addStatus(foe(3), 'stun', { turns: 1 }, Dk());
     foes().forEach(function (g) { fear(g); DD.Hooks.fire('onTurnStart', g, g); });
-    foes().forEach(function (g, i) { t.eq(g.x, 4, 'foe ' + i + ' (boss / immovable / charmed / stunned) does not flinch'); });
+    foes().forEach(function (g, i) { t.eq(g.x + ',' + g.y, '4,' + (4 + i), 'foe ' + i + ' (boss / immovable / charmed / stunned) does not flee'); });
+    t.eq(DD.AI.estimate(foe(0), Dk(), 8, null, false, null), 4, 'a boss that stood its ground hits him for half (8 -> 4)');
     // half damage to HIM only
     fight({ heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 3, y: 5 }], enemies: [{ id: 'test_grunt', x: 3, y: 4 }] });
     f = foe(0);
@@ -534,8 +545,9 @@
     cast(t, 'dec_glamour', 1, f);
     t.ok(has(f, 'dec_fear'), 'Frightened on his turn');
     t.ok(backToDeckard(), 'back to Deckard');
-    t.ok(f.x >= 6, 'the foe backed off at its turn start (' + f.x + ')');
+    t.ok(Math.abs(f.x - Dk().x) + Math.abs(f.y - Dk().y) > 2, 'the foe fled at its turn start (' + f.x + ',' + f.y + ')');
     t.ok(!has(f, 'dec_fear'), 'and the fear is gone after its turn');
+    t.ok(!A().cantMove(f), 'and so is the walk lock');
   });
 
   // ---- 5. the heal -----------------------------------------------------------------------------------------------------------
@@ -547,24 +559,24 @@
     setup();
     const u = Dk();
     u.hp = 10;
-    // killed by an ally while Frightened: 4, via lift:deckard, to him only
+    // killed by an ally while Frightened: 5, via lift:deckard, to him only
     fear(foe(0));
     let calls = healCalls(function () { A().damage(hero('test_knight'), foe(0), 99, { cause: 'skill' }); });
     t.eq(lifts(calls).length, 1, 'a Frightened foe defeated -> exactly one lift:deckard heal');
     t.eq(lifts(calls)[0].target, u, 'it heals him');
     t.eq(lifts(calls)[0].src, u, 'from himself');
-    t.eq(u.hp, 14, '+4 HP');
+    t.eq(u.hp, 15, '+5 HP');
     t.eq(calls.filter(function (c) { return !c.sim; }).length, 1, 'no other heal call');
     // once a round
     fear(foe(0));
     calls = healCalls(function () { A().damage(hero('test_knight'), foe(0), 99, { cause: 'skill' }); });
     t.eq(lifts(calls).length, 0, 'a second one the same round heals nothing');
-    t.eq(u.hp, 14, 'HP unchanged');
+    t.eq(u.hp, 15, 'HP unchanged');
     DD.Combat.state.round += 1;
     fear(foe(0));
     calls = healCalls(function () { A().damage(hero('test_knight'), foe(0), 99, { cause: 'skill' }); });
     t.eq(lifts(calls).length, 1, 'next round it fires again');
-    t.eq(u.hp, 18, '+4 HP again');
+    t.eq(u.hp, 20, '+5 HP again');
     // after the fear expired: nothing
     setup();
     Dk().hp = 10;
@@ -591,17 +603,17 @@
     Dk().hp = 5;
     calls = healCalls(function () { A().damage(hero('test_knight'), foe(0), 99, { cause: 'skill' }); });
     t.eq(lifts(calls).length, 1, 'a 0 heal did not spend the round: the next one heals');
-    t.eq(Dk().hp, 9, '+4');
+    t.eq(Dk().hp, 10, '+5');
     setup();
     Dk().hp = 1; fear(foe(0));
     calls = healCalls(function () { A().damage(hero('test_knight'), foe(0), 99, { cause: 'skill' }); });
-    t.eq(lifts(calls)[0].n, 4, 'the same 4 at 1 HP (no HP threshold)');
-    // the waistcoat: 6
+    t.eq(lifts(calls)[0].n, 5, 'the same 5 at 1 HP (no HP threshold)');
+    // the waistcoat: 7
     setup(['dec_waistcoat']);
     Dk().hp = 10; fear(foe(0));
     calls = healCalls(function () { A().damage(hero('test_knight'), foe(0), 99, { cause: 'skill' }); });
-    t.eq(lifts(calls)[0].n, 6, 'the Silk Waistcoat makes it 6');
-    t.eq(Dk().hp, 16, '+6 HP');
+    t.eq(lifts(calls)[0].n, 7, 'the Silk Waistcoat makes it 7');
+    t.eq(Dk().hp, 17, '+7 HP');
     // a downed Deckard heals nothing; no revive; no combat-start effect
     setup();
     fear(foe(0));
@@ -623,14 +635,14 @@
     Dk().hp = 8; fear(foe(0));
     const lg = logged(/enjoys the moment/, function () { A().damage(hero('test_knight'), foe(0), 99, { cause: 'skill' }); });
     t.eq(lg.length, 1, 'one log line');
-    t.ok(/Deckard enjoys the moment and feels 4 HP better/.test(lg[0]), 'it names the live number: ' + lg[0]);
+    t.ok(/Deckard enjoys the moment and feels 5 HP better/.test(lg[0]), 'it names the live number: ' + lg[0]);
     // a dry run (a preview) heals the copy and never the real state
     setup();
     Dk().hp = 8; fear(foe(0)); foe(0).hp = 1;
     const knight = hero('test_knight');
     knight.ap = 3;
     const pv = DD.Targeting.simulate(function () { A().damage(knight, foe(0), 99, { cause: 'skill' }); return Dk().hp; });
-    t.eq(pv, 12, 'the dry run healed the copy');
+    t.eq(pv, 13, 'the dry run healed the copy (8 + 5)');
     t.eq(Dk().hp, 8, 'and the real HP is untouched');
     t.eq(Dk().data.dec.c.divFires || 0, 0, 'no counter from a dry run');
   });
@@ -671,14 +683,14 @@
     cast(t, 'dec_signature', 1);
     t.eq(st(Dk(), 'dec_dread').turns, 4, 'with the cane the signature gives 4 turns and renews the form');
     t.ok(/for 4 turns/.test(desc('dec_signature', 1, Dk())), 'the live desc says 4');
-    // a boss takes it and never flinches
+    // a boss takes it and never flees
     fight({ heroes: [{ x: 4, y: 4 }], enemies: [{ id: 'test_grunt', x: 6, y: 4, hpMult: 5 }] });
     foe(0).isBoss = true;
     cast(t, 'dec_signature', 1);
     t.eq(foe(0).maxHp - foe(0).hp, 10, 'a boss takes 8 + 2');
     t.ok(has(foe(0), 'dec_fear'), 'is Frightened (half damage to him)');
     DD.Hooks.fire('onTurnStart', foe(0), foe(0));
-    t.eq(foe(0).x, 6, 'and never flinches');
+    t.eq(foe(0).x, 6, 'and never flees');
     // Encore Kazoo-style reset: resetting cooldowns / Hype is core; the signature is never socketed or levelled
     t.eq(DD.getHero(HERO).skillPool.indexOf('dec_signature'), -1, 'never in the pool');
   });
@@ -700,7 +712,7 @@
     t.eq(cane.stats.dmg, 0.1, 'the cane is +10% damage');
     t.eq(coat.stats.hp, 4, 'the waistcoat is +4 max HP');
     t.ok(/Drop the Smile 3 \/ 3 \/ 4 turns, Entirely Without Malice 4/.test(cane.desc), 'the cane text names its numbers');
-    t.ok(/heals 6 instead of 4/.test(coat.desc), 'the waistcoat text: ' + coat.desc);
+    t.ok(/heals 7 instead of 5/.test(coat.desc), 'the waistcoat text: ' + coat.desc);
     // ring: +1 range on Sweet Nothings and Fair Trade only; No Strings costs 1 less (never below 1)
     fight({ heroes: [{ x: 2, y: 4, items: ['dec_ring'] }, { id: 'test_knight', x: 3, y: 4 }], enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
     t.eq(DD.Targeting.range(Dk(), DD.getSkill('dec_sweet'), 1)[1], 5, 'Sweet Nothings reaches 5 with the ring');
@@ -719,7 +731,7 @@
     const rh = DD.Combat.makeRunHero({ id: HERO, level: 1, items: ['dec_cane'] });
     t.near(DD.Combat.heroStats(rh).dmg, 0.1, 1e-9, 'heroStats carries the cane\'s +10% damage');
     const rh2 = DD.Combat.makeRunHero({ id: HERO, level: 1, items: ['dec_waistcoat'] });
-    t.eq(DD.Combat.heroStats(rh2).maxHp, 28, 'the waistcoat makes it 28 max HP');
+    t.eq(DD.Combat.heroStats(rh2).maxHp, 30, 'the waistcoat makes it 30 max HP');
   });
 
   // ---- 8. no betrayal and the voice ---------------------------------------------------------------------------------------------------------
@@ -759,7 +771,8 @@
       t.ok(!/ctx\.friends|ctx\.units/.test(src), id + ' never walks the friends');
     });
     const everything = ALL.map(function (id) { return DD.getSkill(id).execute.toString(); }).concat(Object.keys(DD.getHero(HERO).passive.hooks).map(function (k) { return DD.getHero(HERO).passive.hooks[k].toString(); }));
-    t.eq(everything.filter(function (s) { return /\.(push|pull|knockback)\(/.test(s); }).length, 0, 'no push, pull or knockback in a skill or passive of his (the flinch is a foe-held status)');
+    t.eq(everything.filter(function (s) { return /\.(push|pull|knockback)\(/.test(s); }).length, 0, 'no push, pull or knockback in a skill or passive of his (the flee is a foe-held status: the foe walks)');
+    t.ok(!/\.(push|pull|knockback|swap)\(/.test(DD.getStatus('dec_fear').hooks.onTurnStart.toString()), 'the flee moves only the frightened foe (no push of anyone)');
     // the doubt: cosmetic, once each a fight, no game number, no state.rng, nothing while simulating
     function doubtFight() {
       fight({ heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 3, y: 4 }], enemies: [{ id: 'test_grunt', x: 4, y: 5 }] });
@@ -824,11 +837,11 @@
     t.eq(tips.length, 3, 'three tips');
     tips.forEach(function (s) { t.ok(s.length <= 140, 'tip fits (' + s.length + ')'); });
     t.ok(/two of his turns, this one included/.test(tips[0]) && /Fairy Lights, Darling/.test(tips[0]), 'tip 1 names the form length');
-    t.ok(/backs off 2 tiles and deals half damage/.test(tips[1]), 'tip 2 names fear');
+    t.ok(/flees from Deckard on its turn and will not attack him/.test(tips[1]), 'tip 2 names fear: it flees');
     t.ok(/costs Deckard HP, not the ally/.test(tips[2]), 'tip 3 names No Strings');
     // passive text
-    t.ok(/Dread Dividend: once a round, when a foe he Frightened is defeated, he heals 4 HP\./.test(h.passive.desc), 'passive desc: ' + h.passive.desc);
-    t.ok(/heals 6 HP/.test(h.passive.liveDesc({ items: ['dec_waistcoat'], skills: [] })), 'liveDesc shows the waistcoat\'s 6');
+    t.ok(/Dread Dividend: once a round, when a foe he Frightened is defeated, he heals 5 HP\./.test(h.passive.desc), 'passive desc: ' + h.passive.desc);
+    t.ok(/heals 7 HP/.test(h.passive.liveDesc({ items: ['dec_waistcoat'], skills: [] })), 'liveDesc shows the waistcoat\'s 7');
     t.ok(/for 3 turns/.test(h.passive.liveDesc({ items: ['dec_cane'], skills: [{ id: 'dec_drop_smile', level: 1 }] })), 'liveDesc shows the cane\'s turns');
     t.ok(!!h.blurb && h.blurb.length <= 400, 'blurb present');
     t.ok(!/\bhe is afraid\b/i.test(h.blurb), 'blurb: not afraid');
@@ -902,7 +915,13 @@
     const pr = smile.aiScore(ctxS());
     t.ok(pr >= 6, 'priced with foes near: ' + pr);
     give(u, 'dec_lights', 1);
-    t.ok(smile.aiScore(ctxS()) > pr, 'Fairy Lights ready raises it');
+    t.ok(smile.aiScore(ctxS()) >= pr, 'Fairy Lights ready never lowers it');
+    // tune Dec 2 (D2): a socketed 2-AP damager never prices the form BELOW the basic-only price (it used to: 31 against 42-44)
+    fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 5, y: 5 }] });
+    u = Dk(); refresh(u);
+    const basicOnly = smile.aiScore(ctxS());
+    give(u, 'dec_glamour', 1);
+    t.ok(basicOnly >= 40 && smile.aiScore(ctxS()) >= basicOnly, 'with a foe in reach the form is priced 40+ (basic only ' + basicOnly + '), and a ready Wicked Glamour never lowers it (' + smile.aiScore(ctxS()) + ')');
     u.ap = 1;
     t.eq(smile.aiScore(ctxS()), 0, 'not with no AP left after the cast');
     refresh(u);
@@ -1012,7 +1031,7 @@
     t.eq(c.charms, 1, 'charms');
     t.eq(c.trades, 1, 'trades');
     t.eq(c.divFires, 1, 'divFires');
-    t.eq(c.divHp, 4, 'divHp');
+    t.eq(c.divHp, 5, 'divHp');
     t.eq(c.allyHarm, 0, 'allyHarm is 0');
     DD.Hooks.fire('onTurnStart', foe(0), foe(0));
     t.ok(Dz().stats(s).flinches >= 0, 'flinches is a number');
@@ -1136,27 +1155,34 @@
     t.eq(hh - g.hp, 6 + 5 + 2, 'which is 6 + 5 + 2');
   });
 
-  T.suite('hero_deckard: review h23 - a flinch never walks a foe onto a hazard, a ledge or an object; Dividend on any death', function (t) {
+  T.suite('hero_deckard: review h23 - a flee never walks a foe onto or across a hazard, a ledge or an object; Dividend on any death', function (t) {
     if (!ready(t)) return;
-    // ledge / lava / barrel behind the foe: it stays (the flinch is plain ground only)
+    // lava / water / pit on every tile of the row behind the foe: its flee route never touches one (safe ground only)
     ['lava', 'water', 'pit'].forEach(function (terr) {
       fight({ enemies: [{ id: 'test_grunt', x: 4, y: 4 }] });
       const f = foe(0);
-      const tl = DD.Grid.tile(5, 4);
-      if (!tl) return;
-      const keep = { terrain: tl.terrain, h: tl.h, surface: tl.surface };
-      try { if (DD.Grid.setTerrain) DD.Grid.setTerrain(5, 4, terr); else tl.terrain = terr; } catch (e) { return; }
+      const marked = [];
+      for (let x = 5; x <= 9; x++) {
+        const tl = DD.Grid.tile(x, 4);
+        if (!tl) continue;
+        try { if (DD.Grid.setTerrain) DD.Grid.setTerrain(x, 4, terr); else tl.terrain = terr; } catch (e) { continue; }
+        marked.push(x + ',4');
+      }
+      if (!marked.length) return;
       fear(f);
-      DD.Hooks.fire('onTurnStart', f, f);
-      t.ok(!(f.x === 6 || f.x === 5) || DD.Grid.terrain(DD.Grid.tile(f.x, f.y)).id !== terr, 'a foe is never flinched onto ' + terr + ' (at ' + f.x + ',' + f.y + ')');
-      tl.terrain = keep.terrain;
+      const paths = [], mv = A().moveAlong;
+      A().moveAlong = function (u, p) { if (u === f) paths.push((p || []).map(function (q) { return q.x + ',' + q.y; })); return mv.apply(this, arguments); };
+      try { DD.Hooks.fire('onTurnStart', f, f); } finally { A().moveAlong = mv; }
+      const touched = [].concat.apply([], paths).filter(function (k) { return marked.indexOf(k) >= 0 && (terr !== 'water' || DD.Grid.hazardAt(+k.split(',')[0], 4, f) || DD.Grid.terrain(DD.Grid.tile(+k.split(',')[0], 4)).onEnter); });
+      t.eq(touched.length, 0, 'a fleeing foe never crosses ' + terr + ' (route ' + paths.join(' | ') + ')');
+      t.ok(marked.indexOf(f.x + ',' + f.y) < 0 || terr === 'water', 'and never stops on it (at ' + f.x + ',' + f.y + ')');
     });
     // Dread Dividend on a death by a damage-over-time tick
     fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
     Dk().hp = 10; const f = foe(0); fear(f); f.hp = 2;
     const calls = healCalls(function () { A().damage(Dk(), f, 5, { cause: 'status', tags: ['burn'] }); });
     t.eq(lifts(calls).length, 1, 'a Frightened foe dying to a burn tick heals him (any killer)');
-    t.eq(Dk().hp, 14, '+4');
+    t.eq(Dk().hp, 15, '+5');
     // a Frightened foe that is a boss, killed: the same rule (no special case)
     fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4 }] });
     // the fear on a foe never hurts or moves an ally: the knight beside it
@@ -1164,14 +1190,18 @@
     const g = foe(0), k = hero('test_knight'), kh = k.hp, kp = k.x + ',' + k.y;
     fear(g);
     DD.Hooks.fire('onTurnStart', g, g);
-    t.eq(k.hp + ',' + k.x + ',' + k.y, kh + ',' + kp, 'a flinch blocked by an ally never touches the ally');
+    t.eq(k.hp + ',' + k.x + ',' + k.y, kh + ',' + kp, 'a flee past an ally never touches the ally');
+    t.eq(Dk().data.dec.c.allyHarm, 0, 'allyHarm stays 0');
   });
 
 
   T.suite('hero_deckard: QA regressions - descs say damaging skills frighten, a pack of identical foes is counted, one Dividend log line, the tip names the order', function (t) {
     if (!ready(t)) return;
-    t.ok(/damaging skills \(not the basic\) Frighten every foe they damage/.test(DD.getHero(HERO).passive.desc), 'passive desc names damaging skills');
-    t.ok(/damaging skills \(not the basic\) Frighten every foe they damage\. Sweet Nothings and Fair Trade deal no damage\./.test(desc('dec_drop_smile', 1, Dk())), 'Drop the Smile desc is honest about Sweet Nothings and Fair Trade');
+    t.ok(/every foe his skills damage \(Courtesy Bolt included\) is Frightened/.test(DD.getHero(HERO).passive.desc), 'passive desc: every damaged foe, the basic included');
+    t.ok(/flees its full move away from him and never attacks him/.test(DD.getHero(HERO).passive.desc), 'passive desc: the flee');
+    t.ok(/every foe his skills damage \(Courtesy Bolt included\) is Frightened: it flees from him\. Sweet Nothings and Fair Trade deal no damage\./.test(desc('dec_drop_smile', 1, Dk())), 'Drop the Smile desc is honest about Sweet Nothings and Fair Trade');
+    t.ok(/flees, its full move away from him \(never onto a hazard\), and never attacks him/.test(DD.getStatus('dec_fear').desc()), 'the Frightened desc says it flees');
+    t.ok(/Courtesy Bolt included/.test(DD.getStatus('dec_dread').desc()), 'the form status names the basic');
     t.ok(!/they hit\./.test(DD.getStatus('dec_dread').desc()), 'the form status says damage, not hit');
     t.ok(DD.defs.narration.tips.some(function (l) { return /Drop the Smile, then Fairy Lights, Darling frightens the whole room/.test(l); }), 'the tip names Drop the Smile first');
     // three goblins with one name: "3 foes remember", and one backs-away line each
@@ -1180,8 +1210,8 @@
     const lg = logged(/remember|remembers/, function () { cast(t, 'dec_lights', 1, { x: 5, y: 4 }); });
     t.eq(lg.length, 1, 'one fear line');
     t.ok(/^3 foes remember urgent appointments elsewhere\.$/.test(lg[0]), 'it counts the pack: ' + lg[0]);
-    const away = logged(/backs away/, function () { foes().forEach(function (g) { DD.Hooks.fire('onTurnStart', g); }); });
-    t.ok(away.length >= 0, 'flinch logs run per foe (no throw)');
+    const away = logged(/flees from|too scared/, function () { foes().forEach(function (g) { DD.Hooks.fire('onTurnStart', g); }); });
+    t.ok(away.length >= 0, 'flee logs run per foe (no throw)');
     // the Dividend: the heal is silent, his own line is the only one
     fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 5 }] });
     Dk().hp = 8; fear(foe(0));
@@ -1204,6 +1234,57 @@
     foeHit(f, Dk(), 8);
     t.eq(h0 - Dk().hp, est, 'estimate with fear and the form equals the real hit (' + est + ')');
     t.ok(!/no fear/i.test(Dz().FORGET) && /Dread form/.test(Dz().FORGET) && /frighten/.test(Dz().FORGET), 'the forget warning names the form, says his foes are frightened, and never that he has "no fear": ' + Dz().FORGET);
+  });
+
+  T.suite('hero_deckard: tune fix (Dec 4) - on its fleeing turn a Frightened foe aims nothing at him: no attack, no status rider, no area centred on him, no tracked wind-up', function (t) {
+    if (!ready(t)) return;
+    const TG = DD.Targeting;
+    function hit(u, p) { return u.x === p.x && u.y === p.y; }
+    // the rule itself (pure): before the flee it may aim at him; on the turn it fled, never; others stay fair game
+    fight({ heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 2, y: 8 }], enemies: [{ id: 'test_archer', x: 5, y: 4, hpMult: 3 }] });
+    const k = hero('test_knight');
+    let f = foe(0);
+    const arrow = DD.Combat.slotsOf(f).filter(function (s) { return s.id === 'test_arrow'; })[0];
+    fear(f);
+    if (!t.ok(!!arrow, 'premise: the archer has its Tracking Arrow')) return;
+    const pre = TG.validTargets(f, arrow).map(function (p) { return p.x + ',' + p.y; });
+    t.ok(pre.indexOf(Dk().x + ',' + Dk().y) >= 0 && !TG.shuns(f, Dk()), 'premise: Frightened but not yet fled, the archer may still aim at him (' + pre.join(' ') + ')');
+    DD.Hooks.fire('onTurnStart', f, f);
+    t.ok(TG.shuns(f, Dk()) && !TG.shuns(f, k), 'on its fleeing turn it shuns him, and only him');
+    t.ok(!TG.validTargets(f, arrow).some(function (p) { return hit(Dk(), p); }), 'no unit-target skill of its may pick him');
+    t.ok(!TG.tileMatches(f, Dk().x, Dk().y, 'any'), 'no tile-target skill may be centred on him');
+    t.ok(DD.AI.targetsFor(f).indexOf(Dk()) < 0 && DD.AI.targetsFor(f).indexOf(k) >= 0, 'the AI does not count him as a foe; the knight still is one');
+    // a tracked wind-up on him loses track on the turn it fled
+    fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_archer', x: 5, y: 4, hpMult: 3 }] });
+    f = foe(0);
+    const it = DD.AI.windUp(f, 'test_arrow', Dk(), { anchor: 'unit' });
+    t.ok(!!it && !!DD.AI.intentTarget(f, it), 'premise: a wind-up tracking him');
+    fear(f);
+    DD.Hooks.fire('onTurnStart', f, f);
+    t.eq(DD.AI.intentTarget(f, it), null, 'after the flee the wind-up has lost him');
+    // the audit's probe: a Bandit Bard Critic (Bad Review: 4 damage + Weakened) Frightened by his basic in the form flees, then takes its
+    // AI turn with him the only hero in reach: Bad Review never lands on him (no Weakened); unafraid, the same critic reviews him
+    if (!DD.getEnemy('a1_critic')) { t.log('a1_critic not loaded (isolated run): the probe is skipped'); return; }
+    function critic(scare) {
+      fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'a1_critic', x: 4, y: 4, hpMult: 3 }] });
+      const c = foe(0), u = Dk();
+      if (scare) { enter(u, 3); cast(t, 'dec_basic', 1, c, 'Courtesy Bolt in the form'); }
+      t.eq(has(c, 'dec_fear'), !!scare, 'premise: the critic is ' + (scare ? '' : 'not ') + 'Frightened');
+      const from = c.x + ',' + c.y;
+      if (!scare) A().removeStatus(u, 'dec_dread', { silent: true });
+      const h0 = u.hp;
+      DD.Hooks.fire('onTurnStart', c, c);
+      DD.Combat.slotsOf(c).forEach(function (sl) { sl.cd = 0; });
+      c.ap = c.maxAp || 3;
+      DD.AI.act(c);
+      if (DD.FX.flush) DD.FX.flush();
+      return { from: from, to: c.x + ',' + c.y, lost: h0 - u.hp, weak: has(u, 'weak') };
+    }
+    const calm = critic(false);
+    t.ok(calm.weak, 'premise: an unafraid critic writes him a Bad Review (Weakened; ' + calm.lost + ' damage)');
+    const scared = critic(true);
+    t.ok(scared.from !== scared.to, 'the Frightened critic flees (' + scared.from + ' -> ' + scared.to + ')');
+    t.ok(!scared.weak && scared.lost === 0, 'and then aims nothing at him: no Weakened, no damage (lost ' + scared.lost + ')');
   });
 
   // ---- 14. zz sim -----------------------------------------------------------------------------------------------------------------------------

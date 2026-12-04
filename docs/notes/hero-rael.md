@@ -25,8 +25,8 @@ burn". How he came to be Pebbles's master is never said.
 ## Kit (level by level)
 | skill | I | II | III |
 |---|---|---|---|
-| Strike a Match (basic, 1 AP, range 4) | 4 fire + Burn 1 | | |
-| Flaming Orb (2 AP, summon, range 4, cd 3 / 3 / 2) | orb 8 HP, Scorch 3 | 10 HP, Scorch 4 | 12 HP, Scorch 4 + Burn 1 |
+| Strike a Match (basic, 1 AP, range 4) | 3 fire + Burn 1 (4 before the Dec 2 tune) | | |
+| Flaming Orb (2 AP, summon, range 4, cd 3 / 3 / 2) | orb 10 HP, Scorch 5 | 12 HP, Scorch 6 | 14 HP, Scorch 6 + Burn 1 (Dec 2 tune; was 8 / 10 / 12 HP, Scorch 3 / 4 / 4) |
 | Flaming Stick (2 AP, spell, range 5, cd 1) | 7 + Burn 1 | 9 + Burn 1 | 11 + Burn 2 |
 | Wildfire (2 AP, spell, range 4, cd 2) | Burn 2, 2 rounds | Burn 2, 3 rounds | Burn 3, 3 rounds |
 | Flashover (1 AP, spell, cd 2, a Burning foe) | 2 per stack (max 8), adjacent Burn 1 | 3 per stack (max 12), Burn 1 | 3 per stack (max 12), Burn 2 |
@@ -37,10 +37,10 @@ burn". How he came to be Pebbles's master is never said.
 | Heat Haze (1 AP, spell, cd 2, around the orb) | r 1, Weakened 1 turn | r 2, 1 turn | r 2, 2 turns |
 | Nature's Reset Button (100 Hype, 2 AP) | 10 fire + Burn 2 to every foe within 3 of the orb (of him with none); the ground burns as Wildfire 2 rounds | | |
 
-- **The orb** `rae_orb_summon` ("it"): flying hero-side summon, one at a time, HP 8 / 10 / 12 by the conjuring level (hpMult), 2 AP
+- **The orb** `rae_orb_summon` ("it"): flying hero-side summon, one at a time, HP 10 / 12 / 14 by the conjuring level (8 / 10 / 12 before the Dec 2 tune) (hpMult), 2 AP
   of its own on his turn group, move 3 for 1 AP, never provokes (`flags.noProvoke`), fire-proof (`resist.fire 0`), tag `sphere`
   (comboSkills matches a 4+ letter tag), custom sprite, 0 AP on the turn it is conjured, acts while he is down, no revive. Its skill
-  `rae_scorch` (owner `summon`): every foe on the 8 tiles around it, 3 / 4 / 4 + Burn 1, once a turn. **Foes only, ever.**
+  `rae_scorch` (owner `summon`): every foe on the 8 tiles around it, 5 / 6 / 6 + Burn 1 (3 / 4 / 4 before the Dec 2 tune), once a turn. It burns out at the end of the third of his turns after the conjure (`ORB_LIFE` 3, status `rae_wick` Short Wick shows the count). **Foes only, ever.**
 - **Wildfire** is its own surface `rae_wildfire` (hurts only the other side by base side, never the plain `fire` surface, so it
   feeds no Hot Dog); the tile set is `wildfireTiles(ctx)` (a plus, one spread step over burning tiles, at most 13, deterministic).
   Oil, brambles, webs and barrels in it burn as the world's own fire (the player's choice; counted apart as `oilBurn`).
@@ -89,7 +89,8 @@ in those two forced parties (not a balance reading: BAL owns the numbers).
 4. **The conjure refuses a pit tile** (`canTarget`: `No room for an orb there.`): `Act.summon` moves a flyer off a drop tile, so what
    the card shows would not be what happens. Water and other floors a flyer can hover over are fine.
 5. **Backdraft's push costs an ALLY nothing when the pushed foe is blocked by one** (`bump: 0`; the sim found Betty bumped by a
-   pushed foe, a 0-tolerance gate). Foe-into-foe, wall and object bumps keep the engine's bump damage.
+   pushed foe, a 0-tolerance gate). Foe-into-foe and wall bumps keep the engine's bump damage; since the Dec 2 tune an object the
+   foe is pushed into is not hit (a brazier broken by the bump splashed real fire on an ally: allyHarm in a sim fight).
 6. **Cinder Step's and the signature's descs name the Wildfire's Burn** ("Wildfire (Burn 2)") so desc == execute is readable.
 7. **A tile that is already on fire (the plain `fire` surface) is left as it is** by Wildfire's lighting; only oil, brambles, webs and
    other things that react to fire burn as plain fire; everything else becomes Wildfire.
@@ -173,3 +174,80 @@ the onAllyDowned check (source scan), previews equal real, one conditional heal 
 - RAEL-1: lightTile(x, y, turns, burn, user, plain): Cinder Step and Nature's Reset Button pass plain = true and skip tiles that react to fire (oil, brambles, webs), so they never light real fire; their descs say "plain ground only". Wildfire alone lights oil, and its desc now says real fire spreads along the slick and burns allies too (unchanged behaviour).
 - RAEL-2 passive desc: "dies while still Burning". RAEL-4: orb desc ends "Click it or press Tab to steer it." RAEL-5: Heat Haze desc says "(counted in steps, no diagonals)"; shape unchanged (no balance move). RAEL-6/V1-V4: wording only.
 - RAEL-7: any foe death with Ra'el active offers the pair's "kill" exchange (once a fight, DD.rng, never simulating).
+
+## Tune (Dec 2) - tune:rael (the lead's R1-R3 and the user's "Lifetime")
+Scratch and raw pages: `.tmp/h23/tune/rael/` (`run_it.sh`, `run_pages.sh`, `compose.sh <it>` writes `keys.txt`; `rh.sh` is R_H).
+Seeds: normal 220000 + 1000k (3 pages), forced Ra'el T_A / T_B at 220500 + 1000k, probes 220800-220899 (acts 1-2), a confirmation forced
+reading of the final code at 224500. R_H is read against the pooled references of int + it2 + the audit (Betty + Mayor Buga, 251 / 1200 =
+20.9%; the references did not change, so they were not re-run: not paired on the same seeds). Every page: errors 0, DD.warn 0, stalls 0.
+The other tuner (Deckard) edited his file at the same time: the normal pages carry his work in progress.
+
+**Changes (old -> new; desc, tests and DESIGN brief follow the constants)**
+| what | old | new | lead step |
+|---|---|---|---|
+| the orb's lifetime (`ORB_LIFE`, status `rae_wick` Short Wick shows it) | until killed | burns out at the end of the 3rd of his turns after the conjure (no kill credit, no Pilot Light refund, a dispel does not stop the count) | the user's answer |
+| `rae_scorch.aiScore` (`SCORCH_BASE` / `SCORCH_EXTRA`, AI only) | 4 a foe + 1.5 an extra foe | 14 + 4 | R1 |
+| Wildfire `aiScore` (AI only) | 2 a foe in the patch | 3 a foe in the patch + 1 a foe right beside it | R1 |
+| the conjure's `aiScore` (AI only) | 2 a foe within 7 - 3 a foe beside | it1 added +2 a foe within 4; dropped at it2 (shipped score) | R1 (tried) |
+| Scorch I / II / III (`SCORCH_LV`) | 3 / 4 / 4 + Burn 1 | 4 / 5 / 5 (it1) -> **5 / 6 / 6** + Burn 1 (it3) | R2, R3 |
+| Strike a Match (the step paired with R2: his most used non-orb damage skill, 3.6-4.1 casts a fight vs Flaming Stick 1.7-1.8) | 4 + Burn 1 | **3** + Burn 1 | R2 |
+| the orb's HP I / II / III (`ORB_HP`) | 8 / 10 / 12 | **10 / 12 / 14** (it2) | plan 3.5 LOW list, first knob |
+| Backdraft: a foe pushed into an object | the object takes the 3 bump | the object is not hit (the foe still BONKs for 3) | allyHarm gate fix |
+
+**Iterations (normal: 300 runs; forced: 200 runs; Wilson / delta-method 95%)**
+| it | change | forced R_H | pool share | orb share (all fights) | Scorch uses / foes a use | T1 normal |
+|---|---|---|---|---|---|---|
+| 0 (gate) | v3.5 | audit 1.02 (0.75-1.40), pooled 1.14 | 1.22x | 9.5% | 1.14 / 1.31 | 24.5% |
+| 1 (the killed attempt's bundle) | lifetime 3, R1, R2 | 0.72 (0.51-1.02; 30/200) | 0.94x (8/41) | 15.6% (forced 14.6%) | 1.23 / 1.35 | 22.3% (18.0-27.4) |
+| 2 | orb HP +2, the conjure's +2 term dropped | 0.79 (0.57-1.10; 33/200); it1+it2 0.75 (0.59-0.97) | 0.82x (7/50) | 14.9% (forced 15.4%) | 1.37 / 1.29 | 19.0% (15.0-23.8) |
+| 3 | R3 Scorch +1, unpaired; then the Backdraft object fix | 0.86 (0.63-1.18; 36/200), final code 0.88 (0.65-1.21; 37/200), **pooled 0.87 (0.69-1.10; 73/400)** | **1.15x** (10/40, median 21.7%); it2+it3 1.01x (17/90); it1-it3 0.95x (25/131) | **18.1%** (forced 18.0%); regular fights 21-26%, boss fights 9-13% | 1.41 / 1.25 | **24.0% (19.5-29.1)** |
+
+Probes (220800-220899, T_A, acts 1-2, 100 runs each; wins / orb share / Scorch uses / orb deaths a fight): it1 code 74 / 16.2% / 1.12 / 0.85;
+orb HP +2 75 / 18.6% / 1.33 / 0.73; and without the conjure's +2 term 76 / 18.7% / 1.41 / 0.59; and lifetime 4 71 / 19.3% / 1.51 / 0.67
+(not taken: +0.6 points of share for a longer-lived orb; the user's default 3 stays).
+
+**Targets at the final code (it3: normal 223000-223299, forced 223500 + 224500)**
+- T5n(a) forced: 0.87 (0.69-1.10), n 400: PASS. T5n(b) pool: 1.15x (n 40; it2+it3 1.01x, n 90): PASS, under the 1.30x line.
+- T8: orb in 98.4% of fights, by round 2 92.3%: PASS. Orb turns 2.24 a fight, 1.41 a conjure (deaths 0.78, burn-outs 0.36 a fight; the
+  ">= 2 of its own turns in >= 50% of conjures" share is not instrumented per orb): likely MISS. Scorch 1.41 uses a fight, 1.25 foes a use:
+  MISS (>= 2 / >= 1.8). **Orb share 18.1%: MISS** (25-40, tolerance 20; regular fights 21-26% are in the tolerance, bosses 9-13% pull it down).
+  Controlled Burn jumps 1.65 a fight: PASS. Wildfire burns 0.13 a fight at it3 (0.37 over it1-it3, n 1,622 fights): MISS a fight, but
+  Wildfire is socketed in about 15% of his fights and burns 2.2-2.4 foes a socketed fight. **allyHarm 0 in every fight of the final code**
+  (oilBurn 6 HP in 400 forced runs, Wildfire lighting oil, apart).
+- T10 `lift:rael`: 1.45 fires, 2.95 HP a fight (Marshmallow worn 1.33 / 4.33): PASS; to others 0.
+- T1 normal: 24.0% at it3 (it1 22.3%, it2 19.0%; it1-it3 pooled 21.8%, 19.2-24.6, n 900, mixed code of both tuners): REPORT.
+- Why the orb share stops near 18%: the orb acts on about 2.2 turns a fight and Scorches on 1.4 of them, beside 1.25 foes; 25% would need
+  about 13.5 Scorch damage a fight against his 40 (today 9.0), so roughly another two Scorch steps or a third foe a use. The lead's R3 was the
+  last orb step in the order; more would need the lead (an orb that Scorches on its conjure turn, or Scorch damage +1 paired with Flaming
+  Stick -1).
+
+**Deviations**
+- R3 was taken UNPAIRED: R2's pairing protects the 1.30x / 1.25 ceiling, and after it1-it2 he read 0.75 forced (0.59-0.97, the interval
+  short of 1.0); the lead's rule takes a step off his other spells only when an orb step pushes him over. Strike a Match stays at 3 (R2's pair).
+- it1 was the killed attempt's bundle (the lifetime, R1 and R2 in one measurement), not one step; it2 also bundled two (orb HP +2 and
+  dropping the conjure's placement term), each probed apart first.
+- R1's "place and steer the orb onto foe clusters": the placement term was tried and dropped (the warming orb, 0 AP on its conjure turn,
+  was conjured into reach and killed before it acted: orb deaths 0.85 -> 0.59 a fight without it). Steering is the generic AutoPlay
+  (move + Scorch) priced by the new Scorch score.
+- The Backdraft object fix is a behaviour change outside the lead's list: the allyHarm gate (no tolerance) failed in 1 fight of 100
+  (seed block 223500, act 3, Intern Orientation: Backdraft pushed a foe into a brazier, the 3 bump broke it, its splash set Marwyn
+  Burning 2). The audit's forced pages already had 5 fights with allyHarm (`kit.rael.with.allyHarm`; not replayed, likely the same
+  cause), reported as 0 there. Regression test in the
+  Backdraft suite.
+- References not re-run (see above).
+
+**Requests**
+- `tests/content/integration.js` (integrator / lead), suite "integration: h23 - A Day's Work on Ra'el counts the orb's damage ...":
+  lines 1931 and 1939 pin Scorch I at 3; it is 5 now (`DD.getSkill('rae_scorch').levels[0].dmg`, or `DD.Rael`'s `SCORCH_LV`). Line 1936
+  ("his own hit: 4 + 1 for the seal") still passes by its measured total but Strike a Match is 3: read `DD.getSkill('rae_basic').levels[0].dmg`.
+- `docs/DESIGN.md` section 5 (lines 424-427, not mine): "Scorches for 3 / 4 / 4 + Burn 1" and "a killable 8-12 HP body" -> 5 / 6 / 6 + Burn 1,
+  10-14 HP, and the lifetime (it burns out after 3 of his turns).
+- `docs/notes/balance.md`, `h23-digest.md`, `release-notes.md` (auditor): the numbers above.
+
+## Tune fixes (Dec 4) - tunefix:fix (the audit's counter gap)
+- `guarded()` now leaves out the generic cursed Flail of Uncontrolled Flailing's backswing (`js/data/items.js`, 2 to each adjacent ally,
+  tag `item_flail`) exactly as it leaves out item knockbacks: while a guarded skill runs, his passive's `onDealDamage` (the wearer is
+  the source) adds that HP to the item share, so `allyHarm` counts only his kit. The audit's 6 forced fights with allyHarm > 0 were this
+  item on one run. Test: `hero_rael: tune fix (Dec 4) - the cursed Flail's backswing ...` (Ra'el wears the Flail, a knight beside him
+  loses HP, allyHarm 0). No number changed.
+- `tests/content/integration.js` now reads Scorch I and Strike a Match live (the request above), and the seal count it holds.

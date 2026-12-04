@@ -23,6 +23,10 @@ collectors, overdue liches, a beholder optometrist and, finally, the Dungeon Mas
 > **Version 3.5:** two more chairs, one of them slightly on fire. Deckard the Trustworthy, a fey-pact warlock whose Dread
 > form makes foes flinch (he is almost certainly on your side); and Ra'el the Controlled, a wildfire druid who steers
 > a flaming orb around the dungeon and is Pebbles's master. Twenty-four heroes, all available from the start.
+>
+> **Version 3.5.1:** in his Dread form Deckard now makes the foes he hurts flee in terror (bosses merely hit him
+> softer), and he has a little more HP; Ra'el's flaming orb hits harder but burns out after three of his turns.
+> Nobody else changed.
 
 ## Play
 
