@@ -871,46 +871,119 @@ passed to h21:balance as a watch item. **Full `bash tools/test.sh`: PASS — 150
 **For the integrator (DESIGN §6.1, not this cluster's file)**: the Priscilla bullet ends "her sidequest vs Master
 Dorkhai's quests"; the two-verbs wording is "her sidequests vs his jobs" (as the "Quests (h21)" bullet says).
 
-## h23 - heroes 23-24: Deckard and Ra'el (H23-VOICE, Nov 29)
+## h23 - heroes 23-24: Deckard and Rai'el (H23-VOICE, Nov 29)
 
 READY: h23 voice pools
 
 Every per-hero line other files carry for the two, from day one (they land before the hero files; the coverage loops read
 `DD.defs.heroes`). Copied verbatim from addendum-deckard section 17 and addendum-rael sections 14.4 and 15.
 - `svammiel_lines.js`: `HEROES.deckard` / `HEROES.rael` (roast x6, back x3, react x1). Each roast names exactly its hero; no line names
-  Pebbles with Ra'el. Svammiel keeps (Deckard) haunted house, second page, patron, pyramid, "trust me", shadow; (Ra'el) hypocrite,
+  Pebbles with Rai'el. Svammiel keeps (Deckard) haunted house, second page, patron, pyramid, "trust me", shadow; (Rai'el) hypocrite,
   dungeon, lights, fire brigade, reset button, matches, centuries, marshmallows.
-- `bosses/svammiel.js` `barks.named`: "Deckard, do smile. It makes the chains look friendly." and "Ra'el! Everything burns. Eventually, so will you."
+- `bosses/svammiel.js` `barks.named`: "Deckard, do smile. It makes the chains look friendly." and "Rai'el! Everything burns. Eventually, so will you."
   (exact-line asserts in `boss_svammiel.js`).
 - `bosses/goats.js`: DISS x4 / CLOSE x2 / BACK x2 each; one BANTER each (`hero: 'deckard'` / `'rael'`, no name that is not the gate hero).
-  The goats keep (Deckard) the rumour, the hostage show, the hair, the second win, the bows; (Ra'el) hay, barn, bear, flame-out, the little sun.
+  The goats keep (Deckard) the rumour, the hostage show, the hair, the second win, the bows; (Rai'el) hay, barn, bear, flame-out, the little sun.
   `SPLIT.deckard` / `SPLIT.rael` in `boss_goats.js` pin one owner per joke.
 - `events.js`: `ev_dec_reasonable_offer` (A Very Reasonable Offer) and `ev_rae_controlled_burn` (A Controlled Burn), acts 1-3, weight 2, no
-  named level-up. Ra'el's resolve text appends one Pebbles sentence when `api.heroIdx('pebbles') >= 0` (text only; the event never requires
-  Pebbles; the new narrative suite "h23 - Ra'el's controlled burn" pins that gold and HP are identical with and without him).
-- Optional named lines: Gardener (Ra'el), Galbraith (both), Coven's Granny Gristle (both), League (Skylla: Deckard; Warduke: Ra'el). Each id-keyed,
+  named level-up. Rai'el's resolve text appends one Pebbles sentence when `api.heroIdx('pebbles') >= 0` (text only; the event never requires
+  Pebbles; the new narrative suite "h23 - Rai'el's controlled burn" pins that gold and HP are identical with and without him).
+- Optional named lines: Gardener (Rai'el), Galbraith (both), Coven's Granny Gristle (both), League (Skylla: Deckard; Warduke: Rai'el). Each id-keyed,
   one hero, no Pebbles; NAMES / ROSTER maps and the gardener `heroWords` regex widened in the four boss suites.
 - `narrator.js`: no edit. Neither hero adds `hop`, `immovable`, `flying` or `consumableSlots` as a hero flag (per the addenda; the hero files are the
   owners' to confirm), and the tips suite passes.
-- Tests: `svammiel_lines: h23 review` (Ra'el never with Pebbles in a villain line, no capital "Master", Deckard never afraid and never infernal,
+- Tests: `svammiel_lines: h23 review` (Rai'el never with Pebbles in a villain line, no capital "Master", Deckard never afraid and never infernal,
   his patron nameless, the split jokes stay with Svammiel), ROSTER / RESERVED / SVAM_JOKES, `narrative.js` HERO_EVENTS / HERO_NAMES /
   H23_ONE_EVENT_HEROES / SPEC for both events.
 
 ### Deviations
-- Galbraith's Ra'el line reads "A druid with a flame, Ra'el. I have notes, and they're flammable." (addendum: "Ra'el, a druid with a flame. ..."):
-  Svammiel's first roast opens "Ra'el! A druid", and the h19 review suite forbids a villain borrowing his opening three words.
+- Galbraith's Rai'el line reads "A druid with a flame, Rai'el. I have notes, and they're flammable." (addendum: "Rai'el, a druid with a flame. ..."):
+  Svammiel's first roast opens "Rai'el! A druid", and the h19 review suite forbids a villain borrowing his opening three words.
 - Event resolve texts were not in the addendum for Deckard (only text, labels and hints): written to the hints. The 6-sentence event text of the
   addendum became 5 by joining "Deckard steps up" and "He bows to the figure" (the narrative lint caps events at 5).
 - The CLOSE draft "Deckard bows. We bow back. Then we headbutt." and the BACK drafts were reshaped: the goats' pools rhyme as couplets, and BACK is
   the hero's own voice (Deckard's two BACK lines are his, naming nobody).
 
 ### Requests
-- None. The pronoun comment at events.js ~957 now names Deckard and Ra'el.
+- None. The pronoun comment at events.js ~957 now names Deckard and Rai'el.
 
 ## Review (h23)
 
 Read every new line (Svammiel roasts/backs/reacts, the two named barks, goat bars and banter, the optional villain lines, the two
-events) with both heroes registered. No fix needed in the voice files: Ra'el is written with the straight apostrophe everywhere, no
-capital "Master" about him, no villain line names Ra'el with Pebbles, no Deckard line reads as fear or infernal. Added regression:
-boss_svammiel "named" fight now plays the real named bark for Deckard and for Ra'el (the apostrophe name-word fix works on the real
+events) with both heroes registered. No fix needed in the voice files: Rai'el is written with the straight apostrophe everywhere, no
+capital "Master" about him, no villain line names Rai'el with Pebbles, no Deckard line reads as fear or infernal. Added regression:
+boss_svammiel "named" fight now plays the real named bark for Deckard and for Rai'el (the apostrophe name-word fix works on the real
 names). Full run: only the two failing sections that belong to the contract / integration owners (see the review report).
+
+## h25 - hero 25: Dave Prime (H25-VOICE, Dec 5)
+
+READY: h25 voice pools
+
+Every per-hero line other files carry for Dave Prime, from day one (plan D5: the coverage loops read `DD.defs.heroes`). Copied verbatim
+from addendum-daveprime section 15 unless listed under Deviations. Name rules (plan D7): every roast and named line contains "Dave" or
+"Prime" in exact case ("Davimoto" / "Stepdave" do not name him); "prime" lower case unless it names him; he/him; Davimoto and Stepdave "it";
+no other hero named; how the Daves are related is never said nor denied.
+- `svammiel_lines.js` `HEROES.daveprime` (roast x6, back x3 in his voice naming nobody, react x1). Svammiel keeps the smile-fixing, the bulk
+  burial, the hi-vis, underground, "stop smiling" and the gaps (`SVAM_JOKES.daveprime`; the hi-vis is not pinned there because the League's
+  HR line is a dress-code joke, but `boss_goats` SPLIT keeps it out of the goats' bars).
+- `bosses/svammiel.js` `barks.named`: "Dave! Stop waving at my skeletons. They're working." (exact-line assert in `boss_svammiel.js`, plus
+  "exactly one named bark carries Dave / Prime", plus the line playing with him once his file registers him).
+- `bosses/goats.js`: DISS x4 (setup names him), CLOSE x2, BACK x2 (his voice), one BANTER `{ hero: 'daveprime' }` (the kid, Billy and
+  Turnip warm to him; names only him, behind his gate). `SPLIT.daveprime` in `boss_goats.js`: the goats keep no lips, the temp agency, the
+  shield smiley and the bear, the samurai and the klutz.
+- `events.js`: `ev_dav_gloomy_crypt` "The Gloomiest Crypt" (acts 1-3, `HERO_WEIGHT`, icon a skull, `withHero('daveprime')`, the addendum's
+  text and hints; `api.rng.chance(0.6)` for 90 gold or 25% of his max HP; "Teach them to smile" upgrades another hero's skill, his own if
+  he is alone; "Wave and keep walking" 30 gold). No named level-up, no act-4 word, every branch ends with the skeletons cheering up (dancing /
+  grinning / waving back), no other hero named. The pronoun comment at ~958 gained "Dave Prime he/him; Davimoto and Stepdave it".
+  `narrative.js`: `HERO_EVENTS.daveprime`, `HERO_NAMES.daveprime = 'Dave'`, `H25_ONE_EVENT_HEROES`, a `SPEC` checker per choice.
+- Optional named lines: Galbraith, the Coven (Granny Gristle), the Gardener, the League (any member). Each id-keyed, naming only him; the four
+  suites' NAMES / ROSTER maps gained `daveprime: 'Dave Prime'`, the gardener `heroWords` gained `|Dave|Prime`.
+- `narrator.js`: no edit. He adds no `hop`, `immovable`, `flying` or `consumableSlots` flag (addendum section 4). The summon tips stay true:
+  "Summons act on their owner's turn" (a Dave acts inside his skill, on his turn), "Tab cycles summons" (a Dave is never alive between
+  actions), "Summoned allies vanish when the fight ends" (a Dave is gone long before).
+- Tests: `svammiel_lines: h25 review` (every Dave line of the voice files and his event: exact-case name, "Dave" never lower case, no other
+  hero, the section 16 vagueness lint incl. `famil(y|ies)`, no contempt word, a sentence naming Davimoto / Stepdave carries no gendered
+  pronoun, he is never sad in a reply or an event outcome, no capital "Prime" / "Dave" in any other hero's or generic Svammiel / goats line
+  or another hero's named line, Svammiel's jokes stay out of the bars); ROSTER and RESERVED (his addendum section 11 names, the two Daves
+  included) in `svammiel_lines.js`.
+
+### Proof before he registers
+His file is still a stub, so the registry loops skip him in a normal run. Scratch harness `.tmp/h25/voice/{fake.html,fakedave.js,run.sh}`
+registers a stand-in `daveprime` (Betty's def renamed "Dave Prime", he) after the manifest and runs the voice suites with every file
+loaded: `svammiel_lines, boss_goats, narrative, boss_svammiel, boss_galbraith, boss_coven, boss_gardener, boss_league` PASS (150 suites,
+30436 assertions, 0 failures). Sanity sim `from=300100 seeds=50`: 0 errors, 0 DD.warn.
+
+### Deviations
+- The four optional named lines say "Dave Prime" where the addendum drafts say "Dave" (the suites' NAMES maps check the full name, plan
+  1.3). Galbraith's reads "Dave Prime, the skeleton who chose joy. My staff filed a complaint." (draft: "Dave, a skeleton who chose joy. My
+  staff have filed a complaint."): with "Dave Prime, a ..." it opens with Svammiel's first roast's three words ("Dave Prime! A skeleton"),
+  which the h19 review suite forbids, and "the ... have filed" runs to 72 characters.
+- The event's resolve texts are not in the addendum (only text, labels and hints): written to the hints, with no pronoun for the featured
+  hero (a stand-in may be anyone).
+
+### Requests
+- Lead: the user (Dec 5) asked to correct Ra'el's name to "Rai'el". That is outside this role (Ra'el's hero file, his DESIGN brief and his
+  lines in the shared voice files are shipped, plan D12) and touches the voice files' Rai'el entries (svammiel_lines.js, svammiel.js
+  barks.named, goats.js DISS / CLOSE / BACK / BANTER, events.js `ev_rae_controlled_burn`, the Galbraith / Coven / Gardener / League named
+  lines) and the matching test maps (`'Ra\'el'` in ROSTER / NAMES / HERO_NAMES, RESERVED, `heroWords`, the h23 review suite's patterns).
+  Needs one owner across every file at once; not done here. **Done by h25:rename (Dec 5): the name is Rai'el everywhere, id `rael` kept.**
+
+## Review (h25, review:shared)
+
+Read aloud, every new line against addendum §15 (all verbatim except the recorded Galbraith / named-line deviations):
+- Svammiel: 6 roasts (each names "Dave" or "Prime"; "Prime?" in roast 4 is his name, so capitalised), 3 comebacks in his own happy
+  voice naming nobody, the twist reaction ("Hi, new guy!"), the one named bark. The goats: 4 bars that rhyme (ball / all, swing / thing,
+  on / gone, klutz / cuts), no dialect, no fur colour, the split exactly as the addendum (Svammiel: smile-fixing, bulk, hi-vis,
+  underground, stop smiling, gaps; goats: no lips, temp agency, shield smiley / bear, samurai and klutz); 2 closers; 2 comebacks;
+  the banter is warm (the crew likes him back). The four optional villain lines name only him. Nothing says how the Daves are related;
+  no gendered pronoun in a sentence naming Davimoto or Stepdave; he is never sad.
+- `ev_dav_gloomy_crypt`: acts 1-3, HERO_WEIGHT, hints exact against the resolves (60% `api.rng.chance(0.6)` 90 gold / 25% max HP on
+  him; another hero's skill upgrade, him if alone; 30 gold), every branch ends with the skeletons cheering, no act-4 word, no named
+  level-up, no other hero named.
+- With Dave Prime registered (his file landed during this review): `suite=svammiel,goats,gardener,galbraith,coven,league,narrative`
+  162 suites, 30697 assertions green. `boss_svammiel` is still in its `>=` form (`PENDING_NAMED = ['daveprime']`: the integrator empties it).
+- `narrator.js` not edited: no tip turned false.
+- Sim page `from=301500 seeds=100` (normal, random parties): 0 errors, 0 DD.warn; his kit row now prints (he registered), LINGERED 0 and
+  ALLY HARM 0 in 95 fights, derived rates consistent with the raw sums (Davimoto use-when-ready 73/128 = 57%, Stepdave 64/89 = 72%, Dave
+  share 1748/3521 = 50%). The fake-module docs suite (11 assertions) exercises every derived rate and both "(MUST BE 0)" gates.
+- No voice edit in this review. The Rai'el spelling stays a lead request (above).

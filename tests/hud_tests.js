@@ -4032,6 +4032,100 @@
     }
   });
 
+  // ---- h25 QA fixes (render-ui cluster) -------------------------------------------------------------------------------
+  // [DP-QA-2] Dave Prime's calls said "Hits 1 foe for 13" and nothing of the Dave: a one-shot summon (summoned and gone
+  // inside one action) is not in the dry run's `spawned`, so the HUD watches the dry run's summons itself
+  /** Arm the skill `id` in one of u's bar slots (through DD.HUD.pressSlot, as a click on the bar). */
+  function armSkill(u, id) {
+    DD.HUD.select(u.id);
+    for (let p = 0; p < 14; p++) {
+      DD.HUD.pressSlot(p);
+      const m = DD.HUD.mode();
+      if (m && m.kind === 'skill' && m.slot && m.slot.id === id) return true;
+      if (m && m.kind === 'skill') DD.HUD.rightClick();
+    }
+    return false;
+  }
+  T.suite('hud: h25 QA DP-QA-2 — a one-shot summon says who appears and where ("✨ Davimoto appears behind …, then is gone") and the board marks its tile (✨); nothing real is summoned', async function (t) {
+    if (!ready(t)) return;
+    const TMP = 'test_tmp_dpqa2_popin';
+    const cfg = { off: { x: 1, y: 0 }, stay: false };
+    DD.registerSkill({ id: TMP, name: 'Tmp Pop-In', owner: 'test_knight', icon: '✨', kind: 'attack', tags: [], ap: 1, cooldown: 0, levels: [{ dmg: 3 }],
+      target: { type: 'unit', range: [1, 6], filter: 'enemy', los: false },
+      desc: function (L) { return 'A hound pops in next to a foe, bites it for ' + L.dmg + ' damage and leaves.'; },
+      execute: function (ctx) {
+        const f = ctx.targetUnit;
+        if (!f) return;
+        const o = DD.Act.summon(ctx.user, 'test_hound', f.x + cfg.off.x, f.y + cfg.off.y, { name: 'Pop Hound', noFx: true, noHooks: true });
+        DD.Act.damage(ctx.user, f, ctx.L.dmg, { skill: ctx.skill });
+        if (o && !cfg.stay) { if (typeof DD.Act.dismiss === 'function') DD.Act.dismiss(o); else { o.dead = true; o.hp = 0; } }
+      } });
+    const summon0 = DD.Act.summon;
+    try {
+      fight({ heroes: [{ id: 'test_knight', x: 2, y: 3 }], enemies: [{ id: 'test_grunt', x: 5, y: 3 }, { id: 'test_grunt', x: 7, y: 7 }], enemyAi: false });
+      const k = byDef('test_knight'), g = DD.Grid.unitAt(5, 3);
+      k.skills.push(DD.Act.makeSlot(TMP, 1));
+      DD.HUD.refresh();
+      const slot = DD.Combat.slotsOf(k).filter(function (sl) { return sl && sl.id === TMP; })[0];
+      const n0 = DD.Combat.state.units.length;
+      const pv = DD.Combat.preview(k, slot, 5, 3);
+      t.ok(pv && !(pv.spawned || []).length, 'premise: the dry run\'s `spawned` lists no unit that is gone again by its end (' + JSON.stringify(pv && pv.spawned) + ')');
+      const cases = [[{ x: 1, y: 0 }, 'behind', 6, 3], [{ x: -1, y: 0 }, 'in front of', 4, 3], [{ x: -1, y: 1 }, 'beside', 4, 4]];
+      cases.forEach(function (c) {
+        cfg.off = c[0];
+        DD.HUD.refresh();   // a new HUD generation: the previews are worked out again
+        t.ok(armSkill(k, TMP), 'the pop-in is armed (' + c[1] + ')');
+        DD.HUD.hover(5, 3);
+        const want = '✨ Pop Hound appears ' + c[1] + ' ' + g.name + ', then is gone';
+        t.ok(DD.HUD.hint().indexOf(want) >= 0, 'the hint says who appears and where: "' + want + '" in ' + DD.HUD.hint());
+        const m = (ov().moves || []).filter(function (x) { return x.glyph === '✨'; });
+        t.ok(m.length === 1 && m[0].to.x === c[2] && m[0].to.y === c[3] && m[0].from.x === k.x && m[0].from.y === k.y && !m[0].unitId,
+          'the board marks the tile it appears on (' + c[2] + ',' + c[3] + ') with a ✨, the arrow from the summoner: ' + JSON.stringify(ov().moves));
+        t.ok(DD.Combat.state.units.length === n0 && !byDef('test_hound'), 'nothing real was summoned by the hover (' + DD.Combat.state.units.length + ' units, ' + n0 + ' before)');
+        t.ok(DD.Act.summon === summon0, 'DD.Act.summon is the engine\'s own again after the preview');
+        DD.HUD.rightClick();
+        t.ok(!ov().moves, 'cancelled: no mark');
+      });
+      // a summon that stays is the dry run's own "✨ name" (no "appears … then is gone", no ✨ landing mark)
+      cfg.off = { x: 1, y: 0 }; cfg.stay = true;
+      DD.HUD.refresh();
+      t.ok(armSkill(k, TMP), 'the pop-in (staying) is armed');
+      DD.HUD.hover(5, 3);
+      t.ok(/✨ Pop Hound/.test(DD.HUD.hint()) && !/then is gone/.test(DD.HUD.hint()) && !(ov().moves || []).some(function (x) { return x.glyph; }),
+        'a summon that stays: "✨ Pop Hound" only: ' + DD.HUD.hint());
+      DD.HUD.rightClick();
+      cfg.stay = false;
+      // Dave Prime's own calls: the tile marked is DD.DavePrime.landing's, and the real call lands there
+      if (!DD.getHero('daveprime') || !DD.DavePrime || typeof DD.DavePrime.landing !== 'function') { t.log('Dave Prime is not registered: his part is not run'); return; }
+      fight({ heroes: [{ id: 'daveprime', x: 2, y: 4, level: 5, skills: [{ id: 'dav_draw', level: 2 }, { id: 'dav_trip', level: 2 }] }],
+        enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 4 }, { id: 'test_grunt', x: 8, y: 1, hpMult: 4 }], enemyAi: false, w: 10, h: 8 });
+      const d = byDef('daveprime'), f = DD.Grid.unitAt(5, 4);
+      const calls = [['dav_trip', 'stepdave', 'Stepdave', 'in front of', 'dav_stepdave'], ['dav_draw', 'davimoto', 'Davimoto', 'behind', 'dav_davimoto']];
+      const marked = {};
+      for (let ci = 0; ci < calls.length; ci++) {
+        const c = calls[ci];
+        const land = DD.DavePrime.landing(d, f, c[1]);
+        t.ok(!!land, 'premise: ' + c[2] + ' has a landing tile (' + JSON.stringify(land) + ')');
+        if (!land) continue;
+        t.ok(armSkill(d, c[0]), DD.getSkill(c[0]).name + ' is armed');
+        DD.HUD.hover(f.x, f.y);
+        const want = '✨ ' + c[2] + ' appears ' + c[3] + ' ' + f.name + ', then is gone';
+        t.ok(DD.HUD.hint().indexOf(want) >= 0, c[2] + ': "' + want + '" in ' + DD.HUD.hint());
+        const m = (ov().moves || []).filter(function (x) { return x.glyph === '✨'; });
+        t.ok(m.length === 1 && m[0].to.x === land.x && m[0].to.y === land.y, c[2] + ': the ✨ mark sits on DD.DavePrime.landing\'s tile ' + land.x + ',' + land.y + ': ' + JSON.stringify(m));
+        if (m.length) marked[c[4]] = m[0].to.x + ',' + m[0].to.y;
+        t.ok(!DD.Combat.state.units.some(function (x) { return x.kind === 'summon' && /^dav_/.test(x.defId) && (!x.dead || x.defId === c[4]); }), c[2] + ': the hover summoned nobody real (no Dave standing, none of this call yet)');
+        DD.HUD.click(f.x, f.y);
+        for (let i = 0; i < 150 && DD.HUD.lock(); i++) await tick(20);
+      }
+      const daves = DD.Combat.state.units.filter(function (x) { return x.kind === 'summon' && /^dav_/.test(x.defId); });
+      t.ok(daves.length === 2 && daves.every(function (x) { return x.dead; }), 'both calls resolved; both Daves are gone (' + daves.map(function (x) { return x.name + (x.dead ? ' gone' : ' STILL HERE'); }).join(', ') + ')');
+      const at = function (id) { const x = daves.filter(function (o) { return o.defId === id; })[0]; return x ? x.x + ',' + x.y : '?'; };
+      t.eq(at('dav_stepdave') + ' / ' + at('dav_davimoto'), (marked.dav_stepdave || '-') + ' / ' + (marked.dav_davimoto || '-'),
+        'each Dave really appeared on the tile the HUD marked (Stepdave in front, Davimoto behind)');
+    } finally { delete DD.defs.skills[TMP]; DD.Act.summon = summon0; leave(); }
+  });
+
   // review: the render / sprite / run / ui / hud suites before this one all turn the map; none may leave it turned,
   // moving or remembered for the content suites after them (their screen positions assume the classic view)
   T.suite('hud: map rotation — no suite so far left the view turned, turning or remembered', async function (t) {

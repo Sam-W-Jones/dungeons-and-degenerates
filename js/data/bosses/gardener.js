@@ -374,7 +374,9 @@
     ['priscilla', '[APPRENTICE DETECTED] Priscilla. Errand denied. Pruning.'],
     ['dorkhai', '[GUILDMASTER DETECTED] Master Dorkhai. Paperwork: compostable.'],
     // h23 (addendum-rael §15: one line, never with Pebbles)
-    ['rael', '[PYROMANCER DETECTED] Ra\'el. Do not light the Gardener.'],
+    ['rael', '[PYROMANCER DETECTED] Rai\'el. Do not light the Gardener.'],
+    // h25 (addendum-daveprime §15)
+    ['daveprime', '[SKELETON DETECTED] Dave Prime. Filed under: calcium, eventually.'],
   ];
   /** A named line about `about` (or any hero in this fight), '' when none fits. Cosmetic RNG. */
   function namedLine(about) {

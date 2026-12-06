@@ -21,12 +21,17 @@ collectors, overdue liches, a beholder optometrist and, finally, the Dungeon Mas
 > Twenty-two heroes, all available from the start.
 >
 > **Version 3.5:** two more chairs, one of them slightly on fire. Deckard the Trustworthy, a fey-pact warlock whose Dread
-> form makes foes flinch (he is almost certainly on your side); and Ra'el the Controlled, a wildfire druid who steers
+> form makes foes flinch (he is almost certainly on your side); and Rai'el the Controlled, a wildfire druid who steers
 > a flaming orb around the dungeon and is Pebbles's master. Twenty-four heroes, all available from the start.
 >
 > **Version 3.5.1:** in his Dread form Deckard now makes the foes he hurts flee in terror (bosses merely hit him
-> softer), and he has a little more HP; Ra'el's flaming orb hits harder but burns out after three of his turns.
+> softer), and he has a little more HP; Rai'el's flaming orb hits harder but burns out after three of his turns.
 > Nobody else changed.
+>
+> **Version 3.6:** one more chair, and it rattles. Dave Prime, a happy skeleton with a sword and a smiley shield who
+> calls Davimoto and Stepdave for one hit each; they turn up, strike once and are gone again. He is not one of the bad
+> skeletons, and he would like everyone to know. The party select and the Hall now scroll. Twenty-five heroes, all
+> available from the start.
 
 ## Play
 
@@ -35,12 +40,14 @@ collectors, overdue liches, a beholder optometrist and, finally, the Dungeon Mas
 
 ## How it plays
 
-- **Party:** pick 4 of 24 heroes, all available from the start: Zarathor, Syllamin, Professor Marbles, Marwyn the
+- **Party:** pick 4 of 25 heroes, all available from the start: Zarathor, Syllamin, Professor Marbles, Marwyn the
   Magnificent, Ellaria, Josiah (and Onyx, his raven), Sparrow, Corelos, Slate, Mayor Buga, Kiri, Betty, Basanos,
   Valdris, Hjalmar, Pebbles, Rasma the Monotaur, Biz (with Hjalmarino and Spooder, his mechanical monkey and spider),
   Phat Gus, Priscilla (a goblin apprentice wizard who runs her master's errands), Master Dorkhai (an old guildmaster
   who pays his allies in Guild Seals for doing their jobs), Deckard (a fey-pact warlock whose Dread form makes foes
-  flinch), Ra'el (a wildfire druid who steers a flaming orb, Pebbles's master) and Benedick the Inevitable. Benedick is a courteous snail knight from the margins of old manuscripts
+  flinch), Rai'el (a wildfire druid who steers a flaming orb, Pebbles's master), Dave Prime and Benedick the
+  Inevitable. Dave Prime is a happy skeleton with a sword and a smiley shield who calls Davimoto and Stepdave for one
+  hit each. Benedick is a courteous snail knight from the margins of old manuscripts
   who leaves a slime trail that stops monsters in their tracks and, given a turn in his shell, bursts out as a
   Dragonsnail. He is the slowest hero in the dungeon. He always gets there. Rasma enchants his sword with frost,
   lightning or charm and begs your pardon for every strike; Biz hides behind his robots, overclocks them and reboots

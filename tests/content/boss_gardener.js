@@ -704,11 +704,12 @@
     });
     t.ok(checked >= 8, checked + ' sentences name the Gardener');
     // generic lines name no hero
-    const heroWords = /\b(Zarathor|Syllamin|Marbles|Professor|Marwyn|Corelos|Josiah|Ellaria|Sparrow|Slate|Mayor|Buga|Kiri|Betty|Basanos|Valdris|Hjalmar|Pebbles|Benedick|Rasma|Biz|Phat|Gus|Priscilla|Master|Dorkhai|Deckard|Ra'el)\b/;
+    const heroWords = /\b(Zarathor|Syllamin|Marbles|Professor|Marwyn|Corelos|Josiah|Ellaria|Sparrow|Slate|Mayor|Buga|Kiri|Betty|Basanos|Valdris|Hjalmar|Pebbles|Benedick|Rasma|Biz|Phat|Gus|Priscilla|Master|Dorkhai|Deckard|Rai'el|Dave|Prime)\b/;   // h25: Dave Prime's words
     Object.keys(d.barks).forEach(function (k) { if (k !== 'named') d.barks[k].forEach(function (l) { t.ok(!heroWords.test(l), 'generic bark ' + k + ' names no hero: "' + l + '"'); }); });
     // named lines: each names its hero exactly; Benedick's verbatim
     const NAMES = { pebbles: 'Pebbles', betty: 'Betty', hjalmar: 'Hjalmar', ellaria: 'Ellaria', marbles: 'Professor Marbles', marwyn: 'Marwyn', valdris: 'Valdris',
-      zarathor: 'Zarathor', benedick: 'Benedick', rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus', priscilla: 'Priscilla', dorkhai: 'Master Dorkhai', deckard: 'Deckard', rael: 'Ra\'el' };
+      zarathor: 'Zarathor', benedick: 'Benedick', rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus', priscilla: 'Priscilla', dorkhai: 'Master Dorkhai', deckard: 'Deckard', rael: 'Rai\'el',
+      daveprime: 'Dave Prime' };   // h25
     B().NAMED.forEach(function (p) {
       const h = DD.getHero(p[0]);
       t.ok(!!NAMES[p[0]] && p[1].indexOf(NAMES[p[0]]) >= 0 && p[1].length <= 70, p[0] + ': names ' + NAMES[p[0]] + ' exactly: "' + p[1] + '"');

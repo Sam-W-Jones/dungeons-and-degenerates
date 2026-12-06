@@ -1088,7 +1088,9 @@
       // h21 (addendum-dorkhai §20.4: any member, he; the professional again)
       ['dorkhai', 'The League has a union, Master Dorkhai. You\'re not in it.'],
       // h23 (addendum-rael §15: any member, he; the professional once more)
-      ['rael', 'The League has a fire code, Ra\'el. You\'re not in it.'],
+      ['rael', 'The League has a fire code, Rai\'el. You\'re not in it.'],
+      // h25 (addendum-daveprime §15: any member, he; the professional's dress code)
+      ['daveprime', 'The League doesn\'t hire skeletons, Dave Prime. HR says no hi-vis.'],
     ],
     lg_skylla: [
       ['zarathor', 'Two warlocks, Zarathor. Only one of us has a decent patron.'],

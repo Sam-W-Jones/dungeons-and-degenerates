@@ -2907,7 +2907,7 @@ or user call. T8 paid shares: either a posting floor in AutoPlay (do not post a 
 floor: Pest, Escort, Bounty) or move the plan's paid band to what failure-is-free actually delivers (about 45-60%). T9:
 one more Priscilla step is the biscuit-free `starWorth` or a lap radius 2 → 3; the point is already inside noise.
 
-## h23 pass (Deckard and Ra'el; the balance role, Dec 1)
+## h23 pass (Deckard and Rai'el; the balance role, Dec 1)
 
 Seeds: "int" 162000-162599 (integrator); it1 forced 171600-171699, it2 normal 172000-172599, forced 172600-172699, pages C1 / C2 / P
 172700-172799. No enemy row moved (`js/data/balance.js` and its pins unchanged); no shipped hero's file touched; Ellaria untouched.
@@ -2920,7 +2920,7 @@ Raw pages and the pooling scripts: `.tmp/h23/bal/{int,it1,it2}/` (`compose_it2.s
    `min(44, near*(FORM_DMG+3)*1.8 + 22)` (basic only: `min(32, ... + 14)` as before); **Drop the Smile cooldown 5 / 4 / 5 -> 4 / 3 / 4**
    (the addendum's "if he drowns" knob; the desc reads `L.cd`; `tests/content/hero_deckard.js` asserts 4 / 3 / 4; DESIGN section 5 and
    his brief say 4 / 3 / 4).
-3. Ra'el: `SCORCH_BASE` 2 -> 4 (his AutoPlay price of a Scorch; it1). Nothing else moved; Scorch 3 / 4 / 4, orb HP and the heal 3 / 5 stay.
+3. Rai'el: `SCORCH_BASE` 2 -> 4 (his AutoPlay price of a Scorch; it1). Nothing else moved; Scorch 3 / 4 / 4, orb HP and the heal 3 / 5 stay.
 
 **Readings (normal, 600 runs at it2 unless stated; Wilson 95%).**
 | target | reading | verdict |
@@ -2930,12 +2930,12 @@ Raw pages and the pooling scripts: `.tmp/h23/bal/{int,it1,it2}/` (`compose_it2.s
 | T3 Svammiel | 85.4% (142/166, 79.4-90.1), 13.18 rounds; doors 97.8% (859/878; coven 96.6, galbraith 98.3, gardener 97.7, goats 98.9 (over the 98.5 report line by 0.4), league 97.7) | PASS (point under 86, CI overlaps) |
 | T3s stalls | 0 / 7210 fights; `errors 0`, `DD.warn 0` on every page | PASS |
 | E Ellaria's parties | 55.4% (51/92, 45.3-65.2; n < 150) | above the 52% floor |
-| T5n(a) forced R_H, reference 19.8% | Deckard **0.94** (0.66-1.33; 18.5%, 37/200); Ra'el 1.27 at it2 (0.93-1.74; 25.1%), 1.05 at it1 (0.74-1.49), pooled it1+it2 about 1.16; "int" 1.21 | both in band / within noise |
-| T5n(b) pool share, median 19.6% | Deckard 16.7% (17/102, 10.7-25.1) = **0.85x**; Ra'el 25.6% (30/117, 18.6-34.2) = **1.31x** ("int": 0.75x / 1.43x) | Deckard in band; Ra'el within noise but a point over the 1.30 finding line |
+| T5n(a) forced R_H, reference 19.8% | Deckard **0.94** (0.66-1.33; 18.5%, 37/200); Rai'el 1.27 at it2 (0.93-1.74; 25.1%), 1.05 at it1 (0.74-1.49), pooled it1+it2 about 1.16; "int" 1.21 | both in band / within noise |
+| T5n(b) pool share, median 19.6% | Deckard 16.7% (17/102, 10.7-25.1) = **0.85x**; Rai'el 25.6% (30/117, 18.6-34.2) = **1.31x** ("int": 0.75x / 1.43x) | Deckard in band; Rai'el within noise but a point over the 1.30 finding line |
 | T6 | Josiah 14.8, Ellaria 9.7, Valdris 3.5 (others 54% of his heal, the OTHERS<60% flag; it read 58% at int); `lift:deckard` / `lift:rael` to others 0.00 | gate PASS; Valdris report |
 | T7 Deckard | form entry **61.8%** (target 65-95), uptime 25.0% (25-50), fear applied 0.24 a fight (3-10), flinches 0.07 (>= 1.5), Make an Example 0.02 a fight, charms 0.97; **allyHarm 0 in 1169 fights** | MISS (see below) |
-| T8 Ra'el | orb in 96.8% of fights, by round 2 87.0% (>= 80), survival 2.07 rounds; Scorch 1.11 uses a fight (>= 2) hitting 1.30 foes a use (>= 1.8); **orb share 9.0%** (25-40%); jumps 1.78 (>= 0.5); Wildfire burns 0.25 a fight (>= 1); **allyHarm 0**, oilBurn 0.01 | MISS on Scorch uses, hits a use, share, Wildfire |
-| T9 pair page P | Ra'el + Pebbles 54/100 won (44-63); exchanges **3.48 a fight** (>= 2); C1 4/100, C2 41/100 | PASS (rates report) |
+| T8 Rai'el | orb in 96.8% of fights, by round 2 87.0% (>= 80), survival 2.07 rounds; Scorch 1.11 uses a fight (>= 2) hitting 1.30 foes a use (>= 1.8); **orb share 9.0%** (25-40%); jumps 1.78 (>= 0.5); Wildfire burns 0.25 a fight (>= 1); **allyHarm 0**, oilBurn 0.01 | MISS on Scorch uses, hits a use, share, Wildfire |
+| T9 pair page P | Rai'el + Pebbles 54/100 won (44-63); exchanges **3.48 a fight** (>= 2); C1 4/100, C2 41/100 | PASS (rates report) |
 | T10 | `lift:deckard` **0.06 fires, 0.20 HP** a fight (0.5-1.2 / 2-6); `lift:rael` **1.58 fires, 3.08 HP** (>= 0.8 / 2.4-9; Marshmallow worn 1.52 / 4.75) | Rael PASS, Deckard MISS |
 | T5h (report) | pool: Priscilla 1.47x, Rasma **0.61x** (12.0%, 9/75, 6.4-21.3; "int" 0.74x), Gus 1.02x, Biz 1.73x; Dorkhai 0.89x (pool), R_H 0.83 at "int" | Rasma is a point under 0.67 at n = 75 (CI holds the median): re-read at the gate |
 
@@ -2947,7 +2947,7 @@ cooldowns, so his fear skills are used about 0.4 times a fight and 0.24 foes are
 fear count. Raising Dread Dividend 4 -> 5 would only raise HP per fire (0.2 HP a fight is what is wrong). **A design call for the lead**
 (not in plan 3.5): let Sweet Nothings / Fair Trade (or the basic) Frighten in the form, or move the T7 / T10 bands to what the shipped kit can reach.
 
-**Why T8's orb share is not chased.** The orb's Scorch is 4.8 damage a fight out of Ra'el's 48 (burn, jump and Wildfire damage dominate); 25-40% would need
+**Why T8's orb share is not chased.** The orb's Scorch is 4.8 damage a fight out of Rai'el's 48 (burn, jump and Wildfire damage dominate); 25-40% would need
 about 2.5x the orb's damage while his pool point already sits at 1.31-1.43x and the plan's HIGH knob goes the other way (Scorch 3/4/4 -> 2/3/3). The
 orb dies in 0.91 of its 1.36 conjures a fight. I took neither direction (his forced R_H 1.16 pooled is in band); the lead chooses between the T8 orb target
 and the T5n finding line.
@@ -2955,7 +2955,7 @@ and the T5n finding line.
 **Stops and reports.** T1 held at 23.7% with both new heroes in band by the forced reading, so no enemy row was touched. Brutal and casual were not
 measured (final-gate pages). Not measured: G.fightMs (T12 cost). Master Dorkhai's unmeasured buff reads pool 0.89x / R_H 0.83 (report only).
 
-## h23 final-gate audit (Deckard and Ra'el; the independent balance auditor, Dec 2)
+## h23 final-gate audit (Deckard and Rai'el; the independent balance auditor, Dec 2)
 
 No file of the pass was changed by the audit (no enemy row, no hero number): the tree is the balance pass's it2 (`deckard.js` cd 4 / 3 / 4, `FEAR_VALUE` 5, `smileScore`;
 `rael.js` `SCORCH_BASE` 4). `git diff` of the 22 shipped heroes' files and of Ellaria's three files is empty; `js/data/balance.js` and `tests/balance_tests.js` are unchanged
@@ -2968,19 +2968,19 @@ Raw pages: `.tmp/h23/audit/`. Pooled with it2 (172000-172599: same rows, same he
 | T1 | 24.5% (147/600, 21.2-28.1); pooled 24.1% (21.7-26.6) | PASS |
 | T2 | act 3 cleared 33.3% (29.7-37.2); pooled 32.1% | PASS |
 | T3 | Svammiel 81.7% (147/180, 75.4-86.6), 12.57 rounds (pooled 83.5%, 12.86); doors 97.9% (930/950; coven 96.3, galbraith 96.8); goats 100% (pooled 99.5%) over the 98.5 report line | PASS (goats REPORT) |
-| T3s | 3 stalls in 31.7k fights across every page (0 in 14.6k pooled normal); all replayed with `dump=1`: 183000 (Svammiel, Josiah alone vs Svammiel at 7 HP, Deckard down), 183037 (League mini, Hjalmar alone, Ra'el not among the standing), 182166 (brutal act 1 elite, no new hero): none a loop of a new mechanic | PASS |
+| T3s | 3 stalls in 31.7k fights across every page (0 in 14.6k pooled normal); all replayed with `dump=1`: 183000 (Svammiel, Josiah alone vs Svammiel at 7 HP, Deckard down), 183037 (League mini, Hjalmar alone, Rai'el not among the standing), 182166 (brutal act 1 elite, no new hero): none a loop of a new mechanic | PASS |
 | T4 | brutal 8.0% (16/200, 5.0-12.6); casual 81% (72-87) | PASS / report |
-| T5n(a) forced R_H, ref 22.0% (betty 22.5, buga 21.5) | **Deckard 0.55 (0.36-0.83; 24/199)**; Ra'el 1.02 (0.75-1.40; 45/200). Pooled with it2 (ref 20.9%): Deckard **0.73 (0.56-0.95)**, Ra'el 1.14 (0.91-1.42) | Deckard **MISS** (audit point under 0.67; pooled point in the wide band but the interval excludes 1.0, so not "within noise"); Ra'el PASS |
-| T5n(b) pool share (median 21.3%) | Deckard 18.5% (35/189, 13.6-24.7) = 0.87x; Ra'el 25.8% (54/209, 20.4-32.2) = 1.22x (audit 600 alone 0.92x / 1.16x) | both PASS (Ra'el under the 1.30 finding line) |
+| T5n(a) forced R_H, ref 22.0% (betty 22.5, buga 21.5) | **Deckard 0.55 (0.36-0.83; 24/199)**; Rai'el 1.02 (0.75-1.40; 45/200). Pooled with it2 (ref 20.9%): Deckard **0.73 (0.56-0.95)**, Rai'el 1.14 (0.91-1.42) | Deckard **MISS** (audit point under 0.67; pooled point in the wide band but the interval excludes 1.0, so not "within noise"); Rai'el PASS |
+| T5n(b) pool share (median 21.3%) | Deckard 18.5% (35/189, 13.6-24.7) = 0.87x; Rai'el 25.8% (54/209, 20.4-32.2) = 1.22x (audit 600 alone 0.92x / 1.16x) | both PASS (Rai'el under the 1.30 finding line) |
 | T5h | pool: Priscilla 1.34x (v3.4 1.32), Gus 1.12x (1.09), Biz 1.42x (1.38; forced 1.45 vs 1.61), **Rasma 0.63x (26/194, 9.3-18.9: CI excludes the median; v3.4 0.90)**, Dorkhai 0.83x pool / forced 0.80 (0.56-1.13), first post-buff reading, report; Priscilla forced 1.30 (v3.4 1.32) | Rasma **MISS** (not tied to the new kits: with a new hero 4/41, without 22/153); rest PASS / report |
-| T5o | Zarathor 43.7% (v3.4 39.6, +4.1), Syllamin 29.9% (33.6, -3.7), Corelos 20.7% (21.8, -1.1), **Pebbles 20.2% (25.5, -5.3, CI 14.8-27.1 holds it; with Ra'el 7/23, without 21/113)** | Pebbles a point over the +-5 line, inside noise: REPORT |
-| E | Ellaria's parties 50.8% (95/187, 43.7-57.9); without Deckard 51.5%, without Ra'el 49.7% (v3.4 53.2%) | **below the 52% floor: STOP-AND-REPORT** (inside noise of v3.4; no new-hero signal: with Ra'el 13/22, with Deckard 9/19) |
+| T5o | Zarathor 43.7% (v3.4 39.6, +4.1), Syllamin 29.9% (33.6, -3.7), Corelos 20.7% (21.8, -1.1), **Pebbles 20.2% (25.5, -5.3, CI 14.8-27.1 holds it; with Rai'el 7/23, without 21/113)** | Pebbles a point over the +-5 line, inside noise: REPORT |
+| E | Ellaria's parties 50.8% (95/187, 43.7-57.9); without Deckard 51.5%, without Rai'el 49.7% (v3.4 53.2%) | **below the 52% floor: STOP-AND-REPORT** (inside noise of v3.4; no new-hero signal: with Rai'el 13/22, with Deckard 9/19) |
 | T6 | Josiah 14.6, Ellaria 10.3, Valdris 3.5 (v3.4 3.4); next non-healer Marbles 2.6; `lift:deckard` / `lift:rael` to others 0.00 (the 0.2 HP "done to other heroes" of each is generic skills / items / consumables); no heal of others in either kit file | PASS |
 | T7 Deckard (pooled 2,205 fights) | regular fights: form entry **54.0%** (65-95), uses 0.58 a fight (0.9-1.6), uptime 23.5% (25-50), foes Frightened 0.19 a fight (3-10), flinches 0.054 (>= 1.5); boss: entry 80.9% (>= 60), 1.13 uses (1.8-3.2); mini 76.7%; all fights uptime 25.0%; Make an Example on an already Frightened foe 2 of 91 casts (>= 60%); Sweet Nothings + Fair Trade 1.34 a socketed fight (PASS); `allyHarm` 0 in every fight on every page (PASS) | **MISS** (every rate but the boss entry, Sweet Nothings and allyHarm) |
-| T8 Ra'el (pooled 2,651 fights) | orb in 97.1% of fights, by round 2 89.0% (>= 80) PASS; survival 2.06 rounds, 1.57 orb turns a conjure (the >= 2-turns share is not instrumented: likely under 50%); Scorch **1.14 uses** a fight (>= 2) hitting **1.31** foes (>= 1.8); **orb share 9.5%** (25-40); jumps 1.85 (>= 0.5) PASS; Wildfire burns **0.25** a fight (>= 1); `allyHarm` 0 PASS (oilBurn 0.01); orb deaths before the first Scorch: not instrumented | **MISS** (Scorch, hits, share, Wildfire) |
+| T8 Rai'el (pooled 2,651 fights) | orb in 97.1% of fights, by round 2 89.0% (>= 80) PASS; survival 2.06 rounds, 1.57 orb turns a conjure (the >= 2-turns share is not instrumented: likely under 50%); Scorch **1.14 uses** a fight (>= 2) hitting **1.31** foes (>= 1.8); **orb share 9.5%** (25-40); jumps 1.85 (>= 0.5) PASS; Wildfire burns **0.25** a fight (>= 1); `allyHarm` 0 PASS (oilBurn 0.01); orb deaths before the first Scorch: not instrumented | **MISS** (Scorch, hits, share, Wildfire) |
 | T9 | pair page P 45/100 (36-55; it2 54/100, pooled 49.5%), 3.48 exchanges a fight (>= 2) PASS; C1 3.55; C1 10/100, C2 36/100; the equality suites pass | PASS (rates report) |
-| T10 | `lift:deckard` **0.05 fires, 0.21 HP** a fight (0.5-1.2 / 2-6; worn 0.10 / 0.51); `lift:rael` 1.64 fires, 3.09 HP (>= 0.8 / 2.4-9; worn 1.47 / 5.81); to others 0 | Deckard **MISS**, Ra'el PASS |
-| T11 | lifts vs v3.4: Priscilla 0.79 / 3.49 (0.81 / 3.66), Dorkhai 2.31 / 5.99 (2.46 / 6.18), Pebbles 1.94 / 5.17 (Hot Dog fires on Ra'el's Burning foes, generic) | report, in noise |
+| T10 | `lift:deckard` **0.05 fires, 0.21 HP** a fight (0.5-1.2 / 2-6; worn 0.10 / 0.51); `lift:rael` 1.64 fires, 3.09 HP (>= 0.8 / 2.4-9; worn 1.47 / 5.81); to others 0 | Deckard **MISS**, Rai'el PASS |
+| T11 | lifts vs v3.4: Priscilla 0.79 / 3.49 (0.81 / 3.66), Dorkhai 2.31 / 5.99 (2.46 / 6.18), Pebbles 1.94 / 5.17 (Hot Dog fires on Rai'el's Burning foes, generic) | report, in noise |
 | T12 | 0 errors, 0 `DD.warn` on all 27 pages; suite PASS once (the gate's second run is the lead's); `G.fightMs` reads 0 in headless virtual time ("avg fight 0 ms"): the cost check cannot be made with the stock sim | PASS / cost unmeasurable |
 | T13 | C2: Priscilla's errands done 31-98% by kind (frozen 39%, splinters 47% the weak ones); C1: Dorkhai jobs paid 0.74-1.01 a fight, Frightened never pays Pest Control (suite) | report |
 | acts=3 drift | 45/100 (36-55) vs v3.4 33% (25-43) and h19 40% | report: +12 over v3.4, intervals overlap |
@@ -2988,13 +2988,13 @@ Raw pages: `.tmp/h23/audit/`. Pooled with it2 (172000-172599: same rows, same he
 **Findings the averages hide.** (1) Deckard's form is not a party-shape coin flip: regular-fight entry reads 52 / 56 / 59 / 49% on T_A / T_B / C1 / C2 (lowest beside Priscilla and Josiah),
 80+% on bosses; it is simply under the band in plain fights because AutoPlay prices the form low until a 2-AP damager is socketed (those sit in about 20% of fights each). (2) Fear
 does what the desc says on bosses (half damage, no movement; 0.01 flinches a boss fight). (3) Dread Dividend fires in about 5% of fights: effectively never, the miss is the kit's, not noise.
-(4) The orb is conjured, never steers into harm, never exceeds 10% of Ra'el's damage; no chase or Wildfire stall. (5) His pool share and forced reading are in band, so T8's share
+(4) The orb is conjured, never steers into harm, never exceeds 10% of Rai'el's damage; no chase or Wildfire stall. (5) His pool share and forced reading are in band, so T8's share
 target and the T5n finding line still pull against each other (the pass's open choice). (6) Deckard's forced reading is the audit's real failure: on seeds 172600 it read 0.94 and
 here 0.55; pooled 0.73 with the interval short of 1.0.
 
 **Levers that would fix the misses (the audit starts no iteration).** Deckard T5n(a): plan 3.5 LOW list, next steps after the cooldown: HP 24 -> 26, Dread Dividend 4 -> 5, a longer charm at III;
 an AutoPlay raise of the form price in plain fights helps T7 entry. T7 fear count and T10 cannot be reached by a knob (the pass's analysis stands): the lead decides whether Sweet Nothings /
-Fair Trade / the basic Frighten in the form, or the bands move to the kit. Ra'el T8: the orb share is a design call against the 1.22-1.43x pool share. E and Rasma: stop-and-report to the lead.
+Fair Trade / the basic Frighten in the form, or the bands move to the kit. Rai'el T8: the orb share is a design call against the 1.22-1.43x pool share. E and Rasma: stop-and-report to the lead.
 
 ## h23 tune (Dec 2) - the independent audit of the Dec 2 tune (tune:audit, Dec 3-4; trimmed by the user's "Trim the audit")
 
@@ -3004,30 +3004,30 @@ Frightens in the form, D2 AutoPlay, D3 HP 26, D4 Dread Dividend 5 / 7; D5 not ta
 `git diff 14ae7cd --stat`: the two hero files, their two suites, their two notes, `docs/DESIGN.md` (the two briefs and the section 5 lines) and the
 auditor's files (this file, `docs/notes/h23-digest.md`, `README.md`); no enemy row (`js/data/balance.js` unchanged), no other hero's file.
 Seeds (stock `tools/sim.sh`, `healers=ellaria,josiah,valdris&raw=1&verbose=1`, one page at a time): normal 240000-240299, casual 241000-241099,
-brutal 242000-242099, forced Deckard 243000 (T_A) / 243100 (T_B), forced Ra'el 243200 (T_A) / 243300 (T_B), smoke 245000-245099.
-Raw pages and scripts: `.tmp/h23/tune/audit/` (`compose.sh` writes `keys.txt`; `pool/` adds the Ra'el tuner's it3 normal pages 223000-223299, run
+brutal 242000-242099, forced Deckard 243000 (T_A) / 243100 (T_B), forced Rai'el 243200 (T_A) / 243300 (T_B), smoke 245000-245099.
+Raw pages and scripts: `.tmp/h23/tune/audit/` (`compose.sh` writes `keys.txt`; `pool/` adds the Rai'el tuner's it3 normal pages 223000-223299, run
 on the identical code of both heroes after both tuners' last edits: 600 normal runs). Forced R_H is against the pooled Betty / Buga references
 (162600, 171600, 172600, 183000, 204500: 395 / 2,000 = 19.75%; those heroes, triples and every enemy row unchanged since); the trim ran no
 reference on the audit's own seeds (a deviation from the paired method, as both tuners did).
 
 | target | audit reading (n, Wilson / delta-method 95%) | tuners' last reading | verdict |
 |---|---|---|---|
-| T1 four-act | 23.7% (71/300, 19.2-28.8); pooled 600: **23.8%** (143/600, 20.6-27.4) | 24.3% (Deckard it4) / 24.0% (Ra'el it3) | PASS |
+| T1 four-act | 23.7% (71/300, 19.2-28.8); pooled 600: **23.8%** (143/600, 20.6-27.4) | 24.3% (Deckard it4) / 24.0% (Rai'el it3) | PASS |
 | T2 act 3 cleared | 34.0% (102/300); pooled 34.3% (30.6-38.2) | - | PASS |
 | T3 | Svammiel 79.8% (71/89) / pooled **78.6%** (143/182, 72.1-83.9), 12.61 rounds; doors 97.5% (950/974; coven 95.9, league 99.0 over the 98.5 report line); 0 stalls in 7,516 pooled normal fights | v3.5 gate 81.7% | Svammiel point 1.4 under 80, CI overlaps: REPORT; doors PASS |
 | T3s | 1 stall in all audit pages (~11k fights): seed 243110 (Deckard T_B, Svammiel, Corelos alone at 6 / 62 against Svammiel at 40 / 414, Deckard down since mid-fight), replayed with `dump=1`: the known lone-hero-against-Svammiel grind, no Frightened unit, no orb | v3.5: 3 in 31.7k | PASS |
 | T4 | brutal **7%** (7/100, 3-14); casual 78% (69-85) | v3.5 8.0% / 81% | PASS / report |
 | T5n(a) Deckard forced | **1.24** (0.96-1.61; 49/200 = 24.5%: T_A 41/100, T_B 8/100); with the tuner's it4 pages (same code) 1.14 (0.93-1.39; 90/400) | 1.17 paired (0.83-1.66) / 1.01 pooled ref | **PASS** (point 0.01 under the 1.25 ceiling; pooled 1.14) |
 | T5n(b) Deckard pool | audit 300: 0.68x (7/48, 14.6%, 7.2-27.2 vs median 21.6%); pooled 600: **1.02x** (22/105, 21.0%, 14.3-29.7 vs 20.5%) | 0.76x (n 43) / 1.08x (n 131) | PASS (audit alone within noise) |
-| T5n(a) Ra'el forced | **0.94** (0.69-1.27; 37/200: T_A 35, T_B 2); with the tuner's final-code 224500 pages 0.94 (0.75-1.17; 74/400) | 0.87 (0.69-1.10) | PASS |
-| T5n(b) Ra'el pool | audit 300: 1.18x (14/55); pooled 600: **1.23x** (24/95, 25.3%, 17.6-34.8) | 1.15x (n 40) | PASS (under the 1.30x finding line) |
+| T5n(a) Rai'el forced | **0.94** (0.69-1.27; 37/200: T_A 35, T_B 2); with the tuner's final-code 224500 pages 0.94 (0.75-1.17; 74/400) | 0.87 (0.69-1.10) | PASS |
+| T5n(b) Rai'el pool | audit 300: 1.18x (14/55); pooled 600: **1.23x** (24/95, 25.3%, 17.6-34.8) | 1.15x (n 40) | PASS (under the 1.30x finding line) |
 | T5h (pool 600) | Priscilla 1.17x (21/88; v3.4 1.32), Rasma **0.93x** (17/89; v3.5 audit 0.63x, v3.4 0.90), Phat Gus 1.21x (27/109; 1.09), Biz 1.26x (24/93; 1.38); Master Dorkhai 1.06x (21/97, report), Pebbles 0.91x (17/91, report) | - | PASS / report (no forced pages for Pebbles or Dorkhai, per the trim) |
 | T5o (report) | Zarathor 31.0% (36/116, 23.3-39.9; v3.4 39.6, **-8.6**), Pebbles 18.7% (12.0-27.9; 25.5, **-6.8**), Syllamin 33.3% (33.6), Corelos 20.0% (21.8) | - | Zarathor and Pebbles outside the +-5 rail, both CIs hold the v3.4 point: REPORT |
-| E Ellaria's parties | pooled 53.8% (49/91, 43.7-63.7; n < 150); without Deckard 53.9%, without Ra'el 52.6% | v3.5 audit 50.8% | above the 52% floor (n short of 150): REPORT |
+| E Ellaria's parties | pooled 53.8% (49/91, 43.7-63.7; n < 150); without Deckard 53.9%, without Rai'el 52.6% | v3.5 audit 50.8% | above the 52% floor (n short of 150): REPORT |
 | T6 | Josiah 15.9, Ellaria 11.2, Valdris 3.4 (others 54%: the standing OTHERS < 60% flag); next non-healer Sparrow 3.0; `lift:deckard` / `lift:rael` to others 0.00 | - | PASS (Valdris report as before) |
 | T7 Deckard (forced 2,525 fights; normal pool 1,332) | regular fights: entry **69.6%** forced / 66.8% normal (pages 60.4-73.4); uptime 31.2% / 29.8%; uses **0.75** / 0.73 (0.9-1.6); foes Frightened **1.22** / 1.19 a regular fight (3-10); flees **0.39** / 0.37 (>= 1.5); boss: entry 91.0% / 92.3%, uses **1.31** / 1.29 (1.8-3.2), flees 0.04 (by rule); doors entry 95.0%; all fights: entry 78.1%, uptime 34.4%, fear 2.14; Make an Example on a Frightened foe 24 / 34 casts (71%); Sweet Nothings + Fair Trade 1.14 a fight; **allyHarm 0 in every fight** | entry 68.5 / 65.7, uses 0.74, fear 1.18, flees 0.40 | entry, uptime, boss entry, Example, charms, allyHarm PASS; **uses, fear count, flees MISS** (as the tuner said) |
-| T8 Ra'el (forced 2,462 fights; normal pool 1,212) | orb in 98.8% / 98.7% of fights, by round 2 92.2% / 91.7% PASS; 1.43 orb turns a conjure (deaths 0.75-0.82, burn-outs 0.34-0.37 a fight: the >= 2-turns share is not instrumented, likely MISS); Scorch **1.36** / 1.39 uses (>= 2), **1.30** / 1.28 foes a use (>= 1.8); **orb share 18.5% / 18.4%** (25-40; regular fights 25-26%, bosses 11-12%); jumps 1.68 / 1.71 PASS; Wildfire burns **0.38** / 0.33 a fight (>= 1); oilBurn 9 HP in 200 runs | orb share 18.1%, Scorch 1.41 / 1.25, Wildfire 0.13 | **MISS** on Scorch, foes a use, orb share, Wildfire (the tuner's named misses) |
-| T8 allyHarm | normal pool **0** in 1,212 fights; forced T_B 0; forced T_A **6 fights (16 HP), all in ONE run (seed 243257)**, every one an ally next to Ra'el taking 1-2 `cause: 'other'` damage from him once per damaging skill he used, from the act-1 boss on: the cursed generic weapon Flail of Uncontrolled Flailing's backswing (items.js, any wearer), which his `guarded()` counter does not exclude (it excludes only the item knockbacks); not his kit (see the replay below) | 0 on the final code | counter artifact: REPORT (gate holds on his kit); request below |
+| T8 Rai'el (forced 2,462 fights; normal pool 1,212) | orb in 98.8% / 98.7% of fights, by round 2 92.2% / 91.7% PASS; 1.43 orb turns a conjure (deaths 0.75-0.82, burn-outs 0.34-0.37 a fight: the >= 2-turns share is not instrumented, likely MISS); Scorch **1.36** / 1.39 uses (>= 2), **1.30** / 1.28 foes a use (>= 1.8); **orb share 18.5% / 18.4%** (25-40; regular fights 25-26%, bosses 11-12%); jumps 1.68 / 1.71 PASS; Wildfire burns **0.38** / 0.33 a fight (>= 1); oilBurn 9 HP in 200 runs | orb share 18.1%, Scorch 1.41 / 1.25, Wildfire 0.13 | **MISS** on Scorch, foes a use, orb share, Wildfire (the tuner's named misses) |
+| T8 allyHarm | normal pool **0** in 1,212 fights; forced T_B 0; forced T_A **6 fights (16 HP), all in ONE run (seed 243257)**, every one an ally next to Rai'el taking 1-2 `cause: 'other'` damage from him once per damaging skill he used, from the act-1 boss on: the cursed generic weapon Flail of Uncontrolled Flailing's backswing (items.js, any wearer), which his `guarded()` counter does not exclude (it excludes only the item knockbacks); not his kit (see the replay below) | 0 on the final code | counter artifact: REPORT (gate holds on his kit); request below |
 | T10 | `lift:deckard` **0.44 fires, 1.53 HP** a fight (pool lift row; forced kit 0.34 / 1.64; waistcoat-worn 0.33 / 1.87) | 0.33-0.44 / 1.5 | **MISS** (0.5-1.2 / 2-6) |
 | T10 | `lift:rael` 1.51 fires, 2.86 HP (Marshmallow worn 1.35 / 4.03); to others 0 | 1.45 / 2.95 | PASS |
 | T11 (report) | `lift:priscilla` 0.81 / 3.63, `lift:dorkhai` 2.49 / 5.80, `lift:pebbles` 1.90 / 5.02 | v3.4 0.81 / 3.66, 2.46 / 6.18 | in noise |
@@ -3043,17 +3043,17 @@ reference on the audit's own seeds (a deviation from the paired method, as both 
 2. **T7 uses / fear / flees and T10 still miss** after D1-D4 exactly as the Deckard tuner reported: one 2-turn window per regular fight at cooldown 4.
    D5's condition (forced under 0.80) does not hold (1.24 / 1.14), so D5 was not taken; the audit forced point (1.24) leaves no room for a cooldown
    step under the 1.25 ceiling on its own seeds (pooled 1.14 would).
-3. **Ra'el's T8 share misses stand** (18.4-18.5% of his damage from the orb; Scorch 1.4 uses, 1.3 foes a use; Wildfire 0.3-0.4 burns a fight). His pool
+3. **Rai'el's T8 share misses stand** (18.4-18.5% of his damage from the orb; Scorch 1.4 uses, 1.3 foes a use; Wildfire 0.3-0.4 burns a fight). His pool
    share 1.23x sits under the 1.30x line with little room: more orb power needs a paired cut (the tuner's suggestion: Scorch +1 with Flaming Stick -1).
 4. **The T8 allyHarm counter counts a generic cursed item.** Seed 243257 (T_A): every one of the 6 fights with allyHarm on the page is that run, the ally
-   damage is `cause: 'other'` from Ra'el once per damaging skill, to adjacent allies only (the flail's 2 minus armor), never from the orb, Wildfire or a
+   damage is `cause: 'other'` from Rai'el once per damaging skill, to adjacent allies only (the flail's 2 minus armor), never from the orb, Wildfire or a
    push; diag `.tmp/h23/tune/audit/diag/diag_243200.txt` (page replay with a damage logger) and `diag_243257.txt` (the single run, his items). The
-   Ra'el tuner's brazier fix was a real kit fix; this one is not his kit. The v3.5 audit's 5 unexplained forced fights were probably the same.
+   Rai'el tuner's brazier fix was a real kit fix; this one is not his kit. The v3.5 audit's 5 unexplained forced fights were probably the same.
 5. **Determinism flake (not the tuned heroes).** The integration suite "V3 - determinism ..." fails in both of this audit's full runs, on the h21
    party (Priscilla, Master Dorkhai, Hjalmar, Betty; neither tuned hero in it), at the same log line 147 but in OPPOSITE directions (run 1: Master
    Dorkhai "swaps places with Hjalmar" -> "hires Hjalmar for pest control"; run 2 the reverse), so the two plays of that fight differ from run to run,
-   not because of the grown cosmetic pools. It passes isolated (`suite=determinism`: 5 suites, 128 assertions, twice) and passed in the Ra'el tuner's
-   full run (Dec 3 22:24, the same code); the Ra'el review (h23) saw it once too. Owner: the integration suite / `dorkhai.js` (a mechanic or an
+   not because of the grown cosmetic pools. It passes isolated (`suite=determinism`: 5 suites, 128 assertions, twice) and passed in the Rai'el tuner's
+   full run (Dec 3 22:24, the same code); the Rai'el review (h23) saw it once too. Owner: the integration suite / `dorkhai.js` (a mechanic or an
    AutoPlay choice that reads state other than `state.rng`, e.g. the cosmetic `DD.rng` at `dorkhai.js` 472 / 736 / 751 or an order-dependent cache): REPORT to the lead.
 
 **Smoke and suite.** Smoke 245000-245099 (normal): 30 / 100 won (22-40), 1,283 fights, 0 errors, 0 `DD.warn`, 0 stalls, allyHarm 0. The ONE full `tools/test.sh`
@@ -3074,4 +3074,138 @@ chip 3 on its card, Scorch 5 to each, the knight beside it untouched).
   T8's allyHarm gate counts his kit only.
 - `tests/content/integration.js`: the 6 stale pins listed by both tuners; the determinism flake (finding 5).
 - T7 (uses / fear / flees), T10 (Deckard) and T8 (orb share, Scorch, Wildfire) stay named misses: a design call (more form windows, e.g. the D5 cooldown step,
-  with Deckard's forced point at 1.24; a paired orb step for Ra'el at 1.23x pool).
+  with Deckard's forced point at 1.24; a paired orb step for Rai'el at 1.23x pool).
+
+## h25 pass (Dave Prime; the balance role, Dec 5-6)
+
+Seeds (plan `.tmp/h25/plan.md` §3.1, block 310000-319999 only): "int" 302000-302699 (the integrator); it1 normal 311000-311599, forced
+311600-311699 (Dave's seats; Betty / Buga from "int"); it2 normal 312000-312599, forced 312600-312699 (all three seats, paired), C1 / C2
+312700-312799, probes 312800-312999; it3 normal 313000-313599, forced 313600-313699 (all three seats, paired); probes of it0 / it1 at
+310800-310999 / 311800-311999 (stop=2, T_A / T_B, at most 200 distinct seeds each). No enemy row moved (`js/data/balance.js` and its pins
+in `tests/balance_tests.js` unchanged); no shipped hero's file touched; Ellaria untouched. Raw pages and the pooling scripts:
+`.tmp/h25/bal/{int,it1,it2,it3}/` (`compose_it.sh it<k>` writes `keys.txt`, `fp.md`, `cov.txt`; `run_it.sh <k> normal fdave fref cov`);
+the AutoPlay probes `.tmp/h25/bal/probe2/` (`patch2.js` variants by URL, `sum.sh`).
+
+**Changes (each: the constant, the desc from the constant, his tests and notes, DESIGN).**
+1. *it1 (AutoPlay, T7 / T8 miss).* `holdPair` (`HOLD_PAIR` 12): a call that was NOT ready and useful at his turn start (he walks to it)
+   is priced -12 while the other call is free now or next turn and has not struck; a call ready at turn start, one Group Chat freed
+   this turn, or one whose partner cools 2 more turns is never held. Doubles 0.22 -> 0.38 a fight, Bring It In 0.18 -> 0.32 fires.
+2. *it2 (T5n: his pool point 0.60x at it1, outside the hard band, so two LOW knob steps at once, addendum §22 in order).* **HP 30 -> 32**
+   (44 at L4; the Tabard 36) and **Stepdave, No! 3 / 4 / 4 -> 4 / 5 / 5** (Vulnerable and III's Root unchanged). The desc reads `L.dmg`;
+   `tests/content/hero_daveprime.js` pins 32 / 44 / 36 HP, the trip's 4 and the Sword's round(4 x 1.1 + 2) = 6; DESIGN §5 (his HP note)
+   and his §6 brief say 32 and 4 / 5 / 5.
+3. *it3 (AutoPlay, T7: Davimoto used on 64.6% of its ready turns at it2).* `readyNow` (`READY_NOW` 4): +4 on a call that was ready and
+   useful at his turn start and is unused this turn (T7's own reading). Never shown; the AutoPlay-prices suite pins it.
+
+**Readings (normal 600 runs each; Wilson 95%; forced 200 runs a seat).**
+| target | int | it1 | it2 | it3 (shipped set) | verdict at it3 |
+|---|---|---|---|---|---|
+| T1 four-act | 22.8% (137/600) | 22.3% (134/600) | 23.9% (143/599) | **22.3%** (134/600, 19.2-25.8) | point 0.7 under 23, CI overlaps: **stop-and-report** (below) |
+| T2 act 3 cleared | 31.3% | 33.2% | 34.7% | **31.7%** (190/600, 28.1-35.5) | PASS |
+| T3 Svammiel | 86.7% (137/158) | 77.0% (134/174) | 77.4% (144/186) | **80.2%** (134/167, 73.5-85.6), 12.39 rounds | PASS (in band) |
+| T3 doors | 96.5% | 97.3% | 97.8% | **97.4%** (861/884; coven 96.0 lowest, league 99.4 over the 98.5 report line) | PASS / report |
+| T3s stalls | 0 / 7375 | 0 / 7328 | 1 / 7513 (seed 312349: Rai'el, Sparrow, Josiah, Marbles vs the Necromancer TA) | 1 / 7326 (seed 313386: Corelos, Deckard, Gus, Ellaria vs the Gardener) | no Dave in either party; under 1 per 1,000 |
+| T5n(b) pool share | 0.82x (18/103) | **0.60x** (11/99) | 1.16x (23/96) | **1.13x** (19/87, 14.5-31.6; median 19.4%) | PASS |
+| T5n(a) forced R_H | 0.76 (0.52-1.13) | 0.82 (0.56-1.19; refs of int) | 1.30 (0.95-1.78; paired) | **0.90** (0.62-1.31; paired: Dave 16.5% 33/200, Betty 20.6%, Buga 16.1%) | PASS (in band) |
+| E Ellaria's parties | 52.6% (40/76) | 44.7% (46/103) | 50.5% (52/103) | 52.5% (52/99) | pooled **49.9%** (190/381): under 52, **stop-and-report** (below) |
+| T6 heal of others | J 14.9 / E 10.9 / V 4.0 | - | J 15.8 / E 10.9 / V 3.3 | **J 14.9 / E 10.8 / V 3.3**; next non-healer Sparrow 2.5; `lift:daveprime` to others 0.00 | PASS |
+| T7 Davimoto use-when-ready | 63.0% | 69.5% | 64.6% | **69.9%** (1154/1652, 67.6-72.0) | within noise of 70 |
+| T7 Stepdave use-when-ready | 70.2% | 68.0% | 72.2% | **74.1%** (921/1243, 71.6-76.5) | PASS |
+| T7 draws / trips a fight | 1.54 / 1.57 | 1.39 / 1.14 | 1.43 / 1.33 | **1.41 ± 0.08 / 1.28 ± 0.10** | report (trips under the 1.6 aim) |
+| T7 doubles a fight | 0.22 | 0.38 | 0.36 | **0.31 ± 0.02** | **MISS** (gate 0.6): structural, below |
+| T7 readyIdle / refusedRoom | 0.78 / 0.01 | 0.80 / 0.00 | 0.83 / 0.01 | **0.71 / 0.00** | PASS |
+| T7 Dave share of his damage | 52.3% | 46.7% | 49.6% | **51.5% ± 3.0** | PASS (in the 35-55 aim) |
+| T7 Huddle casts / Davalanche! | - | 0.38 / 0.01 | 0.38 / 0.01 | 0.39 / 0.00 a fight (Huddle socketed in ~20% of fights) | report |
+| T7 lingered / allyHarm | 0 / 0 | 0 / 0 | 0 / 0 | **0 / 0 on every page** (boopBump 13 HP in 1070 fights) | PASS |
+| T8 Bring It In | 0.18 / 0.70 HP | 0.32 / 1.30 | 0.29 / 1.18 | **0.26 ± 0.03 fires / 1.03 ± 0.10 HP** (lift table 0.31 / 1.03) | **MISS** (gate 0.4 / 1.5): bounded by doubles |
+| T10 other lifts (fires / HP) | | | | deckard 0.44 / 1.52, rael 1.52 / 2.79, dorkhai 2.31 / 5.82, pebbles 1.75 / 4.65, priscilla 0.81 / 3.43 | report: at v3.5.1 |
+| T12 C1 / C2 (it2) | 27 / 68 | - | **32 / 100, 71 / 100** | - | report; Dave's kit on C1 / C2 as on the pool, lingered / allyHarm 0 |
+
+**T5h guard rails (it3 pool; v3.5.1 run-win rate = share x 20.5%).** Slate 16.7% (13.9), Benedick 16.5% (15.2), Betty 21.4% (16.6), Ellaria
+52.5% (53.9), Josiah 41.3% (42.4), Biz 25.5% (25.8): within 5 points. **Rasma 12.9%** (11/85, 7.4-21.7) against 19.1%: 6.2 points down,
+within noise (the CI holds 19.1); with Dave in the party 3/27 over it2 + it3, without 26/162 (11% vs 16%, n too small to tell; her
+without-Dave rate alone, 14.7% at it3, is most of the drop), so no lever on Dave. Sparrow 0.62x (13/108; with Dave 1/15, without 12/93) and
+Marwyn (0.53x at "int") back to 0.97x at it3: report.
+
+**Why doubles (T7) and Bring It In's fires (T8) cannot reach their gates inside the knob list.** A move costs 1 AP, so a double (2 + 1 AP)
+needs him to START a turn within 3 of a foe with both calls ready; with cooldown 2 and ~6 of his turns a fight, both calls are ready and
+useful together on ~0.8 of his turns a fight, and AutoPlay finishes about half of those as doubles (it sees a retreat or two Up Tops! next to
+a foe as worth more). Probes on paired seeds (`probe2/`, stop=2, 200 runs each): a "keep the pair" term (-6 on a call made after a move when
+both were ready) 0.36 -> 0.36 doubles; the finish-the-double term 5 -> 10 / 12 with trip-first 6 0.36 -> 0.37 / 0.34; an end-tile term (end
+within 3 of a foe with both calls free next turn) 0.36 -> 0.32 and use-when-ready down to 54-62%; **Stepdave range 3 -> 4** (not in the
+knob list) 0.36 -> 0.49 with Stepdave use-when-ready unchanged. Bring It In fires only on a double that heals > 0, so its fires sit under the
+doubles (0.26 of 0.31). The next LOW knob, Bring It In 4 -> 5, would lift its HP to about 1.3 a fight (still under 1.5) and moves no fire,
+so it was not taken (his pool and forced points are in band without it). **A design call for the lead / the user**: accept "sometimes both
+in one turn" at ~0.3 a fight (about one fight in three, ~0.4 in long fights), or widen Stepdave's reach to 4 (desc follows; ~0.5 a fight on
+probes) and re-read T5n, or move the T7 doubles / T8 bands to what the 2 + 1 AP / cooldown 2 kit can reach.
+
+**Stops and reports.** T1 reads 22.3% at the shipped set (23.9% at it2; v3.5.1 23.8%): with Dave in band (1.13x / 0.90) and his runs at the
+pool rate (with Dave 21.8%, without 22.4%), this is the plan's "T1 below 23% with Dave in band: stop and report"; no row can help (rows only
+go up). Svammiel's T3 is in band at it3 (80.2%; the it1 / it2 readings 77.0 / 77.4 were under 78 at n < 190, the pooled four readings 80.1%).
+Ellaria's parties pool 49.9% (190/381) over the four readings, under the 52% floor, without an enemy row moved by this pass (her parties
+without Dave 50.8%, 164/323; with Dave 26/58, 44.8%: n too small to tell): reported, nothing tuned for it. Brutal and casual were not run (final-gate pages). G.fightMs
+reads 0 in this build (T11 cost not measured here; the integrator's wall-time stand-in: Dave 0.32 s a forced fight vs 0.37-0.44 s).
+
+**Tests.** `tools/test.sh "suite=hero_daveprime&isolate=daveprime,passives,enemies/act2,heroes/dorkhai"`: 23 suites, 797 assertions, PASS
+(after it2 and it3); the full run is in the report.
+
+## h25 final-gate audit (Dave Prime; the independent balance auditor, Dec 6)
+
+Seeds never used before (plan `.tmp/h25/plan.md` §3.1): normal 320000-320599 (6 pages), casual 321000-321099, brutal 322000-322199,
+forced 323000-323099 (Dave Prime, Betty, Mayor Buga, Slate, Benedick x T_A = Josiah, Kiri, Marwyn and T_B = Corelos, Slate, Hjalmar;
+Slate's own T_B is T_B' = Corelos, Marbles, Hjalmar: 10 pages on the same seeds), C1 323200, C2 323300, page E 323400 (with Dave /
+`ellaria,betty,josiah,kiri`), acts=3 323500. Stock `tools/sim.sh` with `debug=1&healers=ellaria,josiah,valdris&raw=1&verbose=1`;
+every overrides line `none` but `campaign.acts=3` on the drift page. Raw pages, runner and pooled reading: `.tmp/h25/audit/`
+(`run_audit.sh`, `keys.txt`, `pooled/keys.txt`, `pair.awk`, `replay_*.txt`). **Pooling**: `js/data/heroes/daveprime.js` is
+byte-identical to it3's snapshot (`cmp`) and `js/data/balance.js` / `tests/balance_tests.js` are unchanged from HEAD, so the gate reads
+the 600 audit runs pooled with it3's 600 (1,200; §3.1); the audit-only value is in brackets.
+
+**Static checks.** `git diff` of Ellaria's three files and of the 24 shipped heroes' files (`js/data/heroes/`, `tests/content/hero_*.js`,
+`docs/notes/hero-*.md`) is empty (only Dave Prime's three new files). No enemy row moved; the row pins match the code. His numbers are
+the addendum §6 defaults plus the first two LOW knobs (HP 30 -> 32, Stepdave 3 / 4 / 4 -> 4 / 5 / 5); every desc reads the level table;
+DESIGN §5 (his HP note) and his §6 brief quote the code (the brief now also says Huddle Up! III's 3 Block). The digest's kit line said
+30 HP and 3 / 4 / 4: fixed to 32 and 4 / 5 / 5.
+
+| # | target | reading (pooled 1,200; [audit 600]) | verdict |
+|---|---|---|---|
+| T1 | four-act [23, 28] | **24.0%** (288/1200, 21.7-26.5) [25.7%, 154/600, 22.3-29.3] | PASS |
+| T2 | act 3 cleared [28, 35] | **33.7%** (404/1200, 31.0-36.4) [35.7%, 31.9-39.6: the audit alone is 0.7 over] | PASS (pooled) |
+| T3 | Svammiel [80, 85] (±2 with CI) | **79.1%** (288/364, 74.7-83.0) [78.2%], rounds 12.51 | PASS (within 2, CI overlaps) |
+| T3 | doors >= 91 (gate), <= 98.5 (report) | 97.9% all; coven 96.9, galbraith 97.6, gardener 97.7, goats 98.2, **league 99.2** | PASS; league over the report line |
+| T3s | stalls <= 1 / 1,000 | normal 0 / 7652; all 24 pages 3 / 31,687 (0.09 / 1,000) | PASS (below) |
+| T4 | brutal [5, 13] | **5.0%** (10/200, 2.7-9.0; pages 9 and 1) | PASS at the floor |
+| T4 | casual (report) | 82% (82/100, 73-88) | report |
+| T5n(a) | forced R_H | **0.85** (0.65-1.11; Dave 65/400, Betty 77/399, Buga 75/399) [0.81, 0.56-1.18] | PASS (in band) |
+| T5n(b) | pool share | **0.96x** (37/189, 19.6%, 14.5-25.8; median 20.3%) [0.77x, 18/102: within noise] | PASS |
+| T5h | guard rails ±5 of v3.5.1 | Slate 15.8 (13.9), Benedick 20.3 (15.2), Betty 19.2 (16.6), Ellaria 53.5 (53.9), Josiah 42.7 (42.4), Biz 28.8 (25.8); **Rasma 12.2%** (23/189, 8.2-17.6) vs 19.1 | REPORT / stop-and-report: Rasma (below) |
+| E | Ellaria's parties >= 52 | **53.5%** (106/198); page E: with Dave 72/100, Kiri in his seat 77/100 (paired) | PASS; E report |
+| T6 | heal of others | Josiah 14.8, Ellaria 10.5, Valdris 3.8 (others 62% at the audit), next Sparrow 2.6; `lift:daveprime` to others 0.00 | PASS |
+| T7 | Davimoto / Stepdave used when ready >= 70 | **71.1%** (2503/3521, 69.6-72.6) / **75.2%** (1988/2644) [72.2 / 76.2] | PASS |
+| T7 | doubles >= 0.6 a fight | **0.30 ± 0.01** [0.29] (C1 0.33, C2 0.33) | **MISS** |
+| T7 | readyIdle <= 1.0; refusedRoom <= 0.3 | 0.69 / 0.00 | PASS |
+| T7 | Dave share of his damage [28, 60] | 50.5% ± 1.7 | PASS |
+| T7 | draws 1.4 / trips 1.6 (report) | 1.44 / 1.28 | report (trips under) |
+| T7 / T9 | lingered = 0, allyHarm = 0 | 0 and 0 over 9,595 of his fights on 15 pages; boopBump 131 HP | PASS |
+| T8 | Bring It In 0.4-1.8 fires, 1.5-9 HP | **0.24 ± 0.02 fires, 0.95 ± 0.06 HP** [0.22 / 0.88]; Milk-worn 5%: 0.41 / 2.10 | **MISS** |
+| T10 | other lifts (report) | deckard 0.43 / 1.37, rael 1.47 / 2.90, dorkhai 2.48 / 6.32, pebbles 1.83 / 4.76, priscilla 0.80 / 3.56 [audit] | report: at v3.5.1 |
+| T11 | errors / DD.warn / cost | 0 / 0 on all 24 pages; wall time a forced fight (G.fightMs reads 0): Dave 0.43 / 0.49 s, Betty 0.42 / 0.48, Buga 0.44 / 0.50 (T_A / T_B) | PASS |
+| T12 | C1 (report) | 41/100 (32-51); Dave held 1.98 jobs, finished 1.44 a fight; Seal uptime 38% of his turns; `lift:priscilla` 0.81 / 3.62 | report |
+| - | C2 (report) | 69/100 (59-77); Huddle 0.42 casts, 1.18 holders, 0.31 HP saved a fight | report |
+| - | acts=3 drift (report) | 22/100 (15-31) against act 3 cleared 33.7%: act 1 cleared only 68 on this block; Dave's runs 6/21 | report: seed block, not Dave |
+| - | forced Slate / Benedick (report) | Slate 15.0% (30/200; T_B') 0.76x ref; Benedick 19.5% (39/200) 0.99x | report |
+
+**Stalls (each replayed with `dump=1`, deterministic).** 323041 (Dave, Corelos, Slate, Hjalmar vs the goats): a lone Hjalmar's trap
+and self-heal cycle; 323245 (C1) and 323356 (C2) vs Galbraith: a lone Josiah / Zarathor against the "Lost track of them" / Intermission
+cycle. Dave Prime is DOWN in all three: none is a call, a Huddle or a Boop loop. Two of three are a lone survivor against Galbraith (report).
+
+**Rasma (T5h).** 12.2% pooled against her v3.5.1 19.1%: 6.9 points down; outside her own interval, within noise against the v3.5.1
+reading's (two-sample z about 1.5). Not Dave: without him 21/159 (13.2%); with him 2/30. No Dave lever; reported to the lead.
+
+**Verdict: two gates miss (T7 doubles, T8 Bring It In), beyond noise, the same as the pass found.** The pass's structural reading holds:
+a double needs his turn to start within 3 of a foe with both calls ready; nothing inside the knob list moves it (the pass's probes).
+The lever: Stepdave's reach 3 -> 4 (outside the knob list: a lead / user call; probes read 0.49 doubles), or move the T7 / T8 bands to
+what a 2 + 1 AP, cooldown 2 kit reaches (~0.3 doubles, ~0.25 fires / ~1 HP). Bring It In 4 -> 5 lifts only the HP. Everything else holds.
+
+**Tests.** ONE full `bash tools/test.sh` after the audit's doc edits (the Rai'el rename in flight, text only): PASS, 1618 suites, 206287
+assertions, 0 failures, 0 swallowed "Error in" lines. The rename's `rael.js` / `hero_rael.js` / `hero_deckard.js` diffs are name strings
+only (no number), so the pages above read the shipped numbers.

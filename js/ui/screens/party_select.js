@@ -1,8 +1,9 @@
 /* Dungeons and Degenerates — js/ui/screens/party_select.js
- * Party select: roster of every hero (h23: all twenty-four are available from the start — the count is the registry's; the
+ * Party select: roster of every hero (h25: all twenty-five are available from the start — the count is the registry's; the
  * lock UI only shows for a hero def with an unlock condition, none today), a details panel (portrait, blurb, role,
  * complexity, stats, passive, basic, signature, starting skills and skill pool with tooltips), four party slots,
  * difficulty picker, "Roll for Party" and Start → DD.Run.newRun(heroIds, difficulty). Remembers the last party.
+ * h25: past 24 heroes the six-column roster scrolls (rows of the proven 4-row height; a fade and a chip say there is more).
  */
 (function () {
   'use strict';
@@ -12,10 +13,13 @@
   const EMPTY_SEAT = ['Empty Chair', 'Bring Snacks', 'Seat Reserved', 'Probably Late'];
   // the classic 4-column roster holds a 4 × 4 grid; a bigger registry switches to the wider `.many` grid (CSS), and
   // h19's twenty (19 or 20) sit in rows of five, `.fives` (5 × 4 = 20 at every width, no ragged last row); h21's
-  // twenty-four (21 to 24) sit in rows of six, `.sixes` (6 × 4 at every width: four rows at 1024 px, not five)
+  // twenty-four (21 to 24) sit in rows of six, `.sixes` (6 × 4 at every width: four rows at 1024 px, not five). h25: the
+  // sixes have no upper bound; past 24 (twenty-five and on) the roster `.scrolls`: the rows keep the proven 4-row
+  // height and the rows after the fourth scroll inside the roster (UI.scrollHint: a fade and a "More heroes below" chip)
   const GRID4_CAP = 4 * 4;
   const FIVES = [19, 20];
-  const SIXES = [21, 22, 23, 24];
+  const SIXES_FROM = 21;
+  const ROWS_CAP = 6 * 4;
 
   let st = null; // { selected: [], focus, difficulty, refs }
 
@@ -106,6 +110,7 @@
         slot.appendChild(el('div.slot-name', null, def.name));
         slot.appendChild(el('button.slot-x', { type: 'button', title: 'Remove', on: { click: function (e) { e.stopPropagation(); toggle(id); } } }, '✕'));
         slot.addEventListener('mouseenter', function () { focus(id); });
+        slot.addEventListener('click', function () { focus(id); reveal(id); });
       } else {
         slot.appendChild(el('div.slot-empty-icon', null, '🪑'));
         slot.appendChild(el('div.slot-name', null, EMPTY_SEAT[i]));
@@ -133,6 +138,38 @@
     st.focus = id;
     renderDetails();
     renderRoster();
+  }
+
+  /** h25: a hero focused from outside the roster (a party slot, Roll for Party, its R key) scrolls into the roster's view. */
+  function reveal(id) {
+    if (!st.refs.roster || !st.refs.roster.classList.contains('scrolls')) return;
+    const card = st.refs.cards.filter(function (c) { return c.dataset.id === id; })[0];
+    if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  /**
+   * h25 (QA SCR-1): a party picked from outside the roster (the remembered party on arrival, Roll for Party) shows in
+   * the roster's view: the selected card furthest down first, then the focused hero's (block 'nearest', so the focus
+   * wins when both cannot fit). Only the roster scrolls (nothing around it can).
+   */
+  function revealParty() {
+    if (!st || !st.refs.roster || !st.refs.roster.classList.contains('scrolls')) return;
+    const order = st.refs.cards.map(function (c) { return c.dataset.id; });
+    const low = st.selected.filter(function (id) { return order.indexOf(id) >= 0; })
+      .sort(function (a, b) { return order.indexOf(b) - order.indexOf(a); })[0];
+    if (low && low !== st.focus) reveal(low);
+    if (st.focus) reveal(st.focus);
+  }
+  /**
+   * h25 (QA SCR-3): the scroll chip's words, "1 more hero below ▾" / "N more heroes below ▾": the cards not yet fully in
+   * the roster's view below its fold (the Hall counts its grid the same way).
+   */
+  function relabel() {
+    const chip = st && st.refs.chip, roster = st && st.refs.roster;
+    if (!chip || !roster || !roster.isConnected) return;
+    const fold = roster.getBoundingClientRect().bottom + 1;
+    const n = st.refs.cards.filter(function (c) { return c.getBoundingClientRect().bottom > fold; }).length;
+    const words = n > 0 ? n + ' more ' + (n === 1 ? 'hero' : 'heroes') + ' below ▾' : 'More heroes below ▾';
+    if (chip.textContent !== words) chip.textContent = words;
   }
 
   function toggle(id) {
@@ -163,6 +200,7 @@
     renderDetails();
     renderSlots();
     renderRoster();
+    revealParty();
     st.refs.cards.forEach(function (c) {
       if (st.selected.indexOf(c.dataset.id) >= 0) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
     });
@@ -195,13 +233,33 @@
     if (UI.current === 'partySelect') UI.show('map', { act: after.act, intro: true });
   }
 
+  /**
+   * h25 (debug pages only, for the layout shots): `padHeroes=<n>` pads the registry with clones of the worst-case card
+   * (the longest role, name, race, class and epithet, as the fit suite's padHeroes) up to n heroes (at most 16 clones),
+   * so the 25+ layouts can be looked at before the 25th hero lands. Also used by the Hall (UI.debugPadHeroes).
+   */
+  function debugPadHeroes() {
+    const UI = S();
+    const n = Math.floor(Number(DD.debug && DD.params.padHeroes));
+    if (!(n > 0)) return;
+    const defs = UI.heroIds().map(function (id) { return DD.getHero(id); }).filter(Boolean);
+    if (!defs.length) return;
+    const byLen = function (k) { return defs.slice().sort(function (a, b) { return String(b[k] || '').length - String(a[k] || '').length; })[0]; };
+    const worst = { name: byLen('name').name, race: byLen('race').race, cls: byLen('cls').cls, epithet: byLen('epithet').epithet };
+    for (let k = 0; UI.heroIds().length < n && k < 16; k++) {
+      if (!DD.getHero('zzpad' + k)) DD.registerHero(Object.assign({}, byLen('role'), worst, { id: 'zzpad' + k, unlock: null }));
+    }
+  }
+
   DD.afterLoad(function () {
     if (!DD.UI) return;
+    DD.UI.debugPadHeroes = debugPadHeroes;
     DD.UI.screen('partySelect', {
       scene: 'none',
       cls: 'full bg-tavern',
       mount: function (root, params) {
         const UI = DD.UI, el = UI.el;
+        debugPadHeroes();
         const ids = UI.heroIds();
         const last = (DD.Storage.get('ui.lastParty', []) || []).filter(function (id) { return DD.getHero(id) && UI.isUnlocked(id); });
         st = { selected: (params && params.selected) || last.slice(0, 4), focus: null, difficulty: DD.Storage.get('ui.lastDifficulty', 'normal') || 'normal', refs: { cards: [], diffBtns: [] } };
@@ -222,11 +280,14 @@
 
         // V3: more heroes than a 4 × 4 grid holds take a wider grid: 5 columns below 1280 px wide, 6 above (6 × 3
         // for 17 and 18). h19: twenty heroes (and 19 on the way there) fill 5 × 4 at every width. h21 to h23: twenty-two to twenty-four
-        // (21 to 24) fill 6 × 4 at every width (23 = 6, 6, 6, 5; 24 = 6, 6, 6, 6: four rows below 1280 px too, so the art stays readable)
+        // (21 to 24) fill 6 × 4 at every width (23 = 6, 6, 6, 5; 24 = 6, 6, 6, 6: four rows below 1280 px too, so the art stays readable).
+        // h25: twenty-five and more stay six to a row in rows of the proven 4-row height; the roster scrolls past 24
         const many = ids.length > GRID4_CAP;
         const body = el('div.ps-body', { class: many ? 'many' : null });
-        const cols = FIVES.indexOf(ids.length) >= 0 ? 'fives' : SIXES.indexOf(ids.length) >= 0 ? 'sixes' : '';
-        const roster = el('div.ps-roster', { class: many ? ['many', cols] : null, dataset: { n: String(ids.length) } });
+        const cols = FIVES.indexOf(ids.length) >= 0 ? 'fives' : ids.length >= SIXES_FROM ? 'sixes' : '';
+        const scrolls = ids.length > ROWS_CAP;
+        const roster = el('div.ps-roster', { class: many ? ['many', cols, scrolls ? 'scrolls' : ''] : null, dataset: { n: String(ids.length) } });
+        st.refs.roster = roster;
         if (!ids.length) {
           roster.appendChild(el('div.empty-state', null, el('div.es-icon', null, '🪑'), el('div', null, 'No heroes have shown up to Session Zero yet.')));
         }
@@ -250,6 +311,15 @@
         st.refs.details = details;
         body.appendChild(details);
         root.appendChild(body);
+        if (scrolls) {
+          // h25 (QA SCR-3): the chip counts the heroes below the fold ("1 more hero below ▾"), recounted as the roster scrolls
+          st.refs.chip = UI.scrollHint(roster, 'More heroes below ▾');
+          roster.addEventListener('scroll', relabel, { passive: true });
+          // h25 (debug pages, the layout shots): `psScroll=1` shows the roster scrolled to the bottom
+          if (DD.debug && DD.params.psScroll === '1' && typeof ResizeObserver === 'function') {
+            new ResizeObserver(function () { roster.scrollTop = roster.scrollHeight; }).observe(roster);
+          }
+        }
 
         const footer = el('footer.ps-footer.panel.slim');
         const slotsWrap = el('div.ps-slots-wrap', null, el('div.ps-label', null, 'The Party ', st.refs.count = el('span.ps-count')), st.refs.slots = el('div.ps-slots'));
@@ -268,6 +338,10 @@
         renderDetails();
         renderSlots();
         renderRoster();
+        // h25 (QA SCR-1): the remembered party (a New Campaign after a game over) and its focused hero start in view
+        revealParty();
+        relabel();
+        if (scrolls && document.fonts && document.fonts.ready) document.fonts.ready.then(relabel);
       },
       unmount: function () { st = null; },
     });

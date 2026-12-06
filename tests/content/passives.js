@@ -1973,6 +1973,10 @@
     });
     // Proud Pet Parent: every summon the hero brings (passive or skill) gets +hp max HP and +pct% damage
     eligible('rp_proud_pet_parent').forEach(function (hid) {
+      // h25 (the integrator, unblocking the full run): Dave Prime's Daves are one-shot (plan D17): each exists only inside
+      // the skill that calls it, so no pet is left to read here. His file keeps the Blessing honest (the +HP on arrival, the
+      // +% on Dave hits): pinned by "hero_daveprime: Proud Pet Parent" and "integration: h25 - Proud Pet Parent I ..."
+      if (hid === 'daveprime') { t.log('Proud Pet Parent on daveprime: one-shot Daves, checked by hero_daveprime and integration: h25'); checked++; return; }
       const def = DD.getPassive('rp_proud_pet_parent'), L = DD.skillLevel(def, 3);
       const summoners = kitSkills(hid, function (s) { return s.kind === 'summon' && !(s.hype > 0); });
       const pets = function (a) { return a.s.units.filter(function (o) { return o.kind === 'summon' && o.ownerId === a.u.id && !o.dead; }); };

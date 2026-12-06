@@ -47,11 +47,11 @@
  * per fight realized and of it to self / to others / to summons, the overheal (asked minus gained, share of asked), the
  * same by fight kind (regular / elite / mini / boss: per fight of that kind the hero started), and for the item-gated
  * labels (WORN: the Loyalty Card, the Jar of Tears, Canned Laughter, the Snail Mucin Serum, the Fireproof Dog Bed,
- * h19, the Winter Coat (Built In), h21, the Robe With a Biscuit Pocket and the Moth-Eaten Guild Coat and, h23, the Silk
- * Waistcoat of Unlimited Confidence and Marshmallow on a Stick) the fights the
+ * h19, the Winter Coat (Built In), h21, the Robe With a Biscuit Pocket and the Moth-Eaten Guild Coat, h23, the Silk
+ * Waistcoat of Unlimited Confidence and Marshmallow on a Stick and, h25, the Big Carton of Milk) the fights the
  * hero started wearing the item, with fires and HP per worn fight.
- * Hero kit counters (h23, D18): "== hero kit counters" right after "== conditional heals": per hero of KIT_STATS (Deckard, Ra'el)
- * that started a fight, the means per fight of every number DD.<Hero>.stats(cs) returns, derived rates, and by kind; raw=1 adds
+ * Hero kit counters (h23, D18): "== hero kit counters" right after "== conditional heals": per hero of KIT_STATS (Deckard, Rai'el;
+ * h25: Dave Prime) that started a fight, the means per fight of every number DD.<Hero>.stats(cs) returns, derived rates, and by kind; raw=1 adds
  * R kit.<id>.<field> / .fights / .with.<field> / .by2 / .has2 / .k.<kind>.* (docs/notes/h23-simkit.md).
  * Stalls (balance audit, audit-4): a fight that hits the round cap is a STALL, neither a win nor a loss. timeout= only
  * decides how the run goes on; every win rate (encounters, fight kinds, bosses, lanes, the campaign, hero shares) leaves
@@ -190,14 +190,17 @@
   // three amplifiers that keep their old bonus over the passive's heal)
   // h19: Phat Gus's Winter Coat (Built In) adds to his stress eating (addendum-gus §12; an unknown item is never worn, so
   // the entry is inert until gus.js registers it)
-  // h23 (plan D6, wave 0): Deckard's Silk Waistcoat of Unlimited Confidence adds 2 to his Dread Dividend and Ra'el's Marshmallow
+  // h23 (plan D6, wave 0): Deckard's Silk Waistcoat of Unlimited Confidence adds 2 to his Dread Dividend and Rai'el's Marshmallow
   // on a Stick 2 to his Marshmallow Break (addendum-deckard §7, addendum-rael §8; ids registered by the hero owners, keyed: harmless before)
+  // h25 (plan D6, wave 0): Dave Prime's Big Carton of Milk lifts his Bring It In from 4 to 6 (addendum-daveprime §8-§9; the id is
+  // registered by the hero owner, keyed: harmless before)
   // h21 (plan D6, wave 0): Priscilla's Robe With a Biscuit Pocket adds 3 to her biscuit and Master Dorkhai's Moth-Eaten
   // Guild Coat 2 to his Admin Fee (addendum-priscilla §11, addendum-dorkhai §11); both items registered (h21 integrator, verified)
   const WORN = { 'lift:zarathor': 'zar_loyalty_card', 'lift:syllamin': 'syl_tear_jar', 'lift:hjalmar': 'hja_canned_laughter',
     'lift:benedick': 'ben_mucin_serum', 'lift:pebbles': 'peb_dog_bed', 'lift:gus': 'gus_winter_coat',
     'lift:priscilla': 'pri_biscuit_robe', 'lift:dorkhai': 'dor_guild_coat',
-    'lift:deckard': 'dec_waistcoat', 'lift:rael': 'rae_marshmallow' };
+    'lift:deckard': 'dec_waistcoat', 'lift:rael': 'rae_marshmallow',
+    'lift:daveprime': 'dav_milk' };
   /** A label's tally: calls (0-HP ones too), HP realized, to self / others / summons / foes, overheal, by fight kind, worn. */
   function LB(label) {
     return G.lifts[label] || (G.lifts[label] = { hero: null, calls: 0, hp: 0, self: 0, others: 0, summons: 0, foes: 0, over: 0, k: {}, worn: { calls: 0, hp: 0 } });
@@ -742,14 +745,22 @@
       ['halvedHits', 'halved hits'], ['halvedSaved', 'HP saved by halving'], ['formDmg', 'form damage'], ['takenSaved', 'taken saved'], ['charms', 'charms'], ['trades', 'trades'],
       ['examples', 'examples'], ['exampleBonusHits', 'example bonus hits'], ['divFires', 'Dividend fires'], ['divHp', 'Dividend HP'], ['allyHarm', 'ALLY HARM']] },
     rael: { mod: 'Rael', cols: [['turns', 'turns'], ['conjures', 'orbs conjured'], ['orbTurns', 'orb turns'], ['orbDeaths', 'orb deaths'], ['orbRoundsAlive', 'orb rounds alive'],
-      ['scorchUses', 'Scorch uses'], ['scorchHits', 'Scorch hits'], ['scorchDmg', 'orb damage'], ['raelDmg', 'Ra\'el damage'], ['burnJumps', 'burn jumps'], ['jumpBurn', 'jump burn'],
+      ['scorchUses', 'Scorch uses'], ['scorchHits', 'Scorch hits'], ['scorchDmg', 'orb damage'], ['raelDmg', 'Rai\'el damage'], ['burnJumps', 'burn jumps'], ['jumpBurn', 'jump burn'],
       ['marshFires', 'Marshmallow fires'], ['marshHp', 'Marshmallow HP'], ['wildfireTiles', 'Wildfire tiles'], ['wildfireBurns', 'Wildfire burns'], ['allyHarm', 'ALLY HARM'],
       ['pebExchanges', 'Pebbles exchanges']] },
+    // h25 (plan D18, wave 0): Dave Prime's two one-shot calls (they leave no unit row) and his shield; field definitions in
+    // docs/notes/h25-contract.md; lingered and allyHarm must be 0 in every fight
+    daveprime: { mod: 'DavePrime', cols: [['turns', 'turns'], ['draws', 'Davimoto calls'], ['trips', 'Stepdave calls'], ['drawReady', 'Davimoto ready'],
+      ['tripReady', 'Stepdave ready'], ['drawUsedReady', 'Davimoto used when ready'], ['tripUsedReady', 'Stepdave used when ready'], ['readyIdle', 'ready calls idle'],
+      ['refusedRoom', 'refused for room'], ['cut', 'Davimoto damage'], ['tripped', 'Stepdave damage'], ['ownDmg', 'his own damage'], ['doubles', 'double turns'],
+      ['heals', 'Bring It In fires'], ['healHp', 'Bring It In HP'], ['beamBonus', 'Beaming bonus'], ['huddles', 'Huddle Up! casts'], ['huddled', 'Huddled holders'],
+      ['halved', 'HP saved by Huddled'], ['sig', 'Davalanche!'], ['chats', 'Group Chat resets'], ['lingered', 'LINGERED'], ['allyHarm', 'ALLY HARM'],
+      ['boopBump', 'Boop bump on an ally']] },
   };
   // fields that are not sums over a fight: firstConjureRound (the round of the first orb, 0 = none) only feeds the "by round 2" count
   const KIT_FIRST = 'firstConjureRound';
   // per-fight facts counted as "fights with field > 0" (the section's derived rates and the raw with.<field> keys)
-  const KIT_WITH = ['formEntries', 'conjures', 'allyHarm'];
+  const KIT_WITH = ['formEntries', 'conjures', 'allyHarm', 'draws', 'trips', 'doubles', 'lingered'];
   const KIT_RESERVED = { fights: 1, with: 1, k: 1, by2: 1, has2: 1 };
   function kitRow() { return { fights: 0, f: {}, w: {}, by2: 0, has2: 0 }; }
   /** One fight's counters of a hero that started it (all fights, and under its kind). Exposed as DD_SIM.recordKit. */
@@ -1420,6 +1431,19 @@
         'orb survival rounds ' + per(f('orbRoundsAlive'), f('conjures')), 'Scorch hits per use ' + per(f('scorchHits'), f('scorchUses')),
         'orb share of his damage ' + pct(f('scorchDmg'), f('scorchDmg') + f('raelDmg')),
         'burn jumps a fight ' + per(f('burnJumps'), n), 'Marshmallow fires a fight ' + per(f('marshFires'), n),
+        'fights with allyHarm > 0: ' + w('allyHarm') + gate];
+    }
+    if (id === 'daveprime') {
+      // h25 (plan D18, §3.3 T7 / T8 / T9): the calls against the turns they were ready and useful, the Daves' share of his
+      // damage, Bring It In, the shield; lingered (a Dave still active after his skill) and allyHarm are hard gates
+      const dave = f('cut') + f('tripped');
+      return ['Davimoto use-when-ready ' + pct(f('drawUsedReady'), f('drawReady')), 'Stepdave use-when-ready ' + pct(f('tripUsedReady'), f('tripReady')),
+        'Davimoto calls a fight ' + per(f('draws'), n), 'Stepdave calls a fight ' + per(f('trips'), n), 'doubles a fight ' + per(f('doubles'), n),
+        'Dave share of his damage ' + pct(dave, dave + f('ownDmg')),
+        'Bring It In fires a fight ' + per(f('heals'), n), 'Bring It In HP a fight ' + per(f('healHp'), n),
+        'ready calls idle a fight ' + per(f('readyIdle'), n), 'refused for room a fight ' + per(f('refusedRoom'), n),
+        'HP saved by Huddled a fight ' + per(f('halved'), n),
+        'fights with lingered > 0: ' + w('lingered') + (w('lingered') ? ' (MUST BE 0)' : ''),
         'fights with allyHarm > 0: ' + w('allyHarm') + gate];
     }
     return ['fights with allyHarm > 0: ' + w('allyHarm') + gate];

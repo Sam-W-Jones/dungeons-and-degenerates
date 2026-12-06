@@ -24,7 +24,8 @@
     basanos: 'Basanos', valdris: 'Valdris', hjalmar: 'Hjalmar', pebbles: 'Pebbles', benedick: 'Benedick',
     rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus',   // h19: their bars land before their hero files (plan D5)
     priscilla: 'Priscilla', dorkhai: 'Master Dorkhai',   // h21: the same (plan D5)
-    deckard: 'Deckard', rael: 'Ra\'el' };   // h23: the same (plan D5)
+    deckard: 'Deckard', rael: 'Rai\'el',   // h23: the same (plan D5)
+    daveprime: 'Dave Prime' };   // h25: the same (plan D5)
   const SHE = { ellaria: 1, sparrow: 1, kiri: 1, priscilla: 1 };   // h21: Priscilla is she/her (plan D6)
   // the addendum's tone guard (§3, §17): no mock dialect, and the fur colour is never a joke
   const DIALECT = /(^|[^a-z'])(yo|ain't|homie|dawg|bruh|finna|gonna|wanna|gotta|y'all|ya)([^a-z']|$)/i;
@@ -921,6 +922,10 @@
         goats: [/\bhair\b/i, /second win/i, /hostage/i, /\bbows?\b/i, /rumou?r/i] },
       rael: { svam: [/hypocrite/i, /dungeon/i, /\blights\b/i, /fire brigade/i, /reset button/i, /matches/i, /centuries/i],
         goats: [/\bhay\b/i, /\bbarn\b/i, /\bbear\b/i, /put the flame out/i, /little sun/i] },
+      // h25 (addendum-daveprime §15): Svammiel keeps the smile-fixing, the bulk burial, the hi-vis, underground, "stop
+      // smiling" and the gaps; the goats keep no lips, the temp agency, the shield smiley and the bear, the samurai and the klutz
+      daveprime: { svam: [/fix one/i, /\bbulk\b/i, /hi-vis/i, /underground/i, /stop smiling/i, /\bgaps\b/i],
+        goats: [/no lips/i, /temp-agency/i, /smile painted/i, /\bbear\b/i, /samurai/i, /klutz/i] },
     };
     Object.keys(SPLIT).forEach(function (id) {
       const svam = pool('svam_hero_' + id), goats = pool('rap_diss_' + id).concat(pool('rap_close_' + id));

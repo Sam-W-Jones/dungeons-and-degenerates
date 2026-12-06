@@ -1877,7 +1877,9 @@
       // h21 (addendum-priscilla §20.2, addendum-dorkhai §20.2, verbatim)
       'Drop the jar, Priscilla! SVAMMIEL is not a specimen!', 'No soliciting on MY floor, Master Dorkhai!',
       // h23 (addendum-deckard §17, addendum-rael §15, verbatim)
-      'Deckard, do smile. It makes the chains look friendly.', 'Ra\'el! Everything burns. Eventually, so will you.'],
+      'Deckard, do smile. It makes the chains look friendly.', 'Rai\'el! Everything burns. Eventually, so will you.',
+      // h25 (addendum-daveprime §15, verbatim)
+      'Dave! Stop waving at my skeletons. They\'re working.'],
   };
   DD.registerEnemy({ id: SVAM, name: 'Svammiel', act: 4, tier: 'boss', hp: N.hp, mov: N.mov, armor: N.armor, init: N.init, pronoun: 'he',
     shortName: 'Svammiel', tags: ['demon', 'boss', 'svammiel'], flags: { large: true },

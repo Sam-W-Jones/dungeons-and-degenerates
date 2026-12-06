@@ -801,8 +801,8 @@ b, strong { font-weight: 700; color: var(--gold-4); }
    details panel gives up a little width); the card text gets one more line, the art gives way first. h19: the twenty
    (19 or 20, `.fives`) take rows of five at every width, 5 × 4 with no ragged last row. h21: the twenty-two (21 to 24,
    `.sixes`) take rows of six at every width, 6 × 4 (6, 6, 6, 4), so 1024 px keeps four rows of taller cards instead of
-   five; 25 or more go back to 6 columns from 1280 px and 5 below (the rows share the height, so the art shrinks and
-   the text keeps its lines) */
+   five. h25: the sixes have no upper bound; twenty-five and more (`.scrolls`, past 24) keep the 6 columns and the
+   proven 4-row height, and the rows after the fourth scroll inside the roster (below) */
 .ps-roster.many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; }
 .ps-roster.many .hero-card { padding: .35rem .4rem .45rem; }
 .ps-roster.many .hc-art { min-height: 2rem; }
@@ -812,6 +812,34 @@ b, strong { font-weight: 700; color: var(--gold-4); }
 @media (min-width: 1280px) { .ps-roster.many { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .ps-roster.many.fives { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .ps-roster.many.sixes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* h25 (P1, "the sixes scroll"): past 24 the roster scrolls vertically. Every row keeps the height of the proven 6 × 4
+   grid ((100% - 3 gaps) / 4, so the cards are exactly the 24-layout cards); a small padding that the same negative margin
+   gives back leaves room for the hover lift and the selected glow without changing the content box, and the scrollbar
+   (--sb, set by UI.scrollHint) sits in the gap beside the roster instead of narrowing the cards. The wheel over the
+   roster scrolls the roster only (overscroll-behavior), rows snap gently */
+.ps-roster.many.sixes.scrolls {
+  --pad: .35rem;
+  grid-auto-rows: calc((100% - 3 * .6rem) / 4); align-content: start;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; scroll-padding: var(--pad);
+  padding: var(--pad); margin: calc(-1 * var(--pad)) calc(-1 * (var(--pad) + var(--sb, 0px))) calc(-1 * var(--pad)) calc(-1 * var(--pad));
+  pointer-events: auto; scrollbar-width: thin; scrollbar-color: var(--gold-2) rgba(0, 0, 0, .25);
+}
+.ps-roster.many.sixes.scrolls .hero-card { scroll-snap-align: start; }
+/* h25: UI.scrollHint's bottom fade (a box with more below its fold: the party-select roster and the Hall's heroes past
+   24, the recruit pick past 20 options) and its "More heroes below" chip, which goes once the box is scrolled down */
+.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6rem), rgba(0, 0, 0, .25));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6rem), rgba(0, 0, 0, .25));
+}
+/* (QA SCR-3) .8rem: about 10.7 px at 1024×640, no longer the smallest text on the screen; the screens count the heroes
+   below ("1 more hero below ▾") */
+.scroll-chip {
+  position: absolute; z-index: 3; transform: translate(-50%, -62%); pointer-events: auto; cursor: pointer;
+  padding: .08rem .7rem .12rem; border-radius: 999px; white-space: nowrap; font-size: .8rem; font-weight: 700; color: var(--gold-4);
+  background: rgba(24, 14, 8, .92); border: 1px solid var(--gold-2); box-shadow: 0 3px 10px rgba(0, 0, 0, .6); transition: opacity .2s ease;
+}
+.scroll-chip:hover { border-color: var(--gold-3); color: #fff; }
+.scroll-chip.gone { opacity: 0; pointer-events: none; }
 @media (max-width: 1279px) {
   .ps-body.many { grid-template-columns: minmax(0, 1fr) minmax(19rem, 21rem); gap: 1rem; }
   /* [V3 review] the narrower details panel: the four stat boxes tighten up so "0 ARMOR" stays inside it (1024 px) */
@@ -1301,7 +1329,8 @@ b, strong { font-weight: 700; color: var(--gold-4); }
 .ro-role { font-size: .82rem; color: var(--text-2); }
 /* long pick lists (UI.choice with 7+ options — the tavern's recruits: every hero outside the party): four compact columns,
    no scrolling down to 1024×640 (h19: 16 recruits at twenty heroes, 4 × 4; 17 with a 21st, a fifth row. h21: 18 at
-   twenty-two, still five rows; 19 with a 23rd) */
+   twenty-two, still five rows; 19 with a 23rd). h25: past twenty options (`.scrolls`) the four columns stay and the
+   modal body (overflow auto) scrolls, with UI.scrollHint's fade and "More below" chip; UI.PICK_KEYS keys up to 36 */
 .modal-choice:not(.modal-reroll):has(.choice-list.many) { max-width: min(68rem, calc(100vw - 2.5rem)); }
 .modal-backdrop:has(.modal-choice:not(.modal-reroll) .choice-list.many) { padding: 1.25rem; }
 .modal-choice:not(.modal-reroll) .choice-list.many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
@@ -1547,7 +1576,10 @@ b, strong { font-weight: 700; color: var(--gold-4); }
 .hall-heroes.many .hh-sub, .hall-heroes.many .hh-role { line-height: 1.15; }
 /* h19: more than 4 × 5 = 20 heroes (hall.js `.crowd`): a sixth row of 4 columns. The cards keep the small type and
    portrait at every width (no 1500 px step up) and give a little more height back, so 21 fit at 1280×720 and
-   1600×900 too. h21: the twenty-two to twenty-four fill the same six rows (24 = 4 × 6 seats, exactly full; a 25th hero is the next layout job) */
+   1600×900 too. h21: the twenty-two to twenty-four fill the same six rows (24 = 4 × 6 seats, exactly full). h25 (H1):
+   twenty-five and more keep these cards; the grid (`.scrolls`, past 24) becomes its own scroll box under the DM's count
+   line, six rows tall (hall.js measures them), with UI.scrollHint's fade and chip; its scrollbar (--sb) sits in the
+   panel's padding so the cards keep their width */
 .hall-heroes.crowd { gap: .3rem; }
 .hall-heroes.crowd .hh-card { padding: .26rem .55rem; gap: .55rem; }
 .hall-heroes.crowd .hh-card .portrait { width: 3.2rem !important; height: 3.2rem !important; }
@@ -1556,6 +1588,10 @@ b, strong { font-weight: 700; color: var(--gold-4); }
 .hall-heroes.crowd .hh-sub { font-size: .72rem; line-height: 1.1; }
 .hall-heroes.crowd .hh-role { font-size: .68rem; line-height: 1.1; }
 .hall-heroes.crowd .hh-rec { font-size: .66rem; line-height: 1.15; }
+.hall-heroes.crowd.scrolls {
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; margin-right: calc(-1 * var(--sb, 0px));
+  scrollbar-width: thin; scrollbar-color: var(--gold-2) rgba(0, 0, 0, .25);
+}
 .hall-codex { display: flex; flex-direction: column; gap: .8rem; }
 .codex-h { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--f-display); font-weight: 800; color: var(--gold-3); padding-bottom: .3rem; border-bottom: 1px solid rgba(198, 156, 75, .25); margin-top: .4rem; }
 .codex-count { font-family: var(--f-body); font-size: .85rem; color: var(--text-3); }

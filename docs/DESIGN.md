@@ -25,9 +25,9 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
    — synergy between heroes is the fun.
 3. **Comedy everywhere.** Skill names, barks, enemy names, items, events, narration, death screens — every surface
    gets a joke, but mechanics text stays crystal clear.
-4. **One more run.** Short runs (~45–75 min), branching maps, random rewards, all 24 heroes from the first run (V3:
+4. **One more run.** Short runs (~45–75 min), branching maps, random rewards, all 25 heroes from the first run (V3:
    Benedick joined the sixteen of v2; h19: Rasma, Biz and Phat Gus make twenty; h21: Priscilla and Master Dorkhai make
-   twenty-two; h23: Deckard and Ra'el make twenty-four; every count of heroes is read from the registry, so another hero breaks nothing).
+   twenty-two; h23: Deckard and Rai'el make twenty-four; h25: Dave Prime makes twenty-five; every count of heroes is read from the registry, so another hero breaks nothing).
 
 ## 2. Tone & comedy guide
 - Voice: an affectionate roast of tabletop gaming. The narrator is **The DM** — snarky, sleep-deprived, secretly
@@ -37,18 +37,23 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
   bureaucratic monsters (tax goblins, union kobolds, overdue-library liches), mundane problems in a fantasy world.
 - Keep it PG-13. Mild innuendo OK; no slurs, no punching down, no real-world politics. The heroes (sixteen in v2,
   seventeen with V3's Benedick, twenty with h19's Rasma, Biz and Phat Gus, twenty-two with h21's Priscilla and Master
-  Dorkhai, twenty-four with h23's Deckard and Ra'el) are the player's real campaign characters — roast them **affectionately**; never make them pathetic or
+  Dorkhai, twenty-four with h23's Deckard and Rai'el, twenty-five with h25's Dave Prime) are the player's real campaign characters — roast them **affectionately**; never make them pathetic or
   mean-spirited.
 - Pronouns are exact: **she/her** for Ellaria, Sparrow, Kiri and h21's **Priscilla**; **he/him** for everyone else
   (Zarathor, Syllamin, Professor Marbles, Marwyn, Josiah, Corelos, Slate, Mayor Buga, Betty, Basanos, Valdris, Hjalmar,
-  Pebbles, V3's **Benedick**, h19's **Rasma**, **Biz** and **Phat Gus**, h21's **Master Dorkhai**, and h23's **Deckard** and **Ra'el**). Biz's two
+  Pebbles, V3's **Benedick**, h19's **Rasma**, **Biz** and **Phat Gus**, h21's **Master Dorkhai**, h23's **Deckard** and **Rai'el**, and h25's **Dave Prime**). Biz's two
   mechanical summons, **Hjalmarino** (a monkey) and **Spooder** (a spider), have no stated pronoun: "it", or no pronoun
   at all, never he or she. Priscilla's master has no name and no pronoun (and is not Master Dorkhai); write around it
   ("her master", always lower case). In Master Dorkhai's own texts an ally is "the ally" or "it", never he or she.
-  Ra'el's flaming orb (a mechanical summon) has no stated pronoun: "it", or no pronoun at all, never he or she.
+  Rai'el's flaming orb (a mechanical summon) has no stated pronoun: "it", or no pronoun at all, never he or she.
   Deckard's patron has no name and no pronoun (always "my patron"). In either h23 hero's own texts an ally or a foe is
-  "an ally" / "a foe" / "it", never he or she. Ra'el is written with the straight apostrophe (U+0027) everywhere, and
-  Pebbles's master is Ra'el's lower-case "master" (a capital Master names Master Dorkhai). Lines that only get a hero's
+  "an ally" / "a foe" / "it", never he or she. Rai'el is written with the straight apostrophe (U+0027) everywhere, and
+  Pebbles's master is Rai'el's lower-case "master" (a capital Master names Master Dorkhai). Dave Prime's two one-shot
+  skeleton summons, **Davimoto** and **Stepdave** (capital S), have no stated pronoun: "it", or no pronoun at all, never a
+  gendered one (their own barks may say "I"). In Dave Prime's texts no sentence that names either summon carries a gendered
+  pronoun, and an ally or a foe is "an ally" / "a foe" / "it". "Dave" is always capitalised; "prime" stays lower case
+  unless it names him (a capital Prime names Dave Prime), and a line about him says "Dave" or "Prime"; the two summons'
+  names do not name Dave Prime. How the Daves are related is never said. Lines that only get a hero's
   name from the engine (`{hero}`) use no pronoun for them.
 - **Act 4's cast (V3; the user's answers)**: Svammiel **he**; the Gardener **it** (a machine); the League of Villainy's
   Kelek, Warduke, Zarak and Zargash **he**, Skylla **she**; Grand Magister Galbraith **he**; the Coven's Granny Gristle,
@@ -67,7 +72,7 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
 - Lines are short. Barks ≤ 70 characters. Flavor ≤ 120. Event text 2–5 sentences.
 
 ## 3. Run structure & meta progression
-- **Party select**: choose 4 of the 24 heroes + difficulty (Casual / Normal / Brutal). "Roll for Party" randomizes.
+- **Party select**: choose 4 of the 25 heroes + difficulty (Casual / Normal / Brutal). "Roll for Party" randomizes.
 - **Starting kit**: every run starts with a Bucket of Ice Water in the pockets (`DD.Balance.start`: a revive for a
   downed ally). There is no generic starting heal (the user, Nov 12, D9): sustain comes from the heroes themselves (§6).
 - **Acts** (three regular acts, then V3's secret fourth below): each regular act is a branching map of 7 rows + a boss
@@ -119,8 +124,8 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
 - **Death**: a downed hero revives after combat at 1 HP with a **Scar** (comedic permanent debuff, e.g.
   "Trick Knee: −1 move", "Bruised Ego: −5% damage"). The **third** down in a run kills them permanently
   ("written out of the campaign"). All heroes downed in combat = **TPK** → game over.
-- **Unlocks (v2, user request): all 24 heroes are available from the start** (V3's Benedick, h19's Rasma, Biz and
-  Phat Gus, h21's Priscilla and Master Dorkhai and h23's Deckard and Ra'el included) — every hero def has `unlock: null`.
+- **Unlocks (v2, user request): all 25 heroes are available from the start** (V3's Benedick, h19's Rasma, Biz and
+  Phat Gus, h21's Priscilla and Master Dorkhai, h23's Deckard and Rai'el and h25's Dave Prime included) — every hero def has `unlock: null`.
   The unlock machinery (`unlock: { act }` / `{ boss }`, DD.Meta unlock lists, the act-clear unlock banner, the
   "I'm the DM's Favorite" toggle) stays in the code for possible future use but unlocks nothing today.
   (Previously: Josiah after Act 1, Sparrow after Act 2, Corelos after the DM, Mayor Buga after Grimble, Slate after
@@ -421,12 +426,19 @@ enemies never telegraph.
   sent home instead). Master Dorkhai's job descs run up to 40 words (the desc is the job card, against the "about 12
   words" guideline of §6) and *Sweeten the Deal* costs 0 AP (one open job pays 1 more Guild Seal). His move 4 and armor
   1 sit inside the bands.
-- h23's outside-the-bands notes (level I; the numbers are the balance pass's, the notes carry the reasons): Ra'el's
+- h23's outside-the-bands notes (level I; the numbers are the balance pass's, the notes carry the reasons): Rai'el's
   flaming orb Scorches for 5 / 6 / 6 + Burn 1 every turn it stands beside a foe, off the single-target and area bands on
   purpose: that damage is paid by a 2-AP cast, a cooldown and a killable 10-14 HP body that burns out after 3 of his turns (the Corgi and Raven precedent), and
   its first knob is the Scorch number. Deckard's *Drop the Smile* is a 1-AP buff on a cooldown of 4 at level I (5 before the h23 balance pass), inside the
   cooldown-4 charm precedent; the form itself is bought with those cooldown turns, not with HP, and
   needs no exception.
+- h25's outside-the-bands notes (level I; the numbers are the balance pass's, the notes carry the reasons): Dave Prime's
+  *Dave Group Chat* has a cooldown of 4 at level I, above the 1-3 band (the Deckard cooldown-4 precedent: it refreshes
+  both of his calls). *Beaming* (+2 per Dave arrival, at most +4, on his next sword, shield or skull attack) lifts *Up
+  Top!* to 9 (the basic band is 4-6) and *Big Friendly Swing* to 9 to EACH adjacent foe (the 2-AP area band is 4-6): both
+  above their bands on purpose, priced by the call turn before (the calls' AP and cooldowns). *Davimoto, Draw!* and
+  *Davalanche!* ignore Block and armor (the Kiri arrow precedent), inside their bands. His HP 32, move 4 and init +1 sit
+  inside the bands.
 - Fights last 4–7 rounds. Expect to take damage every round; positioning, control and healing keep it fair.
 - No XP (v2): one hero levels up per won fight (§3).
 - Gold: start 60. Normal fight 12–20, elite 35–50, boss 50–70 (no per-act growth). Prices: common item 40, rare 80,
@@ -484,10 +496,14 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
     *Courtesy Bolt*, *Drop the Smile*, *Sweet Nothings*, *Fair Trade*, *Wicked Glamour*, *Fairy Lights*, *Darling*, *No
     Strings Attached*, *Make an Example*, *Gracious Exit*, *Lovely Hair*, *Honestly*, *Entirely Without Malice*, *Dread
     Form*, *Frightened*, *Dread Dividend*, *The Gentleman's Cane*, *Silk Waistcoat of Unlimited Confidence*, *The Very Nice
-    Ring*. Ra'el's (his name too, with the straight apostrophe): *Ra'el*, *Strike a Match*, *Flaming Orb*, *Flaming
+    Ring*. Rai'el's (his name too, with the straight apostrophe): *Rai'el*, *Strike a Match*, *Flaming Orb*, *Flaming
     Stick*, *Wildfire*, *Flashover*, *Fan the Flames*, *Backdraft*, *Cinder Step*, *Hot Potato*, *Heat Haze*, *Nature's
     Reset Button*, *Scorch*, *Controlled Burn*, *Marshmallow Break*, *Kindled*, *The Eternal Pilot Light*, *Flame-Retardant
-    Robe (Allegedly)*, *Marshmallow on a Stick*.
+    Robe (Allegedly)*, *Marshmallow on a Stick*. h25 reserves Dave Prime's kit names the same way (the hero's name too):
+    *Dave Prime*, *Davimoto*, *Stepdave*, *Up Top!*, *Davimoto, Draw!*, *Stepdave, No!*, *Huddle Up!*, *Shield Boop*,
+    *Heads Up!*, *Big Friendly Swing*, *You Got This!*, *Dave Group Chat*, *Pull Yourself Together*, *Davalanche!*,
+    *Proud of My Daves*, *Bring It In*, *Beaming*, *Huddled*, *The Original Sword (Probably)*, *Hi-Vis Tabard*, *Big
+    Carton of Milk*.
 - **Sustain (D9 and Nov 18, the user: "linked to the characters themselves ... without overloading each character with
   a self-heal"; "I want everyone else brought up but by conditional healing").** No party gets a generic heal (§3).
   Healing others belongs to the healers: Ellaria, Josiah and Valdris, whose Forge Armor hammers the dents out of armor
@@ -503,12 +519,12 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
   him, never on an object hit), with the Winter Coat (Built In) adding 2; h21: Priscilla's Gold Star biscuit (her
   sidequest done, once a fight: 4 + her level), with the Robe With a Biscuit Pocket adding 3; Master Dorkhai's Admin Fee
   (once a round, when an ally finishes one of his jobs: 4), with the Moth-Eaten Guild Coat adding 2; h23: Deckard's Dread Dividend (once a round, when a foe he
-  Frightened is defeated: 5; 7 with the Silk Waistcoat of Unlimited Confidence, which adds 2), and Ra'el's Marshmallow Break (once a
-  round, when a foe his fire set Burning dies: 3), with Marshmallow on a Stick adding 2; Marwyn's surge, +2
+  Frightened is defeated: 5; 7 with the Silk Waistcoat of Unlimited Confidence, which adds 2), and Rai'el's Marshmallow Break (once a
+  round, when a foe his fire set Burning dies: 3), with Marshmallow on a Stick adding 2; h25: Dave Prime's Bring It In (once a turn, on a turn both his Daves strike: 4; 6 with the Big Carton of Milk; self only); Marwyn's surge, +2
   per foe he Taunted; Josiah's samples from Poisoned deaths) and hero items (Zarathor's Loyalty Card, Syllamin's Jar of
   Tears). Pool skills and items add more of the same verbs (Stress Ball, Savage Bite, Five-Second Rule, Keg Stand,
-  Leeches, the Bib, the Dog Bed). Each of h19's three, Priscilla, Deckard and Ra'el heals only himself / herself (Biz never restores HP
-  to a living robot: he tapes, scraps and reboots them); Master Dorkhai heals only himself and never heals an ally; Deckard and Ra'el never heal an ally (the healers of others stay Ellaria,
+  Leeches, the Bib, the Dog Bed). Each of h19's three, Priscilla, Deckard, Rai'el and Dave Prime heals only himself / herself (Biz never restores HP
+  to a living robot: he tapes, scraps and reboots them); Master Dorkhai heals only himself and never heals an ally; Deckard, Rai'el and Dave Prime never heal an ally (the healers of others stay Ellaria,
   Josiah and Valdris).
   Death-saves aside, no heal reads an HP threshold (Hair Trigger only changes Basanos' form), none is a combat-start
   shield, and none of these is an aimed heal: they never revive or cleanse. Ellaria is unchanged (D11).
@@ -518,8 +534,8 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
 
 Every brief below matches the registered kit (`js/data/heroes/<id>.js`; level-by-level texts in
 `docs/notes/v2-digest.md` §2 and each hero's notes, which win if this section ever drifts). Numbers are level I unless
-a range is shown. All 24 heroes are available from the start (§3; V3 added Benedick, h19 Rasma, Biz and Phat Gus, h21
-Priscilla and Master Dorkhai and h23 Deckard and Ra'el, the last eight below).
+a range is shown. All 25 heroes are available from the start (§3; V3 added Benedick, h19 Rasma, Biz and Phat Gus, h21
+Priscilla and Master Dorkhai, h23 Deckard and Rai'el and h25 Dave Prime, the last nine below).
 
 ### Zarathor the Bedazzled — Tiefling Warlock (he/him)
 Fire-wielding tiefling obsessed with wild magic and **bling**: gold chains, rings, a gold tooth, sunglasses indoors.
@@ -997,14 +1013,49 @@ hits on him deal half. Dread Dividend heals him 5 once a round when a foe he Fri
 HP to give an ally Empowered. Entirely Without Malice (Hype): the form, then 8 to every foe within 4, all Frightened.
 **Role** beguiler · Dread form · ranged control. **Stats** 26 HP (+4; 24 before the Dec 2 tune), AP 3, move 4, armor 0, init +2. **Basic** Courtesy Bolt (5, range 4; in the form it Frightens too). **Start** Drop the Smile, Sweet Nothings. **Pool** Drop the Smile (1 AP, cooldown 4 / 3 / 4, the form for 2 turns, 3 at III), Sweet Nothings (Charm, not bosses), Fair Trade, Wicked Glamour, Fairy Lights, Darling, No Strings Attached, Make an Example, Gracious Exit, Lovely Hair, Honestly. **Signature** Entirely Without Malice. **Passive** Form of Dread with **Dread Dividend** (his one conditional heal: 5 HP once a round, 7 with the Silk Waistcoat of Unlimited Confidence, self only). **Items** The Gentleman's Cane (the form 1 turn longer), the Silk Waistcoat of Unlimited Confidence, The Very Nice Ring. Bosses and immovable foes stand their ground but still deal half damage; Frightened is not stun-like (it never pays Master Dorkhai's Pest Control); a fleeing foe crosses safe ground only (no hazard, ledge, object, surface or trigger tile), so a fear never sets off anything that could hurt an ally. **Sustain**: Deckard: Dread Dividend 5 (7 with the waistcoat), self only; the healers of others stay Ellaria, Josiah, Valdris.
 
-### Ra'el the Controlled - Elf Wildfire Druid (he/him)
-h23, the 24th hero (the user, Nov 29; normative spec `.tmp/h23/addendum-rael.md`). Available from the start. Written Ra'el
+### Rai'el the Controlled - Elf Wildfire Druid (he/him)
+h23, the 24th hero (the user, Nov 29; normative spec `.tmp/h23/addendum-rael.md`). Available from the start. Written Rai'el
 with the straight apostrophe (U+0027) everywhere. User's brief: *a male elven wildfire druid, Pebbles's master; pretty much
 ranged fire spells, including a flaming orb, an AoE damage orb he can move around; in the same party as Pebbles they
 have lots of interactions (but no gameplay bonus).*
 *An elf who has watched forests burn and grow back for centuries and calls fire gardening. Pebbles's master; the dog disputes the wording.*
-**Role** ranged fire · steers a flaming orb · wildfire. **Stats** 24 HP (+4), AP 3, move 4, armor 0, init 0. **Basic** Strike a Match (3 fire + Burn 1, range 4). **Start** Flaming Orb, Flaming Stick. **Pool** Flaming Orb, Flaming Stick, Wildfire, Flashover, Fan the Flames, Backdraft, Cinder Step, Hot Potato, Heat Haze. **Signature** Nature's Reset Button (10 fire + Burn 2 to every foe within 3 of the orb, the ground burns as Wildfire, plain ground only). **Passive** Controlled Burn (a foe he set Burning dies while still Burning: the fire jumps, foes next to it Burn 2) with **Marshmallow Break** (his one conditional heal: 3 HP once a round, self only). **The orb**: a flying summon (10 / 12 / 14 HP) that rides his turn with 2 AP of its own, moves 3, never provokes, is fire-proof, and Scorches every foe beside it (5 / 6 / 6 + Burn 1) once a turn; it burns out at the end of the third of his turns after the one it is conjured on (the user, Dec 2: a lifetime; the status Short Wick shows the turns left), and can be destroyed sooner; one at a time; foes only are ever hurt, and a foe his Backdraft pushes into an object never breaks it (no brazier splashes real fire on an ally). **Pebbles**: when both are in the party they talk to each other (barks and a log, no numbers). **Sustain**: Ra'el: Marshmallow Break 3 (5 with Marshmallow on a Stick), self only; the healers of others stay Ellaria, Josiah, Valdris. **Items** The Eternal Pilot Light (+10% damage; the first destroyed orb of a fight refunds Flaming Orb's cooldown; an orb that burns out is not destroyed), Flame-Retardant Robe (Allegedly), Marshmallow on a Stick. Scorch once a turn (no cooldown, a gate); Flaming Orb cooldown 3 / 3 / 2 (ready again about when the orb burns out). Dec 2 tune (lead decisions R1-R3): Scorch 3 / 4 / 4 -> 5 / 6 / 6, the orb 8 / 10 / 12 -> 10 / 12 / 14 HP, Strike a Match 4 -> 3, the orb's lifetime, AutoPlay terms; the numbers in docs/notes/hero-rael.md "Tune (Dec 2)".
+**Role** ranged fire · steers a flaming orb · wildfire. **Stats** 24 HP (+4), AP 3, move 4, armor 0, init 0. **Basic** Strike a Match (3 fire + Burn 1, range 4). **Start** Flaming Orb, Flaming Stick. **Pool** Flaming Orb, Flaming Stick, Wildfire, Flashover, Fan the Flames, Backdraft, Cinder Step, Hot Potato, Heat Haze. **Signature** Nature's Reset Button (10 fire + Burn 2 to every foe within 3 of the orb, the ground burns as Wildfire, plain ground only). **Passive** Controlled Burn (a foe he set Burning dies while still Burning: the fire jumps, foes next to it Burn 2) with **Marshmallow Break** (his one conditional heal: 3 HP once a round, self only). **The orb**: a flying summon (10 / 12 / 14 HP) that rides his turn with 2 AP of its own, moves 3, never provokes, is fire-proof, and Scorches every foe beside it (5 / 6 / 6 + Burn 1) once a turn; it burns out at the end of the third of his turns after the one it is conjured on (the user, Dec 2: a lifetime; the status Short Wick shows the turns left), and can be destroyed sooner; one at a time; foes only are ever hurt, and a foe his Backdraft pushes into an object never breaks it (no brazier splashes real fire on an ally). **Pebbles**: when both are in the party they talk to each other (barks and a log, no numbers). **Sustain**: Rai'el: Marshmallow Break 3 (5 with Marshmallow on a Stick), self only; the healers of others stay Ellaria, Josiah, Valdris. **Items** The Eternal Pilot Light (+10% damage; the first destroyed orb of a fight refunds Flaming Orb's cooldown; an orb that burns out is not destroyed), Flame-Retardant Robe (Allegedly), Marshmallow on a Stick. Scorch once a turn (no cooldown, a gate); Flaming Orb cooldown 3 / 3 / 2 (ready again about when the orb burns out). Dec 2 tune (lead decisions R1-R3): Scorch 3 / 4 / 4 -> 5 / 6 / 6, the orb 8 / 10 / 12 -> 10 / 12 / 14 HP, Strike a Match 4 -> 3, the orb's lifetime, AutoPlay terms; the numbers in docs/notes/hero-rael.md "Tune (Dec 2)".
 **Pebbles** pair lines live in his file only: `DD.Rael.PEB` (9 moments, 35 exchanges), played with both active, never in a sim, no number reads the other.
+
+### Dave Prime the Original - Skeleton Fighter (he/him)
+h25, the 25th hero (the user, Dec 4; normative spec `.tmp/h25/addendum-daveprime.md`, "the addendum" below). Available from the start.
+*A skeleton who is delighted to be here, and "here" in general. Swings a sword, hides behind a smiley-faced shield, and calls in his fellow Daves for one hit each.*
+
+**Role** sword & shield · calls in the Daves.
+**Stats** 32 HP (+4), AP 3, move 4, armor 0, init +1.
+**Basic** Up Top! (5, then gain 2 Block).
+**Start** Davimoto, Draw!, Stepdave, No!.
+**Pool** Davimoto, Draw!, Stepdave, No!, Huddle Up!, Shield Boop, Heads Up!, Big Friendly Swing, You Got This!, Dave Group Chat, Pull Yourself Together.
+
+**The Daves**: each call is its own skill on its own cooldown, and both fit in one turn (2 + 1 AP).
+- Davimoto, a samurai skeleton, appears beside a foe within 4 and cuts it for 8 / 10 / 12, ignoring Block and armor (2 AP, cooldown 2).
+- Stepdave, a shambling dork, trips onto a foe within 3: 4 / 5 / 5 and Vulnerable 1 turn; III adds Rooted (1 AP, cooldown 2).
+- Each Dave strikes once and vanishes inside the skill. A Dave's hit is Dave Prime's own.
+
+**Signature** Davalanche! (every foe within 2: 10 ignoring Block and armor, then Vulnerable 1 turn).
+**Passive** Proud of My Daves: each Dave arrival makes him Beaming, so his next sword, shield or skull attack deals +2 per Beaming (max 2). **Bring It In** is his one conditional heal: 4 HP on a turn both Daves strike, self only.
+**The shield**: 2 Block on every Up Top!, plus Huddle Up! (he and allies within 1 / 2 / 2 take half damage from single-target hits by foes not next to them, until the start of his next turn or his down; III also gives him 3 Block).
+**No friendly fire**: no skill of his hits an ally at any level. Shield Boop pushes only the foe it hits; a foe pushed
+into an ally stops there with the generic push bump on both (the push rule for every pusher, not a hit of his; the sim
+counts it apart as `boopBump`).
+**Sustain**: Bring It In 4 (6 with the Big Carton of Milk), self only. The healers of others stay Ellaria, Josiah and Valdris.
+**6.1 overlaps**: the "Dave Prime (h25)" bullet of 6.1 below (the addendum's section 10). **Reserved names**: the h25
+sentence of this section's reserved names (the addendum's section 11).
+
+**QA shots** (`tools/shot.sh`, `debug=1`, never `sound=1`, one at a time):
+- Dave Prime beside a Skeleton Intern at rot 0 / 90 / 200 (he reads as a hero).
+- Davimoto's dash, cut and walk-off, and Stepdave's hop, trip and collapse, at three yaws.
+- A double turn with the hug and three bubbles.
+- Huddle Up! rings on him and two allies.
+- The Davalanche! banner.
+- The HUD party column during a call.
+- The campfire seat.
+- 25 cards in party select (scrolled and not) and the Hall.
 
 ### 6.1 Design notes — open overlaps (documented, not redesigned)
 Skills from the user's briefs that ended up doing nearly the same job. They are fine in play (different heroes,
@@ -1087,12 +1138,24 @@ different forms); a later design pass may differentiate them. Nothing here chang
   one of the roster's charms (Pebbles, Corelos, Buga, Syllamin; Syllamin's charm comes with insults and damage) and Fair
   Trade is the first "swap with a foe" (it Confuses) · Basanos's form is a body, Deckard's is an aura of fear on his own
   skill hits (and a buff on him: foes flee, he never does) · Priscilla / Marbles: none.
-- **Ra'el (h23)** (near shapes, each distinct by its stated rider): Ra'el ≈ Ellaria (the other druid): one non-animal
-  summon, no heals of others, no roots · Pebbles (the fire dog): Ra'el is ranged, leaves no trails and has no "next to a
+- **Rai'el (h23)** (near shapes, each distinct by its stated rider): Rai'el ≈ Ellaria (the other druid): one non-animal
+  summon, no heals of others, no roots · Pebbles (the fire dog): Rai'el is ranged, leaves no trails and has no "next to a
   Burning foe" payoff; his orb is fire-proof, he is not; the two talk when both are in the party, and nothing of either
   reads the other · Zarathor: no tile-aimed circle, no gold, an area he steers · Corelos / Marbles: no contract, no wild
-  magic · Valdris enables Burn for others, Ra'el spreads his own · Josiah: a ring around a summon too, but the orb moves,
+  magic · Valdris enables Burn for others, Rai'el spreads his own · Josiah: a ring around a summon too, but the orb moves,
   hits every turn and has HP · Rasma: no enchants. Wildfire is its own surface that hurts only the other side.
+- **Dave Prime (h25)** (near shapes, each distinct by its stated rider): vs the persistent summoners (Ellaria's corgis,
+  Josiah's Onyx, Biz's robots, Corelos's Lawyer, Sparrow's clone and Zarathor's statue persist and must be protected or
+  steered; Rai'el's orb lives three turns and is steered): the Daves exist only inside the skill that calls them, with no
+  body, no AP, no upkeep and one move each; Release the Corgis and Raven Dive leave or keep a unit, the Daves always leave
+  · vs the Taunt + Block tanks and sword users: Marwyn, Slate, Basanos, Benedick and Betty Taunt and gain Block, Dave Prime
+  never Taunts; Benedick's shell halves every hit on Benedick alone, Huddle Up! halves single-target hits from foes not next
+  to the holder, until his next turn, on Dave Prime AND his allies; Master Dorkhai halves his own next one or two hits;
+  Valdris and Benedick give allies Block, Dave Prime gives Block only to himself; Rasma ripostes, Basanos transforms and
+  swap-guards, Buga's Human Shield swaps; Hjalmar is a trapper, not a tank; no other hero carries a shield sprite · vs the skeleton foes (Skeleton
+  Intern, Work-Study Skeleton, Skeletal Backup Dancer, Skeleton Mini, Death Knight): a lime tabard, an orange scarf, a
+  yellow smiley shield, sky-blue eyes (bluer than the Intern's cyan) and a wide open grin, against bone, grey, a flat
+  teeth bar and red or cyan eyes. Nothing of his reads another hero.
 - **Quests (h21)**: Priscilla's sidequests vs Master Dorkhai's jobs: one quest system, two verbs. Hers come from her
   absent master, one a fight; she collects, the Gold Star is hers. His are given to allies, due at his next turn; the
   ally earns the Guild Seal.
@@ -1332,7 +1395,7 @@ teal + plum · the Rapping Goats hay gold + neon magenta over barn red (colour i
 crimson + gold with graph-paper cream.
 
 ## 11. Events & narration
-41 events in acts 1-3 (24 hero events and 17 generic, with V3's, h19's and h21's; 2–3 choices each, at least one with a
+44 events in acts 1-3 (27 hero events and 17 generic, with V3's, h19's, h21's, h23's and h25's; 2–3 choices each, at least one with a
 risk/reward trade; none grants XP — a level-up goes through the DM's rotation, and a named level-up is rare and costs
 something). **Every hero has a hero event** (only when that hero
 is in the party; Slate and Mayor Buga have two): Zarathor and a bling merchant (Glimmerjaw); Syllamin's rap battle;
@@ -1350,7 +1413,7 @@ teach the evening class at a goblin finishing school (*The Finishing School*), B
 for him (*Free to a Good Home*), and Phat Gus finds a picnic laid out by the woods (*A Picnic for One (Squirrel)*);
 **h21**: a paper bird brings Priscilla an urgent shopping list from her master (*An URGENT Paper Bird*), and Master
 Dorkhai finds a notice board buried in jobs nobody took (*Help Wanted*); **h23**: a polite figure in a hedge offers
-Deckard's party a feast and one small favour (*A Very Reasonable Offer*), and a farmer hands Ra'el a field of stubble, a grudge against a hedge and a permit nobody can
+Deckard's party a feast and one small favour (*A Very Reasonable Offer*), and a farmer hands Rai'el a field of stubble, a grudge against a hedge and a permit nobody can
 read (*A Controlled Burn*); acts 1-3, like every hero event, each with one
 free choice and one risk / reward trade. **Act-4 events**
 (`js/data/events_act4.js`, `acts: [4]`, never a fight; enough for every event stop of the gauntlet): The DM's Support

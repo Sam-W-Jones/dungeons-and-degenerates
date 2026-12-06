@@ -738,14 +738,64 @@
         return def ? DD.safe('HUD preview', DD.Targeting.preview, DD.Targeting, [u, def, { x: t.x, y: t.y }]) : null;
       };
       const e = armedEntry(u, t);
-      if ((!e || !e.obj) && !volatileObj(t.x, t.y)) return markCustom(run());
+      const objAim = (e && e.obj) || volatileObj(t.x, t.y);
       // aimed at an explosive object: also note what each blast is ("8 fire damage within 1 tile"); a broken object's
       // loot (the gold its onDestroyed hands out in the dry run)
-      const w = watchBlasts(run);
-      if (w.value && !w.value.explosions) w.value.hudBlasts = w.blasts;
-      if (w.value && w.gold > 0 && !w.value.uncertain) w.value.hudGold = w.gold;
-      return markCustom(w.value);
+      let w = null;
+      const ws = watchSummons(function () {
+        if (!objAim) return run();
+        w = watchBlasts(run);
+        return w.value;
+      });
+      const v = ws.value;
+      if (v && ws.fleeting.length) v.hudFleeting = ws.fleeting;
+      if (w && v && !v.explosions) v.hudBlasts = w.blasts;
+      if (w && v && w.gold > 0 && !v.uncertain) v.hudGold = w.gold;
+      return markCustom(v);
     });
+  }
+  /**
+   * [h25 QA DP-QA-2] The units a dry run calls in and removes again before it ends (a one-shot summon: Dave Prime's
+   * Davimoto and Stepdave appear beside the foe, strike once and are gone). The dry run's `spawned` lists only the
+   * units still standing, so the HUD notes these itself while the preview runs: who appeared, on which tile, and where
+   * its summoner stood. They land on the dry run's copy only (nothing real is summoned). → { value, fleeting: [{ name,
+   * defId, x, y, from }] } (one entry per unit and tile, in call order)
+   */
+  function watchSummons(fn) {
+    const A = DD.Act;
+    const orig = A && A.summon;
+    const out = { value: null, fleeting: [] };
+    if (typeof orig !== 'function') { out.value = fn(); return out; }
+    const made = [];
+    A.summon = function (owner) {
+      const o = orig.apply(this, arguments);
+      if (o && A.simulating && isFinite(o.x) && isFinite(o.y)) made.push({ unit: o, x: o.x, y: o.y, from: owner && isFinite(owner.x) && isFinite(owner.y) ? { x: owner.x, y: owner.y } : null });
+      return o;
+    };
+    try { out.value = fn(); } finally { A.summon = orig; }
+    const seen = {};
+    made.forEach(function (m) {
+      if (!m.unit.dead) return;   // still standing at the end: the dry run's own `spawned` (✨ name)
+      const k = m.unit.defId + '@' + key(m.x, m.y);
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.fleeting.push({ name: m.unit.name, defId: m.unit.defId, x: m.x, y: m.y, from: m.from });
+    });
+    return out;
+  }
+  /**
+   * [h25 QA DP-QA-2] "✨ Davimoto appears behind Bonehead, then is gone": where a one-shot summon turns up, seen from the
+   * acting unit u (behind / in front of / beside the aimed unit it lands next to, else next to u, else how far away).
+   */
+  function fleetingLine(u, f, at, uncertain) {
+    const t = at ? DD.Grid.unitAt(at.x, at.y) : null;
+    const md = function (a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); };
+    const ring = function (a, b) { return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) === 1; };
+    let where;
+    if (t && t !== u && !t.dead && ring(t, f)) where = (md(u, f) > md(u, t) ? 'behind ' : md(u, f) < md(u, t) ? 'in front of ' : 'beside ') + t.name;
+    else if (ring(u, f)) where = 'next to you';
+    else where = plural(md(u, f), 'tile') + ' away';
+    return (uncertain ? '? ' : '') + '✨ ' + (f.name || 'A summon') + ' appears ' + where + ', then is gone';
   }
   /**
    * [QA HERO-1] A def's own preview (Snail Mail's "📦 11 next turn", the Mystery Potion's "? (d6)") is the whole story for
@@ -921,6 +971,8 @@
       if (o.destroyed) parts.push('💥 ' + (d ? d.name : o.id));
     });
     (p.spawned || []).slice(0, 2).forEach(function (sp) { parts.push('✨ ' + sp.name); });
+    // [h25 QA DP-QA-2] a one-shot summon: who appears and where (the board marks the tile with a ✨)
+    (p.hudFleeting || []).slice(0, 2).forEach(function (f) { parts.push(fleetingLine(u, f, at, p.uncertain)); });
     // [h19 QA-BIZ-2] where a moved unit lands (the board also marks the tile)
     const mv = movesOf(p, u, at);
     if (mv.length > 2) parts.push('↷ ' + mv.length + ' units move (landings marked)');
@@ -3936,8 +3988,10 @@
       if (p) {
         ov.areaTiles = (tileDetonates(p, t) ? [{ x: t.x, y: t.y }].concat(p.blast || []) : p.tiles || []).slice(); ov.previews = overlayPreviews(p);
         // [h19 QA-BIZ-2] where the action puts each unit it moves (the dry run's perUnit moved): the landing tile
-        const mv = movesOf(p, u, t);
-        if (mv.length) ov.moves = mv.map(function (m) { return { unitId: m.unit.id, from: { x: m.unit.x, y: m.unit.y }, to: { x: m.to.x, y: m.to.y } }; });
+        const mv = movesOf(p, u, t).map(function (m) { return { unitId: m.unit.id, from: { x: m.unit.x, y: m.unit.y }, to: { x: m.to.x, y: m.to.y } }; });
+        // [h25 QA DP-QA-2] the tile a one-shot summon appears on (a ✨ on the landing mark; the arrow from its summoner)
+        (p.hudFleeting || []).forEach(function (f) { mv.push({ unitId: null, from: f.from ? { x: f.from.x, y: f.from.y } : { x: f.x, y: f.y }, to: { x: f.x, y: f.y }, glyph: '✨' }); });
+        if (mv.length) ov.moves = mv;
         // rules run: aimed at a breakable object — its HP bar shows the hit (overlay.objPreview)
         const brk = previewBreaks(p, t);
         if (brk) ov.objPreview = { x: t.x, y: t.y, dmg: num(brk.dmg), breaks: !!brk.destroyed };

@@ -136,11 +136,16 @@
       t.eq(def.barks.named.filter(function (l) { return l.indexOf(p[0]) >= 0; }).length, 1, 'h21: exactly one named bark names ' + p[0]);
     });
     // h23: heroes 23-24, verbatim from their addenda (they land before the hero files: plan D5)
-    [['Deckard', 'Deckard, do smile. It makes the chains look friendly.'], ['Ra\'el', 'Ra\'el! Everything burns. Eventually, so will you.']].forEach(function (p) {
+    [['Deckard', 'Deckard, do smile. It makes the chains look friendly.'], ['Rai\'el', 'Rai\'el! Everything burns. Eventually, so will you.']].forEach(function (p) {
       t.ok(def.barks.named.indexOf(p[1]) >= 0, 'h23: the named bark for ' + p[0] + ' (exact line): "' + p[1] + '"');
       t.eq(def.barks.named.filter(function (l) { return l.indexOf(p[0]) >= 0; }).length, 1, 'h23: exactly one named bark names ' + p[0]);
       t.ok(!/Pebbles/.test(p[1]), 'h23: ' + p[0] + '\'s named bark names nobody else');
     });
+    // h25: hero 25, verbatim from addendum-daveprime §15 (it lands before the hero file: plan D5). "Davimoto" and
+    // "Stepdave" do not name him (\bDave\b), so exactly one line carries the word Dave or a capital Prime
+    const DAVE_NAMED = 'Dave! Stop waving at my skeletons. They\'re working.';
+    t.ok(def.barks.named.indexOf(DAVE_NAMED) >= 0, 'h25: the named bark for Dave Prime (exact line): "' + DAVE_NAMED + '"');
+    t.eq(def.barks.named.filter(function (l) { return /\b(?:Dave|Prime)\b/.test(l); }).length, 1, 'h25: exactly one named bark names Dave Prime');
     // every registered real hero has exactly one named line of his, by the exact capitalised name
     realHeroIds().forEach(function (id) {
       const words = DD.getHero(id).name.split(/[^A-Za-z']+/).map(function (w) { return w.replace(/^'+|'+$/g, ''); }).filter(function (w) { return w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The'; });
@@ -150,11 +155,17 @@
     // h19 (plan D6): exactly one named line per registered hero (the integrator tightened wave 0's ">=" back to "===" once
     // all twenty registered); an isolated run that loads only some hero files keeps the ">=" (the lines land before the
     // files, plan D5). h23 (plan D6): the roster is the 24; "===" only once all 24 register, else ">=", because H23-VOICE
-    // lands Deckard's and Ra'el's named lines before their hero files (24 lines for 22 heroes meanwhile). h21 (plan D6): the same with 22, because H21-VOICE
+    // lands Deckard's and Rai'el's named lines before their hero files (24 lines for 22 heroes meanwhile). h21 (plan D6): the same with 22, because H21-VOICE
     // lands Priscilla's and Master Dorkhai's named lines before their hero files (22 lines for 20 heroes meanwhile)
-    const ROSTER24 = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'sparrow', 'corelos', 'slate', 'buga',
-      'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'benedick', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael'];
-    if (ROSTER24.every(function (id) { return !!DD.getHero(id); })) {
+    // h25 (plan D6): no list of heroes (and no count) is pinned here any more. The roster is the registry: "===" once every
+    // hero file of the game manifest (js/data/heroes/<id>.js) has registered its hero AND no registered hero is still in
+    // PENDING_NAMED (a hero whose named line may land after his file); else ">=" (an isolated run loads only some hero files;
+    // a stub registers nothing; VOICE lands a new hero's named line before his file, plan D5). The h25 integrator empties
+    // PENDING_NAMED; hero 26 needs no edit here. (h25 integrator: emptied, Dave Prime has registered with his line.)
+    const PENDING_NAMED = [];
+    const fileIds = (window.DD_MANIFEST || []).map(function (p) { const m = /^js\/data\/heroes\/([a-z0-9_]+)\.js$/.exec(p); return m ? m[1] : null; }).filter(Boolean);
+    if (fileIds.length && fileIds.every(function (id) { return !!DD.getHero(id); }) &&
+      !realHeroIds().some(function (id) { return PENDING_NAMED.indexOf(id) >= 0; })) {
       t.eq(def.barks.named.length, realHeroIds().length, def.barks.named.length + ' named lines for the ' + realHeroIds().length + ' registered heroes: one each, none spare');
     } else {
       t.ok(def.barks.named.length >= realHeroIds().length, def.barks.named.length + ' named lines for ' + realHeroIds().length + ' registered heroes (one each at least; isolated run)');
@@ -251,12 +262,18 @@
       t.ok(/Zarathor/.test(B().namedBark(sv(), S())), 'with Zarathor in the party: his named line');
     }
     // h23 review: the real names play (the apostrophe is one word for the party filter) and only for their own hero
-    [['deckard', /Deckard/], ['rael', /Ra'el/]].forEach(function (p) {
+    [['deckard', /Deckard/], ['rael', /Rai'el/]].forEach(function (p) {
       if (!DD.getHero(p[0])) return;
       startFight('named23' + p[0] + t.seed, { ids: [p[0], 'test_knight', 'test_mage', 'test_rogue'] });
       const said = B().namedBark(sv(), S());
       t.ok(p[1].test(said), 'with ' + p[0] + ' in the party: his named line plays (got "' + said + '")');
     });
+    // h25: Dave Prime's line plays with him (once his file registers him)
+    if (DD.getHero('daveprime')) {
+      startFight('named25' + t.seed, { ids: ['daveprime', 'test_knight', 'test_mage', 'test_rogue'] });
+      const said = B().namedBark(sv(), S());
+      t.ok(/\bDave\b/.test(said), 'with daveprime in the party: his named line plays (got "' + said + '")');
+    }
   });
 
   // ---- the cheat budget -------------------------------------------------------------------------------------------------

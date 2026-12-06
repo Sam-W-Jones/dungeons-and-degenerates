@@ -2363,3 +2363,28 @@ Findings from the `qa:biz` lens (`.tmp/h19/qa/biz/`), most severe first; both po
 - `engine: h19 QA-BIZ-8 — a signature whose name already ends in "!" or "?" is logged with one bang` (engine_tests.js).
 - `integration: h19 QA — Overclock's preview gives the robot "+2 AP" (3 with the Universal Remote) …` (integration.js:
   Biz's real Overclock on both robots, with and without the Remote, preview = reality; Spoodmarino!'s log line).
+
+## h25 QA fixes (Dec 6) — QA FIXER, core cluster (`docs/ARCHITECTURE.md`, `tests/docs_tests.js`)
+Findings from the h25 QA lenses routed to the core cluster; one, polish.
+- **SCR-5, fixed**: ARCHITECTURE §10.1 lacked the h25 layout debug params and §8.1 the `UI.scrollHint` line (LAYOUT's
+  request in `docs/notes/ui-v2.md` h25, passed on by the integrator, `h25-digest.md` §10). Reproduced: the only hits for
+  `psScroll`, `hallScroll` and `scrollHint` were the §1 ownership rows. Now:
+  - §8.1 lists `scrollHint(box, text?) → chip` (fade + chip, `--sb`, the update triggers, a repeat call re-measures,
+    null without a parent) and `debugPadHeroes()` (debug pages only; `zzpad0…` worst-case clones up to n, at most 16).
+  - §10.1 lists `padHeroes=<n>`, `psScroll=1`, `hallScroll=1` (an "h25 layout params" paragraph with the shot URLs), and
+    three older params the game reads that the section also missed: `tab=records|heroes|codex|blessings|history` (with
+    `screen=hall`; main.js), `start=<n>` (the sims' name for `act=`; main.js) and `gate=1` (the act-IV spoiler gate opened
+    in memory; main.js). The heading says the loader, renderer, audio, meta and screens read a few of them.
+  - No game file changed; nothing numeric moved (no sim needed).
+
+### Requests
+- **render-ui (`docs/notes/ui-v2.md`, h25 "Requests")** and **lead (`docs/notes/h25-digest.md` §10)**: the ARCHITECTURE
+  §10.1 / UI API request is done (h25 QA SCR-5); the line can be marked done.
+
+### Tests
+- `docs: ARCHITECTURE §10.1 lists every URL param the game page reads; §8.1 lists UI.scrollHint and UI.debugPadHeroes
+  (h25 SCR-5)` (docs_tests.js): scans every game file outside `js/data/` for `DD.params.<name>`, main.js for
+  `P.<name>` and the loader for `[?&]<name>=` (35 names today) and requires each in §10.1 as `` `name= ``; the three h25
+  params are read by the code; §10.1's `tab=` list equals hall.js's `TABS`; §8.1 names `scrollHint(box, text` and
+  `debugPadHeroes()`; both are functions on `DD.UI`. Before the doc fix: 12 failures (the six params, the h25 paragraph,
+  the tab list, both §8.1 lines); after: 50 ok. A new param a screen reads without a §10.1 line now fails this suite.

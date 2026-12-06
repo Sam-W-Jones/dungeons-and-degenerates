@@ -1002,3 +1002,42 @@ path reads these fields, so no balance number moves and no sim was run (the audi
 - `tests/ui_tests.js`: "ui: h19 SCR-2 … (real page)" (every card picture has the two intersected fades; a frameless
   portrait elsewhere keeps its one).
 - Full `bash tools/test.sh`: PASS, 0 "Error in" lines.
+
+## h25 QA fixes (render-ui cluster, Dec 6) — QA FIXER (Dave Prime, v3.6)
+
+### Fixed
+- **DP-QA-2 (minor): which Dave answers a call, and where it lands, before the click.** Davimoto, Draw! armed on a foe read
+  "Hits 1 foe for 13 · 💚 you heal 4": a Dave is summoned and dismissed inside one execute, and the dry run's `spawned`
+  (targeting.js `T.diff`) lists only units still standing, so neither the "✨ name" part nor the moved-landing mark could show
+  it. Now `previewAt` runs every preview inside `watchSummons` (the `watchBlasts` precedent): it wraps `DD.Act.summon` for the
+  synchronous dry run only (restored in a `finally`), notes each unit the run summons that is dead by its end (name, defId, tile,
+  the summoner's tile) as `p.hudFleeting`. Generic (no DavePrime check, no hero-file hook): any one-shot summon gets it, and the
+  tile IS the dry run's (so the HUD hint, the preview and the real call agree by construction; addendum §5.2). The hint adds
+  "✨ Davimoto appears behind Bonehead, then is gone" / "✨ Stepdave appears in front of …" / "beside …" (seen from the actor:
+  farther / nearer / as far as the aimed unit it lands next to; "next to you" for Davalanche!'s Daves; "N tiles away" else; a
+  "? " lead on an uncertain preview); `overlay.moves` gets `{ unitId: null, from: <summoner>, to: <landing>, glyph: '✨' }` and
+  the renderer draws the glyph over the mint landing diamond (the arrow is the Dave's dash from beside him). Nothing real is
+  summoned by a hover; no engine, AutoPlay or hero-file change; D17's one-shot guard untouched (the HUD only reads the copy).
+  The fixHint's `target.landing(ctx)` def hook was not needed (it would also have needed the content cluster's hero file).
+- The "No room for Davimoto next to that foe." refusals keep their existing ✖ hint (canTarget's words); no tile is marked there.
+
+### Public API (changed)
+- `overlay.moves[i].glyph` (optional, a string of at most 4 chars; junk ignored): drawn over that landing mark (renderer
+  `movesOf` / `drawMoves`). `F.landings` counts as before.
+- Preview objects in the HUD's memo carry `hudFleeting` ([{ name, defId, x, y, from }]) like `hudBlasts` / `hudGold` (HUD-internal).
+
+### Requests
+- **core (docs/ARCHITECTURE.md §7.2, the `moves: null` overlay line)**: add "an entry may carry `glyph` (≤ 4 chars, e.g. '✨': a
+  one-shot summon's tile) drawn over its landing mark". **§8.3 (the "Where a moved unit lands (QA-BIZ-2)" bullet)**: add "a unit
+  the action calls in and removes again (a one-shot summon, Dave Prime's Daves) is named in the hint, '✨ Davimoto appears behind X,
+  then is gone', and its tile marked with a ✨ (the HUD watches the dry run's `DD.Act.summon`)".
+
+### Tests
+- `tests/hud_tests.js`: "hud: h25 QA DP-QA-2 …" (a fixture pop-in skill: behind / in front of / beside, the ✨ mark on the tile
+  with the arrow from the summoner, nothing real summoned by the hover, `DD.Act.summon` restored, cancel clears the mark, a summon
+  that stays is "✨ name" only; with Dave Prime registered: Stepdave, No! and Davimoto, Draw! name their Dave and mark
+  `DD.DavePrime.landing`'s tile, and the real calls then land on exactly the marked tiles, both Daves gone).
+- `tests/render_tests.js`: "render: h25 QA DP-QA-2 …" (the ✨ glyph is drawn on the landing tile at yaw 0 / 200; junk glyphs
+  draw nothing more).
+- Shot: `.tmp/h25/qafix-render/hud_draw2_after.png` (the QA probe's draw2 state: the mint diamond behind the grunt with the ✨
+  and the arrow from Dave Prime; the hint line).

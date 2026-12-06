@@ -7,6 +7,8 @@
  * pronoun sweep across every act-4 text, four-act campaigns, determinism of cosmetic pools and the sim's shapeshift rule.
  * h19 (plan .tmp/h19/plan.md §2.3): Rasma, Biz and Phat Gus in the roster and the pronoun sweep (Biz's constructs "it"),
  * the sim keeping their keystones, determinism with Biz's robots and Phat Gus's whispers, and the cross-new-hero combos.
+ * h25 (plan .tmp/h25/plan.md §2.3): Dave Prime in the roster and the sweep (his Daves "it", "Dave" as his name word), the
+ * fifth determinism party, and his one-shot Daves beside the Blessings, jobs, errands and listeners they touch.
  * Suites that need the full roster skip themselves in isolated runs (&isolate=...).
  */
 (function () {
@@ -24,14 +26,24 @@
   // registered: Benedick, the 17th (he, the user, Nov 12); h19: Rasma, Biz and Phat Gus, the 18th-20th (all he/him, the
   // user, Nov 18), added once all three registered (an unregistered id here skips the whole cross-content suite); h21:
   // Priscilla (she/her) and Master Dorkhai (he/him), the 21st and 22nd (the user, Nov 19), added once both registered;
-  // h23: Deckard and Ra'el (both he/him, the user, Nov 28-29), the 23rd and 24th, added once both registered
+  // h23: Deckard and Rai'el (both he/him, the user, Nov 28-29), the 23rd and 24th, added once both registered; h25: Dave
+  // Prime (he/him, the user, Dec 4), the 25th, added last once registered (his Davimoto and Stepdave are "it": CONSTRUCTS)
   const ALL = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'sparrow', 'corelos', 'slate', 'buga',
-    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'benedick', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael'];
+    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'benedick', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael',
+    'daveprime'];
+  // h25 (plan D7): the pronoun sweep names each hero by "id + the last word of the name"; a hero whose everyday name is
+  // another word gets it here, additively (Dave Prime is "Dave" in most lines). Never a rebuild from the engine's name
+  // words: that would add Professor, Mayor, Phat and Master ("Master" also matches the Dungeon Master)
+  const EXTRA_WORDS = { daveprime: ['Dave'] };
   // h21 (plan D6, D8): Priscilla is she/her (the user, Nov 19); keyed, so harmless before she registers
   const SHE = { ellaria: 1, sparrow: 1, kiri: 1, priscilla: 1 };
   // h19 (plan D8): Biz's two constructs have no stated pronoun ("it" or none, never he / she, the user, Nov 18)
-  // h23 (plan D6, D8): Ra'el's flaming orb is a construct too ("it"); keyed, so harmless before he registers
-  const CONSTRUCTS = { biz: ['biz_hjalmarino', 'biz_spooder'], rael: ['rae_orb_summon'] };
+  // h23 (plan D6, D8): Rai'el's flaming orb is a construct too ("it"); keyed, so harmless before he registers
+  // h25 (plan D6, D17): Dave Prime's one-shot Daves are constructs too ("it"); keyed, so harmless before he registers
+  const CONSTRUCTS = { biz: ['biz_hjalmarino', 'biz_spooder'], rael: ['rae_orb_summon'], daveprime: ['dav_davimoto', 'dav_stepdave'] };
+  // h25 (plan D6): each construct's own-skill floor (default 2: Biz's robots). Rai'el's orb has ONE skill by design (Scorch);
+  // one-shot Daves have no skills of their own: Dave Prime's skill strikes
+  const CONSTRUCT_MIN_SKILLS = { rael: 1, daveprime: 0 };
   function fullRoster() { return ALL.every(function (id) { return !!DD.getHero(id); }); }
 
   // ---- cross-content consistency ---------------------------------------------------------------------------------
@@ -51,7 +63,7 @@
     t.ok(REAL.length >= ALL.length && ALL.every(function (id) { return REAL.indexOf(id) >= 0; }), REAL.length + ' real heroes in the registry, every hero of the pronoun list among them');
     const unlisted = REAL.filter(function (id) { return ALL.indexOf(id) < 0; });
     if (unlisted.length) t.log('registered heroes not yet in the pronoun list ALL (integrator): ' + unlisted.join(', '));
-    t.log(REAL.length + ' heroes in the registry (24 with the full h23 content): ' + REAL.join(', '));
+    t.log(REAL.length + ' heroes in the registry (' + ALL.length + ' with the full h25 content): ' + REAL.join(', '));
     vals(DD.defs.items).forEach(function (it) { if (it.hero) t.ok(!!DD.getHero(it.hero), it.id + ': hero item names an existing hero'); });
     const encs = vals(DD.defs.encounters).filter(function (e) { return !isTest(e.id); });
     ['grimble', 'rat_king', 'lichtenstein', 'dr_iris', 'dungeon_master'].forEach(function (b) {
@@ -137,9 +149,11 @@
     // have registered, so the list is empty again (a future hero's id goes here while his event lands first)
     // h21 (plan D5 / D6): H21-VOICE lands Priscilla's and Master Dorkhai's events before their hero files; the h21
     // integrator emptied this list once both had registered
-    // h23 (plan D5 / D6): H23-VOICE lands Deckard's and Ra'el's events before their hero files; the h23 integrator empties this
+    // h23 (plan D5 / D6): H23-VOICE lands Deckard's and Rai'el's events before their hero files; the h23 integrator empties this
     // list once both have registered
     // (emptied: both are registered)
+    // h25 (plan D5 / D6): H25-VOICE lands Dave Prime's event (ev_dav_gloomy_crypt) before his hero file; the h25 integrator
+    // empties this list once he has registered (emptied: he is registered)
     const PENDING_HEROES = [];
     evs.forEach(function (e) {
       if (!e.hero) return;
@@ -149,11 +163,21 @@
     // pronouns (the user's own campaign characters): in every hero's text (barks, blurb, skills, hero items) and the
     // narration, a sentence that names exactly one hero uses that hero's pronouns; a hero's own skill / item text that
     // names nobody refers to its owner
-    const named = [];
+    const named = [], wordsBefore = [], wordsAfter = [];
     ALL.forEach(function (id) {
       const nm = DD.getHero(id).name.split(/\s+/);
-      named.push({ id: id, re: new RegExp('\\b(' + id.charAt(0).toUpperCase() + id.slice(1) + '|' + nm[nm.length - 1] + ')\\b') });
+      const base = [id.charAt(0).toUpperCase() + id.slice(1), nm[nm.length - 1]];
+      // h25 (plan D7): EXTRA_WORDS adds, never replaces (Dave Prime: Daveprime|Prime|Dave)
+      const words = base.concat((EXTRA_WORDS[id] || []).filter(function (w) { return base.indexOf(w) < 0; }));
+      wordsBefore.push(id + '=' + base.join('|'));
+      wordsAfter.push(id + '=' + words.join('|'));
+      named.push({ id: id, re: new RegExp('\\b(' + words.join('|') + ')\\b') });
     });
+    const changed = wordsAfter.filter(function (w, i) { return w !== wordsBefore[i]; });
+    t.eq(changed.join(' ; '), Object.keys(EXTRA_WORDS).filter(function (id) { return ALL.indexOf(id) >= 0; }).map(function (id) { return wordsAfter[ALL.indexOf(id)]; }).join(' ; '),
+      'the sweep\'s name words: only the EXTRA_WORDS heroes changed (' + changed.join(' ; ') + ')');
+    t.log('sweep name words before (id + last word): ' + wordsBefore.join(', '));
+    t.log('sweep name words after (+ EXTRA_WORDS): ' + wordsAfter.join(', '));
     const strings = [];
     function walkStr(o, owner, path, depth) {
       if (o === null || o === undefined || depth > 6) return;
@@ -174,11 +198,22 @@
     // h21: the pools that live outside the barks (both sides of the Hjalmar exchanges; her master's notes and the
     // goblin-foe lines): a sentence naming exactly one hero keeps that hero's pronouns (no owner: nameless lines skip)
     if (DD.Dorkhai && DD.Dorkhai.HJ) walkStr(DD.Dorkhai.HJ, null, 'DD.Dorkhai.HJ', 0);
-    // h23: Ra'el's side of the Pebbles pair (a sentence naming both heroes is skipped by the sweep: hand-read); Deckard's
+    // h23: Rai'el's side of the Pebbles pair (a sentence naming both heroes is skipped by the sweep: hand-read); Deckard's
     // custom pools (doubt, hush, deal, charm ...) live in his barks, which are walked above
     if (DD.Rael && DD.Rael.PEB) walkStr(DD.Rael.PEB, null, 'DD.Rael.PEB', 0);
     if (DD.Priscilla) walkStr({ replies: DD.Priscilla.REPLIES, early: DD.Priscilla.EARLY, fails: DD.Priscilla.FAILS, ps: DD.Priscilla.PS,
       blank: DD.Priscilla.BLANK_NOTE, goblins: DD.Priscilla.GOBLIN_LINES, grimble: DD.Priscilla.GRIMBLE_LINE, bosses: DD.Priscilla.BOSS_NOTES }, null, 'DD.Priscilla', 0);
+    // h25 (plan §2.3): both sides of the skeleton-foe exchanges (the foe's line and Dave Prime's reply; nameless lines skip),
+    // and his literal log lines (they live in code, not in a pool)
+    if (DD.DavePrime && DD.DavePrime.SKEL) walkStr(DD.DavePrime.SKEL, null, 'DD.DavePrime.SKEL', 0);
+    if (DD.getHero('daveprime')) {
+      walkStr(['Davimoto sheathes the blade and walks away.', 'Stepdave falls apart, apologetically.', 'Davimoto and Stepdave hug Dave Prime on the way out.',
+        'Dave Prime messages the Daves. Everyone replies with a thumbs-up.', 'Dave Prime high-fives everyone. Twice.'], 'daveprime', 'daveprime.log', 0);
+      vals(DD.defs.summons).filter(function (sd) { return CONSTRUCTS.daveprime.indexOf(sd.id) >= 0; }).forEach(function (sd) { walkStr({ desc: sd.desc }, null, sd.id, 0); });
+      ['dav_beaming', 'dav_huddled'].forEach(function (id) { const sd = DD.getStatus(id); if (sd) walkStr({ desc: typeof sd.desc === 'function' ? sd.desc({ stacks: 2, data: {} }) : sd.desc }, 'daveprime', id, 0); });
+      const pas = DD.getHero('daveprime').passive;
+      walkStr({ name: pas.name, desc: pas.desc, milk: typeof pas.liveDesc === 'function' ? pas.liveDesc({ items: ['dav_milk'] }) : '' }, 'daveprime', 'daveprime.passive', 0);
+    }
     const HE =/\b(he|him|his|himself)\b/i, SHE_RE = /\b(she|her|hers|herself)\b/i;
     let checked = 0;
     strings.forEach(function (x) {
@@ -191,6 +226,18 @@
       });
     });
     t.ok(checked > 300, 'pronoun sweep saw the heroes\' text (' + checked + ' sentences)');
+    // h25 (plan D8): a sentence that names Davimoto or Stepdave carries no he / him / his / she / her at all, wherever it is
+    // (the sweep above would read it as about Dave Prime and pass a "his"); every such sentence is listed for the hand read
+    const DAVES = /\b(Davimoto|Stepdave)\b/, GENDER_ANY = /\b(he|him|his|himself|she|her|hers|herself)\b/i;
+    const daveSents = [];
+    strings.forEach(function (x) {
+      String(x.s).split(/(?<=[.!?…])\s+|\n/).forEach(function (sent) { if (DAVES.test(sent)) daveSents.push({ path: x.path, s: sent }); });
+    });
+    if (DD.getHero('daveprime')) {
+      t.ok(daveSents.length >= 20, 'D8: ' + daveSents.length + ' sentences name Davimoto or Stepdave');
+      daveSents.forEach(function (x) { t.ok(!GENDER_ANY.test(x.s), 'D8 ' + x.path + ': no gendered pronoun beside a Dave in "' + x.s.slice(0, 120) + '"'); });
+      t.log('D8 hand read (' + daveSents.length + ' sentences naming a Dave): ' + daveSents.map(function (x) { return x.s; }).join(' || '));
+    }
     // h19 (plan D8): the constructs' OWN texts carry no gendered pronoun at all: the summon defs (name, names, desc, barks)
     // and their skills (name, flavor, the desc at levels 1-3). A sentence of their owner's text or the narration that
     // names a construct keeps the owner rule above (Biz he/him: his passive's "who act on his turn" is about Biz)
@@ -211,8 +258,10 @@
         (sd.names || []).forEach(function (n, i) { add(n, sid + '.names[' + i + ']'); });
         add(typeof sd.desc === 'function' ? sd.desc(null) : sd.desc, sid + '.desc');
         Object.keys(sd.barks || {}).forEach(function (k) { [].concat(sd.barks[k] || []).forEach(function (b, i) { add(b, sid + '.barks.' + k + '[' + i + ']'); }); });
-        // h23: Ra'el's orb has ONE skill by design (Scorch); Biz's two robots have at least two
-        t.ok((sd.skills || []).length >= (owner === 'rael' ? 1 : 2), sid + ': its own skills (' + (sd.skills || []).join(', ') + ')');
+        // h23: Rai'el's orb has ONE skill by design (Scorch); Biz's two robots have at least two. h25: the floor is the
+        // CONSTRUCT_MIN_SKILLS map (default 2); one-shot Daves have no skills of their own: Dave Prime's skill strikes
+        const floor = CONSTRUCT_MIN_SKILLS[owner] !== undefined ? CONSTRUCT_MIN_SKILLS[owner] : 2;
+        t.ok((sd.skills || []).length >= floor, sid + ': its own skills, at least ' + floor + ' (' + ((sd.skills || []).join(', ') || 'none') + ')');
         (sd.skills || []).forEach(function (kid) {
           const sk = DD.getSkill(kid);
           if (!t.ok(!!sk, sid + ': its skill ' + kid + ' is registered')) return;
@@ -1024,11 +1073,17 @@
       { tag: 'h19', seed: 'int-determinism-h19', party: fill(['biz', 'gus', 'hjalmar', 'josiah']) }];
     const H21 = !!(DD.getHero('priscilla') && DD.getHero('dorkhai') && DD.Priscilla && DD.Dorkhai);
     if (H21) PARTIES.push({ tag: 'h21', seed: 'int-determinism-h21', party: fill(['priscilla', 'dorkhai', 'hjalmar', 'betty']) });
-    // h23 (plan §2.3): the fourth party, Deckard, Ra'el, Pebbles and Betty (the form, the doubt barks, the orb and its Wildfire,
+    // h23 (plan §2.3): the fourth party, Deckard, Rai'el, Pebbles and Betty (the form, the doubt barks, the orb and its Wildfire,
     // the Pebbles exchanges), each fight played twice with every cosmetic pool they draw from grown: the Pebbles pool
     // (DD.Rael.PEB), both heroes' barks (the moment lines are barks), the orb's. Their own kits draw nothing on state.rng
     const H23 = !!(DD.getHero('deckard') && DD.getHero('rael') && DD.getHero('pebbles') && DD.Deckard && DD.Rael && DD.Rael.PEB);
     if (H23) PARTIES.push({ tag: 'h23', seed: 'int-determinism-h23', party: fill(['deckard', 'rael', 'pebbles', 'betty']) });
+    // h25 (plan §2.3): the fifth party, Dave Prime, Slate, Kiri and Josiah (both one-shot calls, Beaming, Bring It In, the
+    // Daves' spawn / strike / leave barks), each fight played twice with his barks, both summons' barks and both sides of every
+    // skeleton-foe exchange (DD.DavePrime.SKEL) grown; his kit draws nothing on state.rng. The skeleton exchange's home is a
+    // classic act-2 fight with Skeleton Interns (a2_unpaid_internship), played twice the same way
+    const H25 = !!(DD.getHero('daveprime') && DD.DavePrime && DD.DavePrime.SKEL);
+    if (H25) PARTIES.push({ tag: 'h25', seed: 'int-determinism-h25', party: fill(['daveprime', 'slate', 'kiri', 'josiah']) });
     const lane = act4Encounters().filter(function (e) { return e.gauntlet && e.gauntlet.lane === 'goats'; }).length ? 'goats' : (act4Encounters().filter(function (e) { return e.gauntlet; })[0] || { gauntlet: {} }).gauntlet.lane;
     let party = PARTIES[0].party, runSeed = PARTIES[0].seed;
     let lastLog = null;
@@ -1072,6 +1127,7 @@
       if (DD.Biz) deep(DD.Biz.TIN_LINES, 0);
       if (DD.Goats) deep(DD.Goats, 0);
       if (DD.Rael) deep(DD.Rael.PEB, 0);
+      if (DD.DavePrime) deep(DD.DavePrime.SKEL, 0);
       // a literal cosmetic log line outside any pool (dorkhai.js: 30% on DD.rng with the Admin Fee)
       out.push('The guild keeps ten percent. Of the glory.');
       return out;
@@ -1119,10 +1175,13 @@
         bots: cs.units.filter(function (u) { return u.kind === 'summon' && CONSTRUCTS.biz.indexOf(u.defId) >= 0; }).length,
       };
       if (party.indexOf('priscilla') >= 0 || party.indexOf('dorkhai') >= 0) { out.errand = errand; out.quests = questPrint(cs); }
+      // h25: his real-fight kit counters (calls, doubles, Bring It In, lingered) must not move with the cosmetic pools
+      if (party.indexOf('daveprime') >= 0 && DD.DavePrime) out.dav = JSON.stringify(DD.DavePrime.stats(cs));
       return out;
     }
-    /** h21: a classic act-1 goblin fight (the goblin-foe gag's home) from a real encounter, AutoPlay to the end. */
-    function playClassic(encId, seed) {
+    /** h21: a classic act-1 goblin fight (the goblin-foe gag's home) from a real encounter, AutoPlay to the end. h25: `gagLines`
+     *  (optional) are the foe lines to count instead of her goblin lines (his skeleton-foe exchange). */
+    function playClassic(encId, seed, gagLines) {
       const enc = DD.getEncounter(encId);
       if (!enc || !DD.Encounter) return null;
       const rhs = party.map(function (id) {
@@ -1139,13 +1198,15 @@
       try { r = DD.AutoPlay.runBattle(30); } finally { DD.Act.bark = bark0; }
       if (DD.FX.flush) DD.FX.flush();
       lastLog = maskedLog(cs);
-      const goblinLines = (DD.Priscilla.GOBLIN_LINES || []).concat([DD.Priscilla.GRIMBLE_LINE]);
-      return {
+      const goblinLines = gagLines || (DD.Priscilla.GOBLIN_LINES || []).concat([DD.Priscilla.GRIMBLE_LINE]);
+      const out = {
         enc: encId, result: (r && r.result) || cs.result || 'open', round: cs.round, rng: cs.rng.getState(), hype: cs.hype,
         units: cs.units.map(function (u) { return [u.defId, u.hp, u.x, u.y, !!u.dead, !!u.downed].join(':'); }).join(' '),
         errand: errand, quests: questPrint(cs),
-        gag: barks.filter(function (l) { return goblinLines.indexOf(l) >= 0 || /extra goblin line/.test(l); }).length,
+        gag: barks.filter(function (l) { return goblinLines.indexOf(l) >= 0 || /extra (goblin|skeleton) line/.test(l); }).length,
       };
+      if (party.indexOf('daveprime') >= 0 && DD.DavePrime) out.dav = JSON.stringify(DD.DavePrime.stats(cs));
+      return out;
     }
     /** Push a line onto an array pool; the undo pops it. */
     function grow(arr, line, added) {
@@ -1179,13 +1240,28 @@
         grow(DD.Dorkhai.HJ[k], [['D', 'An extra exchange line, Hjalmar.'], ['H', 'An extra exchange reply!']], added);
       });
     }
-    /** h23: the party's barks (Deckard's and Ra'el's moment lines are barks), the summons' (the orb), every Pebbles exchange. */
+    /** h23: the party's barks (Deckard's and Rai'el's moment lines are barks), the summons' (the orb), every Pebbles exchange. */
     function growH23(added) {
       party.forEach(function (id) { const h = DD.getHero(id); Object.keys(h.barks || {}).forEach(function (k) { grow(h.barks[k], 'An extra hero bark (' + k + ').', added); }); });
       vals(DD.defs.summons).forEach(function (sd) { Object.keys(sd.barks || {}).forEach(function (k) { grow(sd.barks[k], 'An extra beep (' + k + ').', added); }); });
       Object.keys(DD.Rael.PEB).forEach(function (k) {
         grow(DD.Rael.PEB[k], [['R', 'An extra line from the master of the house.'], ['P', 'An extra bark from the dog!']], added);
       });
+    }
+    /** h25: the party's barks (his draw / trip / hug / huddle ... lines are barks), the summons' (both Daves), and both sides of
+     *  every skeleton-foe exchange (DD.DavePrime.SKEL). */
+    function growH25(added) {
+      party.forEach(function (id) { const h = DD.getHero(id); Object.keys(h.barks || {}).forEach(function (k) { grow(h.barks[k], 'An extra hero bark (' + k + ').', added); }); });
+      vals(DD.defs.summons).forEach(function (sd) { Object.keys(sd.barks || {}).forEach(function (k) { grow(sd.barks[k], 'An extra beep (' + k + ').', added); }); });
+      Object.keys(DD.DavePrime.SKEL).forEach(function (k) {
+        grow(DD.DavePrime.SKEL[k], [['F', 'An extra skeleton line, for the determinism check.'], ['D', 'An extra Dave line! Hi!']], added);
+      });
+    }
+    /** h25: the foe side of the skeleton-foe exchanges (counted as the gag in the classic fight). */
+    function skelFoeLines() {
+      const out = [];
+      Object.keys(DD.DavePrime.SKEL).forEach(function (k) { DD.DavePrime.SKEL[k].forEach(function (pair) { pair.forEach(function (l) { if (l[0] === 'F') out.push(l[1]); }); }); });
+      return out;
     }
     FRAGS = collectFrags();
     // Dec 4: a mechanics line keeps its place whatever quip it drew (the flake: a quip holding a pool fragment hid the line)
@@ -1221,9 +1297,10 @@
           }
           if (P.tag === 'h21') growH21(added);
           if (P.tag === 'h23') growH23(added);
+          if (P.tag === 'h25') growH25(added);
           const logA = lastLog;
           let b = null;
-          if (P.tag === 'h21' || P.tag === 'h23') DD.rng.setState(cos0);
+          if (P.tag === 'h21' || P.tag === 'h23' || P.tag === 'h25') DD.rng.setState(cos0);
           try { b = play(); } finally { added.forEach(function (undo) { undo(); }); }
           t.ok(added.length > 50, label + ': ' + added.length + ' cosmetic pools got an extra line (' + (added.length - before) + ' of them the party\'s, the summons\' and the h19 / h21 pools)');
           t.eq(JSON.stringify(b), JSON.stringify(a), label + ': the same fight, bit for bit: the result, round, combat RNG state, Hype, every unit\'s HP and tile, the cheats' + (a.quests !== undefined ? ', her drawn errand and every quest record' : ''));
@@ -1253,8 +1330,33 @@
           }
           if (P.tag === 'h23') {
             sameLog(t, lastLog, logA, label + ': the same log, line for line (' + logA.length + ' mechanics lines; cosmetic lines left out)');
-            t.ok(party.indexOf('deckard') >= 0 && party.indexOf('rael') >= 0 && party.indexOf('pebbles') >= 0, label + ': premise: Deckard, Ra\'el and Pebbles are all in it');
+            t.ok(party.indexOf('deckard') >= 0 && party.indexOf('rael') >= 0 && party.indexOf('pebbles') >= 0, label + ': premise: Deckard, Rai\'el and Pebbles are all in it');
             t.log(label + ': ' + a.enc + ' ' + a.result + ' in round ' + a.round + ' · ' + a.units);
+          }
+          if (P.tag === 'h25') {
+            sameLog(t, lastLog, logA, label + ': the same log, line for line (' + logA.length + ' mechanics lines; cosmetic lines left out)');
+            const kit = JSON.parse(a.dav || 'null') || {};
+            t.ok(party[0] === 'daveprime' && (kit.draws || 0) + (kit.trips || 0) > 0, label + ': premise: Dave Prime called a Dave in it (' + (kit.draws || 0) + ' Davimoto, ' + (kit.trips || 0) + ' Stepdave)');
+            t.eq(kit.lingered || 0, 0, label + ': no Dave lingered');
+            t.log(label + ': ' + a.enc + ' ' + a.result + ' in round ' + a.round + ' · kit ' + a.dav);
+            // the skeleton exchange's home: a classic act-2 fight with Skeleton Interns, the same two plays
+            const classic = function () { return playClassic('a2_unpaid_internship', 25025, skelFoeLines()); };
+            const cos1 = DD.rng.getState();
+            const ca = classic();
+            if (t.ok(!!ca, label + ' · a2_unpaid_internship: premise: fought (' + (ca && ca.result) + ' in round ' + (ca && ca.round) + ')')) {
+              const clogA = lastLog;
+              const more = [];
+              growH25(more);
+              let cb = null;
+              DD.rng.setState(cos1);
+              try { cb = classic(); } finally { more.forEach(function (undo) { undo(); }); }
+              const gags = [ca.gag, cb && cb.gag];
+              delete ca.gag;
+              if (cb) delete cb.gag;
+              t.eq(JSON.stringify(cb), JSON.stringify(ca), label + ' · a2_unpaid_internship: the same fight with ' + more.length + ' grown pools: result, round, RNG, Hype, units, his kit counters');
+              sameLog(t, lastLog, clogA, label + ' · a2_unpaid_internship: the same log, line for line (' + clogA.length + ' mechanics lines; cosmetic lines left out)');
+              t.log(label + ' · a2_unpaid_internship: ' + ca.result + ' in round ' + ca.round + ' · skeleton-foe lines barked ' + gags.join(' / ') + ' · kit ' + ca.dav);
+            }
           }
           if (P.tag === 'h19') {
             t.ok(party.indexOf('biz') < 0 || a.units.indexOf(CONSTRUCTS.biz[0]) >= 0 || a.units.indexOf(CONSTRUCTS.biz[1]) >= 0,
@@ -1314,7 +1416,7 @@
     // the protected set of the 17 shipped heroes (logged, not pinned): the forgetWarning rule adds none of theirs, since
     // today only Basanos's Transform and Benedick's shell carry a warning and both are tagged 'shapeshift'
     // h21: Priscilla and Master Dorkhai join the logged new kits (the "17" stay v3's seventeen)
-    const NEW = ['rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael'];
+    const NEW = ['rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael', 'daveprime'];
     const shipped = ALL.filter(function (id) { return NEW.indexOf(id) < 0 && !!DD.getHero(id); });
     const byTag = [], byWarn = [], added = [];
     shipped.forEach(function (hid) {
@@ -1381,7 +1483,8 @@
         ' · "' + String(DD.resolve(DD.getSkill(JOBS[0]).forgetWarning, null, { skills: [{ id: JOBS[0] }] }, '')) + '"');
     }
     // h23 integrator (plan §2.3): LOGGED, never pinned: Drop the Smile's and Flaming Orb's forgetWarning (a string each, so a lone socket keeps them)
-    [['deckard', 'dec_drop_smile'], ['rael', 'rae_orb']].forEach(function (p) {
+    // h25 integrator (plan §2.3): the same for Dave Prime's two calls (each carries a string forgetWarning)
+    [['deckard', 'dec_drop_smile'], ['rael', 'rae_orb'], ['daveprime', 'dav_draw'], ['daveprime', 'dav_trip']].forEach(function (p) {
       const sd = DD.getSkill(p[1]);
       if (!DD.getHero(p[0]) || !sd) { t.log(p[0] + ': not registered (isolated run): ' + p[1] + ' twin skipped'); return; }
       const rh = { id: p[0], level: 1, skills: [{ id: p[1], level: 1 }] };
@@ -1780,7 +1883,7 @@
   });
 })();
 
-// h23 (plan .tmp/h23/plan.md §2.3, D19): Deckard and Ra'el beside the cast their interplay rules name: Pebbles (lines only, no
+// h23 (plan .tmp/h23/plan.md §2.3, D19): Deckard and Rai'el beside the cast their interplay rules name: Pebbles (lines only, no
 // bonus), Master Dorkhai (jobs and Guild Seals), Priscilla (errands) and each other. Real kits; each scenario is its own
 // sandbox and skips when a file it needs is not loaded (isolated runs). Nothing here pins a number the hero suites own.
 (function () {
@@ -1875,8 +1978,8 @@
     return m;
   }
 
-  // ---- Ra'el and Pebbles: lines only ----------------------------------------------------------------------------------
-  T.suite('integration: h23 - Ra\'el with Pebbles: the pair\'s lines play only with both of them, and every number is the same with a stand-in fire ally', function (t) {
+  // ---- Rai'el and Pebbles: lines only ----------------------------------------------------------------------------------
+  T.suite('integration: h23 - Rai\'el with Pebbles: the pair\'s lines play only with both of them, and every number is the same with a stand-in fire ally', function (t) {
     if (!ready(t, ['pebbles', 'test_mage'])) return;
     const lines = pebLines();
     t.ok(Object.keys(lines).length >= 30, 'premise: the pair has its pool (' + Object.keys(lines).length + ' lines)');
@@ -1918,8 +2021,8 @@
     t.eq(after.filter(function (x) { return lines[x.slice(x.indexOf(':') + 1)] === 'orb'; }).join(' | '), '', 'and with Pebbles down the orb exchange stays silent');
   });
 
-  // ---- Master Dorkhai's jobs on Ra'el --------------------------------------------------------------------------------
-  T.suite('integration: h23 - A Day\'s Work on Ra\'el counts the orb\'s damage for him; a Guild Seal adds +1 to his own hits and never to the orb\'s', function (t) {
+  // ---- Master Dorkhai's jobs on Rai'el --------------------------------------------------------------------------------
+  T.suite('integration: h23 - A Day\'s Work on Rai\'el counts the orb\'s damage for him; a Guild Seal adds +1 to his own hits and never to the orb\'s', function (t) {
     if (!ready(t) || !questsReady(t)) return;
     const s = fight({ seed: 'int-h23-work', order: ['dorkhai', 'rael'], heroes: [{ id: 'dorkhai', x: 2, y: 5 }, { id: 'rael', x: 3, y: 4 }],
       enemies: [{ id: 'test_grunt', x: 6, y: 4, hpMult: 12 }, { id: 'test_grunt', x: 6, y: 5, hpMult: 12 }, { id: 'test_grunt', x: 10, y: 8 }] });
@@ -1927,12 +2030,12 @@
     if (!t.ok(!!(d && r) && DD.Combat.current() === d, 'premise: his turn first')) return;
     post(t, d, 'dor_days_work', r);
     const work = Q().list(s, { kind: 'dor_q_work' })[0];
-    t.ok(!!work && work.holder === r.id && work.status === 'open', 'A Day\'s Work posted on Ra\'el');
+    t.ok(!!work && work.holder === r.id && work.status === 'open', 'A Day\'s Work posted on Rai\'el');
     DD.Combat.giveTurnTo(r);
     cast(t, r, 'rae_orb', 1, { x: 5, y: 4 });
     const o = orbOf();
     if (!t.ok(!!o, 'premise: the orb is out')) return;
-    t.eq(Q().ownerOf(o, s), r, 'the quest piece folds the orb into Ra\'el');
+    t.eq(Q().ownerOf(o, s), r, 'the quest piece folds the orb into Rai\'el');
     o.ap = 2;
     const have0 = work.have, f1 = foes()[0], f2 = foes()[1];
     const d1 = lost(f1, function () { cast(t, o, 'rae_scorch', 1, o, 'the orb Scorches'); });
@@ -1940,17 +2043,17 @@
     // the live numbers (the Dec 2 tune moved Scorch I 3 -> 5 and Strike a Match 4 -> 3): read, never pinned
     const SC = DD.skillLevel(DD.getSkill('rae_scorch'), 1).dmg, MATCH = DD.skillLevel(DD.getSkill('rae_basic'), 1);
     t.eq(d1, SC, 'the orb\'s Scorch deals ' + SC + ' (Scorch I) to a foe');
-    t.eq(work.have - have0, d1 + d2, 'the job counts the orb\'s damage for Ra\'el (' + (work.have - have0) + ' = ' + d1 + ' + ' + d2 + ')');
-    // a seal on Ra'el: his own hit +1 a seal, the orb's Scorch (next turn) unchanged. Since Scorch I is 5 the two Scorches
+    t.eq(work.have - have0, d1 + d2, 'the job counts the orb\'s damage for Rai\'el (' + (work.have - have0) + ' = ' + d1 + ' + ' + d2 + ')');
+    // a seal on Rai'el: his own hit +1 a seal, the orb's Scorch (next turn) unchanged. Since Scorch I is 5 the two Scorches
     // finish the job (8), which already paid him a seal: read his seals rather than assume one
     A().addStatus(r, 'dor_seal', { stacks: 1 }, d);
     const seals = DD.Dorkhai.sealsOf(r);
-    t.ok(seals >= 1, 'premise: Ra\'el holds ' + seals + ' Guild Seal(s) (the job ' + work.status + ')');
+    t.ok(seals >= 1, 'premise: Rai\'el holds ' + seals + ' Guild Seal(s) (the job ' + work.status + ')');
     const base = lost(f1, function () { cast(t, r, 'rae_basic', 1, f1, 'Strike a Match with a seal'); });
     t.eq(base, MATCH.dmg + seals, 'his own hit: ' + MATCH.dmg + ' + ' + seals + ' for the seal(s)');
-    t.ok(backTo(r), 'back to Ra\'el');
-    const sealed = lost(f2, function () { cast(t, o, 'rae_scorch', 1, o, 'the orb Scorches with a seal on Ra\'el'); });
-    t.eq(sealed, SC, 'the orb\'s Scorch with a seal on Ra\'el: still ' + SC + ' (the seal is on the hero, never on the orb)');
+    t.ok(backTo(r), 'back to Rai\'el');
+    const sealed = lost(f2, function () { cast(t, o, 'rae_scorch', 1, o, 'the orb Scorches with a seal on Rai\'el'); });
+    t.eq(sealed, SC, 'the orb\'s Scorch with a seal on Rai\'el: still ' + SC + ' (the seal is on the hero, never on the orb)');
     t.eq(DD.Dorkhai.sealsOf(o), 0, 'the orb holds no seal');
   });
 
@@ -1990,7 +2093,7 @@
   });
 
   // ---- fear on a boss, a stun-immune foe, an immovable foe; Dread Dividend on anyone's kill ---------------------------------
-  T.suite('integration: h23 - Deckard\'s fear: a boss and an immovable foe stay put but hit him for half, a stun-immune foe is still Frightened and flees; a kill by Ra\'el pays Dread Dividend', function (t) {
+  T.suite('integration: h23 - Deckard\'s fear: a boss and an immovable foe stay put but hit him for half, a stun-immune foe is still Frightened and flees; a kill by Rai\'el pays Dread Dividend', function (t) {
     if (!ready(t)) return;
     fight({ seed: 'int-h23-fear', order: ['deckard', 'rael'], heroes: [{ id: 'deckard', x: 2, y: 4 }, { id: 'rael', x: 2, y: 6 }],
       enemies: [{ id: 'test_grunt', x: 5, y: 3, hpMult: 12 }, { id: 'test_grunt', x: 5, y: 4, hpMult: 12 }, { id: 'test_grunt', x: 5, y: 5, hpMult: 12 }, { id: 'test_grunt', x: 9, y: 9 }] });
@@ -2019,13 +2122,13 @@
     });
     k.hp = k.maxHp;
     t.eq(lost(k, function () { foeHit(g[3], k, 8); }), 8, 'a calm foe hits him for the full 8');
-    // Dread Dividend: a Frightened foe killed by RA'EL's hit heals Deckard (DIV, once a round), nobody else
+    // Dread Dividend: a Frightened foe killed by RAI'EL's hit heals Deckard (DIV, once a round), nobody else
     k.hp = 10;
     const f = g[2];
     f.hp = 1;
     fear(f, k);
     const got = lifts(function () { A().damage(r, f, 999, { cause: 'skill', skill: { id: 'rae_basic', name: 'Strike a Match', tags: ['fire'] } }); });
-    t.eq(got.join(','), 'lift:deckard>deckard +' + DIV, 'a kill by Ra\'el of a foe Deckard Frightened: Dread Dividend, +' + DIV + ', to him alone (' + got.join(', ') + ')');
+    t.eq(got.join(','), 'lift:deckard>deckard +' + DIV, 'a kill by Rai\'el of a foe Deckard Frightened: Dread Dividend, +' + DIV + ', to him alone (' + got.join(', ') + ')');
     t.eq(k.hp, 10 + DIV, 'Deckard 10 -> ' + (10 + DIV));
     // fleeing never kills: a Frightened foe at 1 HP flees and lives (no heal)
     const h = g[3];
@@ -2035,12 +2138,12 @@
   });
 
   // ---- Priscilla's errand with both ---------------------------------------------------------------------------------
-  T.suite('integration: h23 - Priscilla\'s errand: a Wildfire kill drops a specimen like any kill (Marshmallow Break pays Ra\'el once); a flight never kills, so no specimen from it', function (t) {
+  T.suite('integration: h23 - Priscilla\'s errand: a Wildfire kill drops a specimen like any kill (Marshmallow Break pays Rai\'el once); a flight never kills, so no specimen from it', function (t) {
     if (!ready(t, ['priscilla']) || !DD.Priscilla || !DD.Quests || DD.Quests.stub || !DD.getQuestKind('pri_q_corpses')) { t.skip('needs priscilla.js and the quest piece (isolated run)'); return; }
     const s = fight({ seed: 'int-h23-pri', order: ['rael', 'deckard', 'priscilla'], heroes: [{ id: 'rael', x: 2, y: 4 }, { id: 'deckard', x: 2, y: 6 }, { id: 'priscilla', x: 1, y: 8 }],
       enemies: [{ id: 'test_grunt', x: 6, y: 4 }, { id: 'test_grunt', x: 9, y: 8, hpMult: 6 }, { id: 'test_grunt', x: 9, y: 2, hpMult: 6 }] });
     const r = hero('rael'), k = hero('deckard'), p = hero('priscilla'), side = DD.Priscilla.recordOf(p, s);
-    if (!t.ok(!!(r && k && p && side) && DD.Combat.current() === r, 'premise: Ra\'el first, her errand drawn')) return;
+    if (!t.ok(!!(r && k && p && side) && DD.Combat.current() === r, 'premise: Rai\'el first, her errand drawn')) return;
     t.eq(side.kind, 'pri_q_corpses', 'her errand: Corpses');
     const f = foes()[0];
     f.hp = 1;
@@ -2052,7 +2155,7 @@
     });
     t.ok(f.dead, 'the foe burned to death (' + f.hp + ')');
     t.eq(specimens().length + (side.have - have0), n0 + 1, 'its death left one specimen for her (on the floor or bagged: ' + specimens().length + ' there, have ' + side.have + ')');
-    t.ok(got.every(function (x) { return x.indexOf('lift:rael>rael') === 0; }) && got.length <= 1, 'whatever healed, it was Ra\'el\'s Marshmallow Break on Ra\'el, once (' + got.join(', ') + ')');
+    t.ok(got.every(function (x) { return x.indexOf('lift:rael>rael') === 0; }) && got.length <= 1, 'whatever healed, it was Rai\'el\'s Marshmallow Break on Rai\'el, once (' + got.join(', ') + ')');
     t.log('Wildfire kill: lifts ' + (got.join(', ') || 'none') + '; specimens ' + specimens().length + ', her have ' + side.have + '/' + side.need);
     // a flight: a Frightened foe at 1 HP flees; nothing dies of it and nothing drops
     const g = foes()[0];
@@ -2068,8 +2171,8 @@
     t.eq(specimens().length + (side.have - have1), n1 + 1, 'and a specimen for her');
   });
 
-  // ---- Deckard and Ra'el together ------------------------------------------------------------------------------------------
-  T.suite('integration: h23 - Deckard and Ra\'el in one round, allies and the orb all around the blast: Fairy Lights on the orb\'s ring, both signatures, zero ally harm', function (t) {
+  // ---- Deckard and Rai'el together ------------------------------------------------------------------------------------------
+  T.suite('integration: h23 - Deckard and Rai\'el in one round, allies and the orb all around the blast: Fairy Lights on the orb\'s ring, both signatures, zero ally harm', function (t) {
     if (!ready(t, ['test_knight', 'test_cleric'])) return;
     const s = fight({ seed: 'int-h23-both', order: ['deckard', 'rael', 'test_knight', 'test_cleric'],
       heroes: [{ id: 'deckard', x: 3, y: 4 }, { id: 'rael', x: 4, y: 6 }, { id: 'test_knight', x: 5, y: 3 }, { id: 'test_cleric', x: 4, y: 5 }],
@@ -2098,7 +2201,7 @@
     cast(t, r, 'rae_signature', 1, r, 'Nature\'s Reset Button');
     t.eq(bystanders.map(mark).join(' | '), before.join(' | '), 'the knight, the cleric and the orb: not one HP, tile, Block or status changed (' + before.join(' | ') + ')');
     t.eq(k.hp, hpK, 'Deckard lost nothing (he is never afraid and pays nothing near foes)');
-    t.eq(r.hp, hpR, 'Ra\'el lost nothing');
+    t.eq(r.hp, hpR, 'Rai\'el lost nothing');
     t.ok(foes().filter(function (f) { return f.hp < f.maxHp; }).length >= 3, 'the foes were hit (' + foes().map(function (f) { return f.hp + '/' + f.maxHp; }).join(', ') + ')');
     t.ok(foes().some(function (f) { return has(f, 'dec_fear'); }) && foes().some(function (f) { return burn(f) > 0; }), 'fear on some, Burn on some');
     t.eq(DD.Deckard.stats(s).allyHarm + ',' + DD.Rael.stats(s).allyHarm, '0,0', 'the kit counters agree: allyHarm 0 and 0');
@@ -2130,7 +2233,7 @@
     A().addStatus(r, 'pri_gold_star', { turns: 2 }, p);
     const after = { k: descs(k, IDS.deckard), r: descs(r, IDS.rael) };
     t.eq(after.k.join('\n'), before.k.join('\n'), 'Deckard: every desc at every level reads the same with a job, two seals and a Gold Star on him (' + before.k.length + ' texts)');
-    t.eq(after.r.join('\n'), before.r.join('\n'), 'Ra\'el: the same (' + before.r.length + ' texts)');
+    t.eq(after.r.join('\n'), before.r.join('\n'), 'Rai\'el: the same (' + before.r.length + ' texts)');
     // previews equal the real hit with the seals on (the +1 per seal is in both)
     [[k, 'dec_basic', 1], [k, 'dec_glamour', 2], [r, 'rae_basic', 1], [r, 'rae_stick', 2]].forEach(function (row) {
       const u = row[0], f = foes()[0];
@@ -2143,5 +2246,364 @@
       const real = lost(f, function () { cast(t, u, row[1], row[2], f, row[1] + ' L' + row[2] + ' with seals'); });
       t.eq(predicted, real, row[1] + ' L' + row[2] + ': the preview (' + predicted + ') equals the real damage (' + real + ')');
     });
+  });
+})();
+
+// h25 (plan .tmp/h25/plan.md §2.3, D17, D19): Dave Prime beside the cast his calls touch. A Dave exists only inside the
+// skill that calls it and strikes as Dave Prime, so every reader of "his" damage, kills and summons must stay true: Proud
+// Pet Parent (made honest in his file), Revenge Arc and the death hooks (a Dave leaves, it never dies), Master Dorkhai's
+// jobs and Guild Seals, Priscilla's errands, Buga's and Betty's foe-gated listeners, Dog Treats, Huddle Up! on another
+// hero's summon, the skeleton-foe exchange, and no friendly fire. Real kits; each scenario is its own sandbox and skips when
+// a file it needs is not loaded (isolated runs). Nothing here pins a number his own suite or the balance pass owns: the
+// live numbers are read from the defs.
+(function () {
+  'use strict';
+  const T = window.DD_TEST;
+  const DD = window.DD;
+  if (!T || !DD) return;
+  const A = function () { return DD.Act; };
+  const Q = function () { return DD.Quests; };
+  const S = function () { return DD.Combat.state; };
+  const DAVES = ['dav_davimoto', 'dav_stepdave'];
+  const STAB = { id: 'test_grunt_stab', name: 'Stab', tags: [] };
+
+  function ready(t, more) {
+    const ids = ['daveprime'].concat(more || []);
+    const miss = ids.filter(function (id) { return !DD.getHero(id); });
+    if (miss.length || !DD.DavePrime || !DD.getEnemy('test_grunt')) {
+      t.skip('needs ' + (miss.join(', ') || 'tests/fixtures.js') + ' (isolated run)');
+      return false;
+    }
+    return true;
+  }
+  function questsReady(t) {
+    if (!DD.getHero('dorkhai') || !DD.Dorkhai || !DD.Quests || DD.Quests.stub || !DD.getQuestKind('dor_q_work')) { t.skip('needs dorkhai.js and the quest piece (isolated run)'); return false; }
+    return true;
+  }
+  /** A sandbox that never ends on its own; cfg.errand pins Priscilla's errand while she is in the party. */
+  function fight(cfg) {
+    const pri = DD.Priscilla && (cfg.heroes || []).some(function (h) { return h.id === 'priscilla'; });
+    if (pri) DD.Priscilla.force(cfg.errand || 'pri_q_corpses');
+    try {
+      DD.Combat.sandbox(Object.assign({
+        w: 12, h: 10, seed: cfg.seed || 'int-h25', enemyAi: false, cameo: false, enemies: [],
+        objective: { type: 'custom', text: 'h25 together' }, encounter: { id: 'int_h25_arena', checkObjective: function () { return null; } },
+      }, cfg, { heroes: (cfg.heroes || []).map(function (h) { return Object.assign({ level: 1, skills: [] }, h); }) }));
+    } finally { if (pri) DD.Priscilla.force(null); }
+    return S();
+  }
+  function hero(id) { return S().units.filter(function (u) { return u.defId === id && u.kind === 'hero'; })[0] || null; }
+  function foes() { return S().units.filter(function (u) { return u.side === 'enemy' && !u.dead; }); }
+  function daves(all) { return S().units.filter(function (u) { return DAVES.indexOf(u.defId) >= 0 && (all || (!u.dead && !u.downed)); }); }
+  function lost(u, fn) { const h = u.hp; fn(); return h - u.hp; }
+  function kit(u) { return (DD.DavePrime.peek(u) || {}).kit || {}; }
+  function specimens() { return S().grid.tiles.filter(function (tl) { return tl.obj && tl.obj.id === 'pri_specimen'; }); }
+  function lv(id, L) { return DD.skillLevel(DD.getSkill(id), L); }
+  /** The slot for a skill id on a unit at a level (added when missing; the signature with the Hype filled). */
+  function slotOf(u, id, level) {
+    if (/_signature$/.test(id)) { S().hype = 100; return u.signature; }
+    if (/_basic$/.test(id)) return u.basic;
+    let sl = (u.skills || []).filter(function (x) { return x.id === id; })[0];
+    if (!sl) { sl = A().makeSlot(id, level || 1); u.skills.push(sl); }
+    if (level) sl.level = level;
+    sl.cd = 0; sl.fresh = false;
+    return sl;
+  }
+  /** Use a skill with AP and cooldowns topped up (on the user's turn); the target is a unit or a tile. */
+  function cast(t, u, id, level, target, label) {
+    if (DD.Combat.current() !== u) DD.Combat.giveTurnTo(u);
+    u.ap = 9;
+    A().resetCooldowns(u);
+    const sl = slotOf(u, id, level), x = target ? target.x : u.x, y = target ? target.y : u.y;
+    const why = DD.Combat.canUse(u, sl);
+    const ok = why === true && DD.Combat.useSkill(u, sl, x, y);
+    if (t) t.ok(ok, (label || id + ' L' + (level || 1)) + ' @' + x + ',' + y + (why === true ? '' : ' (' + why + ')'));
+    return ok;
+  }
+  function post(t, d, id, target) { return cast(t, d, id, 1, target, 'Master Dorkhai posts ' + id + ' on ' + target.name); }
+  function backTo(u) {
+    for (let i = 0; i < 12; i++) { DD.Combat.endTurn(); if (DD.Combat.current() === u) return true; }
+    return false;
+  }
+  /** Every real lift:* heal while fn runs, as "via>defId +n". */
+  function lifts(fn) {
+    const list = [], orig = A().heal;
+    A().heal = function (src, target, n, opts) {
+      const got = orig.apply(this, arguments);
+      if (!A().simulating && opts && /^lift:/.test(String(opts.via))) list.push(String(opts.via) + '>' + (target && target.defId) + ' +' + got);
+      return got;
+    };
+    try { fn(); } finally { A().heal = orig; }
+    return list;
+  }
+  /** Every death hook fired while fn runs (onDeath / onAllyDeath / onAnyDeath through any Hooks entry point) as "hook:deadDefId", and the unit:died count. */
+  function deathHooks(fn) {
+    const H = DD.Hooks, list = [], saved = {};
+    ['fire', 'fireOwn', 'fireRules'].forEach(function (k) {
+      if (typeof H[k] !== 'function') return;
+      saved[k] = H[k];
+      H[k] = function (name) {
+        if (/^on(Ally|Any)?Death$/.test(name) && !A().simulating) {
+          const dead = name === 'onDeath' ? arguments[1] : arguments[3];
+          list.push(name + ':' + (dead && dead.defId));
+        }
+        return saved[k].apply(this, arguments);
+      };
+    });
+    let died = 0;
+    const off = DD.Events && DD.Events.on ? DD.Events.on('unit:died', function () { if (!A().simulating) died++; }) : null;
+    try { fn(); } finally {
+      Object.keys(saved).forEach(function (k) { H[k] = saved[k]; });
+      if (typeof off === 'function') off();
+    }
+    return { hooks: list.filter(function (x, i) { return list.indexOf(x) === i; }), died: died };
+  }
+  /** Every bark said while fn runs, the cosmetic roll passing (DD.rng.next() = 0), as { who: defId, line }. */
+  function barksPassing(fn) {
+    const out = [], b = A().bark, rn = DD.rng.next;
+    A().bark = function (u, key) { const got = b.apply(this, arguments); if (got) out.push({ who: u && u.defId, line: String(key) }); return got; };
+    DD.rng.next = function () { return 0; };
+    try { fn(); } finally { A().bark = b; DD.rng.next = rn; }
+    return out;
+  }
+  function skelLines() {
+    const m = {};
+    Object.keys(DD.DavePrime.SKEL).forEach(function (k) { DD.DavePrime.SKEL[k].forEach(function (pair) { pair.forEach(function (l) { m[l[1]] = l[0]; }); }); });
+    return m;
+  }
+
+  // ---- Proud Pet Parent: the Blessing's +% reaches a one-shot Dave, and the preview agrees ------------------------------
+  T.suite('integration: h25 - Proud Pet Parent I on Dave Prime: Davimoto, Draw! I deals round(8 x 1.1) = 9 to a bare foe and the preview says 9; the arriving Dave gets the +HP', function (t) {
+    if (!ready(t)) return;
+    if (!DD.getPassive || !DD.getPassive('rp_proud_pet_parent')) { t.skip('passives.js not loaded'); return; }
+    const pet = DD.getPassive('rp_proud_pet_parent').levels[0];
+    fight({ seed: 'int-h25-pet', heroes: [{ id: 'daveprime', x: 2, y: 4, passives: [{ id: 'rp_proud_pet_parent', level: 1 }] }],
+      enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 20 }] });
+    const u = hero('daveprime'), f = foes()[0];
+    if (!t.ok(!!u && !!f && (f.armor || 0) === 0 && (f.block || 0) === 0, 'premise: a bare, armourless foe (armor ' + (f && f.armor) + ', Block ' + (f && f.block) + ')')) return;
+    const base = lv('dav_draw', 1).dmg, want = Math.round(base * (1 + pet.pct / 100));
+    t.eq(want, 9, 'the arithmetic: round(' + base + ' x ' + (1 + pet.pct / 100) + ') = 9');
+    DD.Combat.giveTurnTo(u);
+    u.ap = 9;
+    A().resetCooldowns(u);
+    const sl = slotOf(u, 'dav_draw', 1);
+    const pv = DD.Targeting.preview(u, sl, { x: f.x, y: f.y });
+    const predicted = pv && pv.perUnit && pv.perUnit[f.id] && pv.perUnit[f.id].dmg;
+    t.eq(predicted, want, 'the preview says ' + want);
+    const real = lost(f, function () { cast(t, u, 'dav_draw', 1, f, 'Davimoto, Draw! I with Proud Pet Parent I'); });
+    t.eq(real, want, 'the real cut deals ' + want);
+    // the Blessing's +HP is given on arrival (his adopt); the dismissed unit keeps its max HP on the list
+    const made = daves(true)[0];
+    t.ok(!!made && made.dismissed && made.maxHp === 1 + pet.hp, 'the Dave arrived with the Blessing\'s +' + pet.hp + ' max HP (' + (made && made.maxHp) + ')');
+    t.eq(daves().length, 0, 'and it is gone again');
+  });
+
+  // ---- a Dave leaves; it never dies ----------------------------------------------------------------------------------
+  T.suite('integration: h25 - a Dave leaving fires no onAllyDeath / onAnyDeath and no unit:died (Revenge Arc on an ally: 0 Block), through Act.dismiss and through the in-file fallback; a foe\'s death still does', function (t) {
+    if (!ready(t, ['test_knight'])) return;
+    if (!DD.getPassive || !DD.getPassive('rp_revenge_arc')) { t.skip('passives.js not loaded'); return; }
+    [false, true].forEach(function (fallback) {
+      const path = fallback ? 'fallback (no Act.dismiss)' : 'Act.dismiss';
+      ['dav_draw', 'dav_trip', 'dav_signature'].forEach(function (id) {
+        fight({ seed: 'int-h25-rip', order: ['daveprime', 'test_knight'],
+          heroes: [{ id: 'daveprime', x: 2, y: 4, passives: [{ id: 'rp_revenge_arc', level: 1 }] }, { id: 'test_knight', x: 2, y: 6, passives: [{ id: 'rp_revenge_arc', level: 1 }] }],
+          enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 20 }, { id: 'test_grunt', x: 4, y: 5, hpMult: 20 }] });
+        const u = hero('daveprime'), k = hero('test_knight');
+        const kb0 = k.block;
+        const orig = A().dismiss;
+        if (fallback) A().dismiss = undefined;
+        let got = null;
+        try { got = deathHooks(function () { cast(t, u, id, 1, id === 'dav_signature' ? u : foes()[0], path + ': ' + id); }); } finally { A().dismiss = orig; }
+        t.ok(daves(true).length >= 1 && daves().length === 0, path + ' · ' + id + ': a Dave came and went (' + daves(true).length + ' listed, 0 active)');
+        t.eq(got.hooks.join(', ') + ' / died ' + got.died, ' / died 0', path + ' · ' + id + ': no death hook and no unit:died');
+        t.eq(k.block, kb0, path + ' · ' + id + ': Revenge Arc on the knight gave 0 Block (' + kb0 + ' -> ' + k.block + ')');
+      });
+    });
+    // the positive control: a foe's death fires the hooks (the spy works)
+    fight({ seed: 'int-h25-rip-ctl', heroes: [{ id: 'daveprime', x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 3, y: 4 }, { id: 'test_grunt', x: 9, y: 9 }] });
+    const g = foes()[0];
+    const ctl = deathHooks(function () { A().damage(hero('daveprime'), g, 999, { cause: 'other' }); });
+    t.ok(ctl.died === 1 && ctl.hooks.some(function (x) { return x === 'onAnyDeath:test_grunt'; }), 'control: a foe\'s death fires onAnyDeath and unit:died (' + ctl.hooks.join(', ') + ')');
+  });
+
+  // ---- Master Dorkhai's jobs and seals on Dave strikes ----------------------------------------------------------------
+  T.suite('integration: h25 - Master Dorkhai: A Day\'s Work counts Dave strikes for Dave Prime, a Guild Seal adds +1 to each Dave strike, Dead or Alive is met by a Davimoto kill; no Dave holds a job or a seal', function (t) {
+    if (!ready(t) || !questsReady(t)) return;
+    const s = fight({ seed: 'int-h25-work', order: ['dorkhai', 'daveprime'], heroes: [{ id: 'dorkhai', x: 2, y: 6 }, { id: 'daveprime', x: 2, y: 4 }],
+      enemies: [{ id: 'test_grunt', x: 4, y: 4, hpMult: 20 }, { id: 'test_grunt', x: 3, y: 6, hpMult: 20 }, { id: 'test_grunt', x: 6, y: 4 }] });
+    const d = hero('dorkhai'), u = hero('daveprime');
+    if (!t.ok(!!(d && u) && DD.Combat.current() === d, 'premise: his turn first')) return;
+    post(t, d, 'dor_days_work', u);
+    const work = Q().list(s, { kind: 'dor_q_work' })[0];
+    t.ok(!!work && work.holder === u.id && work.status === 'open', 'A Day\'s Work posted on Dave Prime');
+    const f1 = foes()[0], f2 = foes()[1];
+    const have0 = work.have;
+    // Stepdave first (3 of the 8 the job needs), then Davimoto finishes it
+    const trip = lost(f2, function () { cast(t, u, 'dav_trip', 1, f2, 'Stepdave, No! I'); });
+    t.eq(work.have - have0, trip, 'the job counts Stepdave\'s strike for Dave Prime (' + (work.have - have0) + ' of ' + work.need + ')');
+    const cut = lost(f1, function () { cast(t, u, 'dav_draw', 1, f1, 'Davimoto, Draw! I'); });
+    t.eq(cut, lv('dav_draw', 1).dmg, 'Davimoto\'s cut: ' + lv('dav_draw', 1).dmg);
+    t.eq(trip, lv('dav_trip', 1).dmg, 'Stepdave\'s trip: ' + lv('dav_trip', 1).dmg);
+    t.ok(work.status === 'done' && work.claimant === u.id, 'Davimoto\'s cut finished A Day\'s Work, paid to Dave Prime (' + work.have + '/' + work.need + ', ' + work.status + ', claimant ' + work.claimant + ')');
+    const byId = function (id) { return S().units.filter(function (x) { return x.id === id; })[0] || {}; };
+    t.ok(daves(true).length === 2 && daves(true).every(function (o) { return DD.Dorkhai.sealsOf(o) === 0; }) &&
+      Q().rows(s).every(function (r) { return DAVES.indexOf(byId(r.holder).defId) < 0; }), 'no Dave holds a seal or names a row');
+    // a Guild Seal (or more) on him: each Dave strike +1 a seal
+    A().addStatus(u, 'dor_seal', { stacks: 1 }, d);
+    const seals = DD.Dorkhai.sealsOf(u);
+    t.ok(seals >= 1, 'premise: Dave Prime holds ' + seals + ' Guild Seal(s) (the job ' + work.status + ')');
+    A().removeStatus(f1, 'vulnerable', { silent: true });
+    t.eq(lost(f1, function () { cast(t, u, 'dav_draw', 1, f1, 'Davimoto, Draw! I with seals'); }), lv('dav_draw', 1).dmg + seals, 'Davimoto with ' + seals + ' seal(s): ' + lv('dav_draw', 1).dmg + ' + ' + seals);
+    A().removeStatus(f2, 'vulnerable', { silent: true });
+    t.eq(lost(f2, function () { cast(t, u, 'dav_trip', 1, f2, 'Stepdave, No! I with seals'); }), lv('dav_trip', 1).dmg + seals, 'Stepdave with ' + seals + ' seal(s): ' + lv('dav_trip', 1).dmg + ' + ' + seals);
+    // Dead or Alive: a Davimoto kill pays Dave Prime
+    const g = foes()[2];
+    post(t, d, 'dor_dead_alive', g);
+    const bounty = Q().list(s, { kind: 'dor_q_bounty' })[0];
+    g.hp = 1;
+    const kills0 = A().statOf(u).kills;
+    cast(t, u, 'dav_draw', 1, g, 'Davimoto, Draw! on the WANTED foe at 1 HP');
+    t.ok(g.dead, 'the WANTED foe fell');
+    t.ok(!!bounty && bounty.status === 'done' && bounty.claimant === u.id, 'the bounty pays Dave Prime (claimant ' + (bounty && bounty.claimant) + ')');
+    t.eq(A().statOf(u).kills - kills0, 1, 'the kill is his on the stat row');
+    t.ok(daves(true).every(function (o) { const st = A().statOf(o); return !st || (st.kills === 0 && st.dmg === 0); }), 'the Daves\' rows stay zero');
+  });
+
+  // ---- Priscilla's errands: a Dave kill is his kill; a Dave leaving drops nothing ----------------------------------------
+  T.suite('integration: h25 - Priscilla\'s errand: a Dave kill drops a specimen like any kill and is credited to Dave Prime; a Dave leaving drops none', function (t) {
+    if (!ready(t, ['priscilla']) || !DD.Priscilla || !DD.Quests || DD.Quests.stub || !DD.getQuestKind('pri_q_corpses')) { t.skip('needs priscilla.js and the quest piece (isolated run)'); return; }
+    const s = fight({ seed: 'int-h25-pri', order: ['daveprime', 'priscilla'], heroes: [{ id: 'daveprime', x: 2, y: 4 }, { id: 'priscilla', x: 1, y: 8 }],
+      enemies: [{ id: 'test_grunt', x: 4, y: 4, hpMult: 20 }, { id: 'test_grunt', x: 6, y: 4 }, { id: 'test_grunt', x: 9, y: 8, hpMult: 6 }] });
+    const u = hero('daveprime'), p = hero('priscilla'), side = DD.Priscilla.recordOf(p, s);
+    if (!t.ok(!!(u && p && side) && side.kind === 'pri_q_corpses', 'premise: her errand is Corpses')) return;
+    const f = foes()[0], g = foes()[1];
+    const n0 = specimens().length, have0 = side.have;
+    cast(t, u, 'dav_draw', 1, f, 'Davimoto on a sturdy foe (no kill)');
+    cast(t, u, 'dav_trip', 1, f, 'Stepdave on it (no kill)');
+    t.ok(!f.dead && daves(true).length === 2, 'premise: both Daves came and went, the foe stands');
+    t.eq(specimens().length + (side.have - have0), n0, 'the Daves leaving dropped no specimen');
+    g.hp = 1;
+    const kills0 = A().statOf(u).kills;
+    cast(t, u, 'dav_draw', 2, g, 'Davimoto on a foe at 1 HP');
+    t.ok(g.dead, 'it fell');
+    t.eq(specimens().length + (side.have - have0), n0 + 1, 'its death left one specimen for her (' + specimens().length + ' on the floor, have ' + side.have + '/' + side.need + ')');
+    t.eq(A().statOf(u).kills - kills0, 1, 'the kill is credited to Dave Prime');
+  });
+
+  // ---- Buga's credit and Betty's leftovers stay foe-gated --------------------------------------------------------------
+  T.suite('integration: h25 - Buga\'s credit and Betty\'s leftovers: two Daves leaving next to them pay nothing; a Dave kill of a foe beside them pays as any ally\'s kill', function (t) {
+    if (!ready(t, ['buga', 'betty'])) return;
+    fight({ seed: 'int-h25-listen', order: ['daveprime', 'betty', 'buga'],
+      heroes: [{ id: 'daveprime', x: 2, y: 4 }, { id: 'betty', x: 5, y: 5 }, { id: 'buga', x: 4, y: 7 }],
+      enemies: [{ id: 'test_grunt', x: 4, y: 4, hpMult: 20 }, { id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 9, y: 9, hpMult: 6 }] });
+    const u = hero('daveprime'), b = hero('betty'), m = hero('buga');
+    b.hp = Math.max(1, b.maxHp - 10);
+    m.hp = Math.max(1, m.maxHp - 10);
+    const gold = [], g0 = A().gainGold;
+    A().gainGold = function (n) { if (!A().simulating) gold.push(n); return g0.apply(this, arguments); };
+    let quiet = [], paid = [];
+    try {
+      quiet = lifts(function () {
+        cast(t, u, 'dav_draw', 1, foes()[0], 'Davimoto on the sturdy foe');
+        cast(t, u, 'dav_trip', 1, foes()[0], 'Stepdave on the sturdy foe');
+      });
+      t.eq(daves(true).length, 2, 'premise: both Daves came and went');
+      t.eq(quiet.filter(function (x) { return /^lift:(betty|buga)/.test(x); }).join(', ') + ' / gold ' + gold.join(','), ' / gold ', 'two Daves leaving: no leftovers, no credit, no gold');
+      const g = foes()[1];
+      g.hp = 1;
+      paid = lifts(function () { cast(t, u, 'dav_draw', 1, g, 'Davimoto kills the foe next to Betty'); });
+    } finally { A().gainGold = g0; }
+    t.eq(foes().length, 2, 'premise: the foe fell');
+    t.ok(paid.some(function (x) { return /^lift:betty>betty \+[1-9]/.test(x); }), 'Betty\'s leftovers: a foe died next to him at Dave Prime\'s hands (' + paid.join(', ') + ')');
+    t.ok(paid.some(function (x) { return /^lift:buga>buga \+[1-9]/.test(x); }) && gold.length === 1 && gold[0] > 0, 'Buga takes the credit for Dave Prime\'s kill: the applause heal and ' + gold.join(',') + ' gold');
+    t.eq(quiet.concat(paid).filter(function (x) { const m = /^lift:(\w+)>(\w+) /.exec(x); return !m || m[1] !== m[2]; }).join(', '), '', 'every lift went to its own owner (' + quiet.concat(paid).join(', ') + ')');
+  });
+
+  // ---- no friendly fire -----------------------------------------------------------------------------------------------
+  T.suite('integration: h25 - no friendly fire from any of his skills at any level (allies beside him and beside the foe untouched, allyHarm 0); Boop\'s bump on an ally is the generic push rule, counted apart as boopBump', function (t) {
+    if (!ready(t, ['test_knight', 'test_cleric'])) return;
+    const h = DD.getHero('daveprime');
+    const ids = [h.basic, h.signature].concat(h.skillPool);
+    let runs = 0;
+    function mark(x) { return [x.hp, x.x, x.y, x.block || 0].join(':'); }
+    ids.forEach(function (id) {
+      const sd = DD.getSkill(id);
+      for (let L = 1; L <= sd.levels.length; L++) {
+        // him at 4,4; the foe beside him at 5,4 (its push lane 6..8,4 kept clear); a knight beside him, a cleric beside the foe
+        fight({ seed: 'int-h25-ff', order: ['daveprime', 'test_knight', 'test_cleric'],
+          heroes: [{ id: 'daveprime', x: 4, y: 4 }, { id: 'test_knight', x: 4, y: 5 }, { id: 'test_cleric', x: 5, y: 3 }],
+          enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 20 }, { id: 'test_grunt', x: 6, y: 6, hpMult: 20 }] });
+        const u = hero('daveprime'), k = hero('test_knight'), c = hero('test_cleric'), f = foes()[0];
+        const before = [mark(k), mark(c)];
+        if (id === 'dav_group_chat') {
+          // Group Chat needs a call cooling: Davimoto first, then the chat
+          cast(t, u, 'dav_draw', 1, f, 'Davimoto before the chat');
+          u.ap = 9;
+          const sl = slotOf(u, 'dav_group_chat', L);
+          A().setCooldown(u, 'dav_draw', 2);
+          const why = DD.Combat.canUse(u, sl);
+          t.ok(why === true && DD.Combat.useSkill(u, sl, u.x, u.y), 'dav_group_chat L' + L + (why === true ? '' : ' (' + why + ')'));
+        } else {
+          const tgt = sd.target.type === 'self' ? u : id === 'dav_cheer' ? k : id === 'dav_reassemble' ? { x: 3, y: 2 } : f;
+          cast(t, u, id, L, tgt, id + ' L' + L);
+        }
+        runs++;
+        t.eq([mark(k), mark(c)].join(' | '), before.join(' | '), id + ' L' + L + ': the knight and the cleric lost nothing and did not move');
+        t.eq((kit(u).allyHarm || 0) + ',' + (kit(u).boopBump || 0), '0,0', id + ' L' + L + ': allyHarm 0, boopBump 0');
+        t.eq(daves().length, 0, id + ' L' + L + ': no Dave left standing');
+      }
+    });
+    t.ok(runs >= 25, runs + ' skill levels used');
+    // Shield Boop pushes the foe into an ally: the engine's generic push bump, never a hit of his; reported apart
+    fight({ seed: 'int-h25-boop', order: ['daveprime', 'test_knight'], heroes: [{ id: 'daveprime', x: 4, y: 4 }, { id: 'test_knight', x: 6, y: 4 }],
+      enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 20 }] });
+    const u = hero('daveprime'), k = hero('test_knight');
+    const kl = lost(k, function () { cast(t, u, 'dav_boop', 1, foes()[0], 'Shield Boop into the knight'); });
+    t.ok(kl > 0, 'the knight took the bump (' + kl + ')');
+    t.eq((kit(u).boopBump || 0) + '/' + (kit(u).allyHarm || 0), kl + '/0', 'counted as boopBump ' + kl + ', allyHarm stays 0 (DESIGN: the generic push rule)');
+  });
+
+  // ---- the skeleton-foe exchange ----------------------------------------------------------------------------------------
+  T.suite('integration: h25 - the skeleton-foe exchange plays only with Dave Prime and a skeleton foe (not without him, not without one)', function (t) {
+    if (!ready(t, ['test_knight'])) return;
+    if (!DD.getEnemy('a2_skeleton_intern')) { t.skip('act2.js not loaded (isolated run)'); return; }
+    const lines = skelLines();
+    function said(heroes, enemies, tag) {
+      return barksPassing(function () { fight({ seed: 'int-h25-skel-' + tag, order: heroes.map(function (x) { return x.id; }), heroes: heroes, enemies: enemies }); })
+        .filter(function (x) { return lines[x.line]; });
+    }
+    const both = said([{ id: 'daveprime', x: 2, y: 4 }], [{ id: 'a2_skeleton_intern', x: 6, y: 4 }], 'both');
+    t.ok(both.length === 2 && both[0].who === 'a2_skeleton_intern' && lines[both[0].line] === 'F' && both[1].who === 'daveprime' && lines[both[1].line] === 'D',
+      'Dave Prime and a Skeleton Intern: the foe\'s line, then his (' + both.map(function (x) { return x.who + ': ' + x.line; }).join(' | ') + ')');
+    t.eq(said([{ id: 'test_knight', x: 2, y: 4 }], [{ id: 'a2_skeleton_intern', x: 6, y: 4 }], 'nodave').length, 0, 'a Skeleton Intern without him: no exchange line');
+    t.eq(said([{ id: 'daveprime', x: 2, y: 4 }], [{ id: 'test_grunt', x: 6, y: 4 }], 'noskel').length, 0, 'him without a skeleton foe: no exchange line');
+  });
+
+  // ---- Huddle Up! on another hero's summon; Dog Treats ------------------------------------------------------------------
+  T.suite('integration: h25 - Huddle Up! covers another hero\'s summon (a corgi): a foe\'s hit from 2+ tiles is halved; Dog Treats never find a Dave at his turn start', function (t) {
+    if (!ready(t, ['ellaria']) || !DD.Ellaria) return;
+    fight({ seed: 'int-h25-corgi', order: ['daveprime', 'ellaria'], heroes: [{ id: 'daveprime', x: 4, y: 4, items: ['dog_treat_bandolier'] }, { id: 'ellaria', x: 2, y: 6 }],
+      enemies: [{ id: 'test_grunt', x: 9, y: 4, hpMult: 20 }, { id: 'test_grunt', x: 6, y: 5, hpMult: 20 }] });
+    const u = hero('daveprime'), e = hero('ellaria');
+    const corgi = S().units.filter(function (x) { return x.defId === DD.Ellaria.CORGI && e && x.ownerId === e.id && !x.dead; })[0];
+    if (!t.ok(!!(u && e && corgi), 'premise: Ellaria\'s corgi is on the board')) return;
+    t.ok(A().teleport(corgi, 4, 5, { noEnter: true, fx: false }) !== false && corgi.x === 4 && corgi.y === 5, 'the corgi stands next to Dave Prime');
+    corgi.armor = 0;
+    const far = foes()[0];
+    function hit() { corgi.hp = corgi.maxHp; corgi.block = 0; return lost(corgi, function () { A().damage(far, corgi, 6, { skill: STAB, cause: 'skill' }); }); }
+    const plain = hit();
+    cast(t, u, 'dav_huddle', 1, u, 'Huddle Up! I');
+    t.ok(A().hasStatus(corgi, 'dav_huddled'), 'the corgi is Huddled');
+    const halved = hit();
+    t.eq(plain + ' -> ' + halved, '6 -> 3', 'a foe\'s single-target hit from ' + (Math.abs(far.x - corgi.x) + Math.abs(far.y - corgi.y)) + ' tiles: 6 -> 3');
+    // Dog Treats: both Daves called, then round to his next turn start: no Dave there to feed (the text stays true)
+    cast(t, u, 'dav_draw', 1, foes()[1], 'Davimoto');
+    cast(t, u, 'dav_trip', 1, foes()[1], 'Stepdave');
+    const fed = [], h0 = A().heal;
+    A().heal = function (src, target) { if (!A().simulating && target && DAVES.indexOf(target.defId) >= 0) fed.push(target.defId); return h0.apply(this, arguments); };
+    let back = false;
+    try { back = backTo(u); } finally { A().heal = h0; }
+    t.ok(back, 'premise: back to his turn');
+    t.eq(daves().length + ' / ' + fed.join(','), '0 / ', 'at his turn start no Dave stands, and Dog Treats heal none');
   });
 })();

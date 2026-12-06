@@ -3995,14 +3995,19 @@
     return set;
   }
 
-  /** overlay.moves → [{ unitId, from, to }] with integer tiles (at most 8), or null. */
+  /**
+   * overlay.moves → [{ unitId, from, to, glyph }] with integer tiles (at most 8), or null. h25 (QA DP-QA-2): an optional
+   * short `glyph` (≤ 4 chars: '✨' marks the tile a one-shot summon appears on) is drawn over the landing mark.
+   */
   function movesOf(list) {
     if (!Array.isArray(list)) return null;
     const out = [];
     const ok = function (p) { return !!p && isFinite(p.x) && isFinite(p.y); };
     for (let i = 0; i < list.length && out.length < 8; i++) {
       const m = list[i];
-      if (m && ok(m.to)) out.push({ unitId: m.unitId, from: ok(m.from) ? { x: m.from.x | 0, y: m.from.y | 0 } : { x: m.to.x | 0, y: m.to.y | 0 }, to: { x: m.to.x | 0, y: m.to.y | 0 } });
+      if (!m || !ok(m.to)) continue;
+      const g = typeof m.glyph === 'string' && m.glyph.length <= 4 ? m.glyph : '';
+      out.push({ unitId: m.unitId, from: ok(m.from) ? { x: m.from.x | 0, y: m.from.y | 0 } : { x: m.to.x | 0, y: m.to.y | 0 }, to: { x: m.to.x | 0, y: m.to.y | 0 }, glyph: g });
     }
     return out.length ? out : null;
   }
@@ -4528,6 +4533,13 @@
       c.fillStyle = rgba(MOVE_MARK, 0.2 + 0.1 * pulse(4)); c.fill();
       c.setLineDash([5, 4]); c.lineWidth = 2; c.strokeStyle = MOVE_MARK; c.stroke(); c.setLineDash([]);
       F.landings = (F.landings || 0) + 1;
+      if (m.glyph) {
+        // h25 (QA DP-QA-2): what turns up there ('✨' a one-shot summon), over the mark in screen space
+        setScreenTransform(F);
+        const g = w2s(F, b.x, b.y - 3);
+        drawGlyph(c, m.glyph, g.x, g.y, 15 * clamp(F.zoom, 0.7, 1.4));
+        setWorldTransform(F);
+      }
       if (!ta) continue;
       const a = Iso.toWorld(m.from.x, m.from.y, topLevel(F, ta));
       const len = Math.hypot(b.x - a.x, b.y - a.y);
@@ -4871,23 +4883,58 @@
     '0,3': 'title_sign', '0,6': 'bush', '6,6': 'mushroom', '6,5': 'barrel', '1,0': 'bush',
   };
   // the whole table sits at the fire: the ring of tiles two steps out (the classic eight seats first, then the rest,
-  // alternating sides), so every hero gets a spot and nobody sits in the flames. Seat i belongs to the i-th hero of
-  // the display order (titleHeroes), so a hero who has not registered leaves his chair empty and nobody moves up
-  const TITLE_SLOTS = [[2, 5], [4, 5], [1, 4], [5, 4], [1, 2], [5, 2], [2, 1], [4, 1],
+  // alternating sides), so every hero gets a spot and nobody sits in the flames. Chair k belongs to the k-th hero of
+  // the display order who has no seat of his own by id (TITLE_KEYED: Benedick), so a hero who has not registered leaves
+  // his chair empty and nobody moves up (titleChairs). h25: a new hero's chair is an APPEND here, never an insert
+  const TITLE_HAND = [[2, 5], [4, 5], [1, 4], [5, 4], [1, 2], [5, 2], [2, 1], [4, 1],
     [1, 3], [5, 3], [3, 5], [3, 1], [1, 5], [5, 1], [1, 1], [5, 5],
     // h19: Rasma standing by the water, Biz at the west edge with his toolbox, Phat Gus foraging at the back (his tail points at the rock)
     [6, 2], [0, 4], [3, 0],
     // h21: Priscilla at the back by the chest, reading her master's note; Master Dorkhai on a log beside
     // Hjalmar's [1, 1], the ledger on his knee
     [4, 0], [0, 2],
-    // h23: Deckard alone at the edge of the light, in the dark back-left corner by the bush; Ra'el a step behind his
+    // h23: Deckard alone at the edge of the light, in the dark back-left corner by the bush; Rai'el a step behind his
     // dog Pebbles (at [5, 5])
     [0, 1], [5, 6],
-    [4, 6]];   // and Benedick on the path, still arriving
+    // h25: Dave Prime in the front row beside the path, grass, facing the fire (fallbacks [1, 6], [0, 5])
+    [2, 6]];
+  // h25: seats keyed by hero id, whatever his place in the order: Benedick on the path, still arriving
+  const TITLE_KEYED = { benedick: [4, 6] };
+  // h25: a hero of the order past TITLE_HAND takes the next of these (the open grass left, then the cobble by the path),
+  // so 29 heroes fit with no renderer edit; one past them is not drawn (a quiet console line says so, never DD.warn)
+  const TITLE_SPARE = [[1, 6], [0, 5], [6, 4], [3, 6]];
   // fallback when DD.UI is not loaded (same order as DD.UI.HERO_ORDER: the original ten, the newer six, h19's Rasma,
-  // Biz and Phat Gus, h21's Priscilla and Master Dorkhai, h23's Deckard and Ra'el, then V3's Benedick, who arrives last, obviously)
+  // Biz and Phat Gus, h21's Priscilla and Master Dorkhai, h23's Deckard and Rai'el, h25's Dave Prime, then V3's
+  // Benedick, who arrives last, obviously)
   const HERO_ORDER = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'buga', 'sparrow', 'slate', 'corelos',
-    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael', 'benedick'];
+    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael',
+    'daveprime', 'benedick'];
+  // the chairs of the fallback order (DD.Render.TITLE_SLOTS, the tests' view): seat i is HERO_ORDER[i]'s, then the free ones
+  const TITLE_SLOTS = titleChairs(HERO_ORDER);
+
+  /**
+   * h25: the chairs of a display order → [[x, y] | null, …]: entry i is the seat of order[i] (TITLE_KEYED by id, else
+   * the next of TITLE_HAND, then TITLE_SPARE; null past them), then the seats nobody of the order holds (free for a
+   * registered hero the order does not list), in that order. Keyed by the order, so a hero who has not registered
+   * leaves his chair empty and nobody moves up.
+   */
+  function titleChairs(order) {
+    const used = {}, out = [];
+    const key = function (s) { return s[0] + ',' + s[1]; };
+    let k = 0;
+    order.forEach(function (id) {
+      const keyed = Object.prototype.hasOwnProperty.call(TITLE_KEYED, id) ? TITLE_KEYED[id] : null;
+      const s = keyed || (k < TITLE_HAND.length ? TITLE_HAND[k] : TITLE_SPARE[k - TITLE_HAND.length]) || null;
+      if (!keyed) k++;
+      if (s && used[key(s)]) { out.push(null); return; }
+      if (s) used[key(s)] = true;
+      out.push(s ? s.slice() : null);
+    });
+    TITLE_HAND.concat(Object.keys(TITLE_KEYED).map(function (id) { return TITLE_KEYED[id]; }), TITLE_SPARE).forEach(function (s) {
+      if (!used[key(s)]) { used[key(s)] = true; out.push(s.slice()); }
+    });
+    return out;
+  }
   let titleState = null, titleHeroKey = '';
   const titleBark = { at: 4, unitId: null, text: '', until: 0 };
   let stars = null;
@@ -4951,9 +4998,10 @@
   });
 
   /**
-   * The heroes at the campfire → [{ id, seat }] (seat: an index into TITLE_SLOTS), in the display order. h19: a hero
-   * of the order keeps the seat at his index in it, so one who is not registered (or locked) leaves his chair empty
-   * and Benedick stays on the path; a registered hero the order does not list takes the first free seats after them.
+   * The heroes at the campfire → [{ id, seat, at: [x, y] }] (seat: an index into titleChairs(order)), in the display
+   * order. h19: a hero of the order keeps the chair at his index in it, so one who is not registered (or locked) leaves
+   * his chair empty and Benedick stays on the path; a registered hero the order does not list takes the first free
+   * chairs after them. h25: a hero with no chair left is not drawn; `unseated` (on the array) lists them.
    */
   function titleHeroes() {
     const all = Object.keys((DD.defs && DD.defs.heroes) || {});
@@ -4967,25 +5015,28 @@
       return !!safeGet('meta:isUnlocked', 'DD.Meta.isUnlocked', function () { return DD.Meta.isUnlocked(id); });
     });
     const pool = unlocked.length ? unlocked : all;
-    const own = function (id) { const i = order.indexOf(id); return i >= 0 && i < TITLE_SLOTS.length ? i : -1; };
+    const chairs = titleChairs(order);
+    const own = function (id) { const i = order.indexOf(id); return i >= 0 && chairs[i] ? i : -1; };
     const taken = {}, out = [];
-    pool.forEach(function (id) { const i = own(id); if (i >= 0) { taken[i] = true; out.push({ id: id, seat: i }); } });
+    out.unseated = [];
+    pool.forEach(function (id) { const i = own(id); if (i >= 0) { taken[i] = true; out.push({ id: id, seat: i, at: chairs[i] }); } });
     let free = 0;
+    const nextFree = function () { while (free < chairs.length && (taken[free] || !chairs[free])) free++; return free; };
     pool.forEach(function (id) {
       if (own(id) >= 0) return;
-      while (free < TITLE_SLOTS.length && taken[free]) free++;
-      if (free >= TITLE_SLOTS.length) return;
+      if (nextFree() >= chairs.length) { out.unseated.push(id); return; }
       taken[free] = true;
-      out.push({ id: id, seat: free });
+      out.push({ id: id, seat: free, at: chairs[free] });
     });
     return out;
   }
 
   function titleDiorama() {
     const heroes = titleHeroes();
-    const key = heroes.map(function (e) { return e.id + '@' + e.seat; }).join(',');
+    const key = heroes.map(function (e) { return e.id + '@' + e.at.join(':'); }).join(',') + '|' + heroes.unseated.join(',');
     if (titleState && key === titleHeroKey) return titleState;
     titleHeroKey = key;
+    if (heroes.unseated.length && window.console) console.info('[DD] title campfire: no chair left for ' + heroes.unseated.join(', ') + ' (not drawn)');
     const tiles = [];
     for (let y = 0; y < 7; y++) {
       for (let x = 0; x < 7; x++) {
@@ -4995,7 +5046,7 @@
       }
     }
     const units = heroes.map(function (e) {
-      const id = e.id, i = e.seat, s = TITLE_SLOTS[i], h = +TITLE_HGT[s[1]][s[0]];
+      const id = e.id, i = e.seat, s = e.at, h = +TITLE_HGT[s[1]][s[0]];
       // everyone faces the fire (the two seats in line with it on screen look at each other's side of it)
       const sx = s[0] - s[1];
       return {

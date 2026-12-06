@@ -11,6 +11,8 @@
  * order). Wave 0 ships all three as empty stubs (QUESTS, HERO-PRISCILLA and HERO-DORKHAI replace them).
  * h23 (heroes 23-24, docs/notes/h23-contract.md): heroes/deckard.js then rael.js load right after dorkhai.js; wave 0 ships
  * both as empty stubs (HERO-DECKARD and HERO-RAEL replace them).
+ * h25 (hero 25, docs/notes/h25-contract.md): heroes/daveprime.js (Dave Prime) loads right after rael.js; wave 0 ships it
+ * as an empty stub (HERO-DAVEPRIME replaces it).
  */
 window.DD_MANIFEST = [
   // core (lead)
@@ -82,7 +84,8 @@ window.DD_MANIFEST = [
   'js/data/heroes/priscilla.js',  // h21: the 21st hero (wave 0 ships an empty stub; HERO-PRISCILLA replaces it)
   'js/data/heroes/dorkhai.js',    // h21: the 22nd hero, Master Dorkhai (stub first; HERO-DORKHAI)
   'js/data/heroes/deckard.js',     // h23: the 23rd hero, Deckard (stub first; HERO-DECKARD)
-  'js/data/heroes/rael.js',        // h23: the 24th hero, Ra'el (stub first; HERO-RAEL)
+  'js/data/heroes/rael.js',        // h23: the 24th hero, Rai'el (stub first; HERO-RAEL)
+  'js/data/heroes/daveprime.js',   // h25: the 25th hero, Dave Prime (stub first; HERO-DAVEPRIME)
 
   // enemies + encounters
   'js/data/enemies/act1.js',

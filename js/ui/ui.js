@@ -133,9 +133,11 @@
   UI.SLOTS = { weapon: { name: 'Weapon', icon: '🗡️' }, armor: { name: 'Armor', icon: '🛡️' }, trinket: { name: 'Trinket', icon: '💍' } };
   // V3: Benedick, the 17th hero, arrives last (obviously). h19: Rasma, Biz and Phat Gus (the user's order) sit down
   // before he gets there, and h21's Priscilla and Master Dorkhai (the user's order) after them. An id here that is not
-  // registered is ignored (UI.heroIds). h23: Deckard and Ra'el (the user's order) sit down after Dorkhai, still before Benedick.
+  // registered is ignored (UI.heroIds). h23: Deckard and Rai'el (the user's order) sit down after Dorkhai, still before Benedick.
+  // h25: Dave Prime, the twenty-fifth, sits down after Rai'el, still before Benedick (the next hero goes here too)
   UI.HERO_ORDER = ['zarathor', 'syllamin', 'marbles', 'marwyn', 'ellaria', 'josiah', 'buga', 'sparrow', 'slate', 'corelos',
-    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael', 'benedick'];
+    'kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles', 'rasma', 'biz', 'gus', 'priscilla', 'dorkhai', 'deckard', 'rael',
+    'daveprime', 'benedick'];
   const MAX_LEVEL = 10;
 
   // ---- tiny utils -------------------------------------------------------------------------------------------------
@@ -531,19 +533,68 @@
     while (modalStack.length) modalStack[modalStack.length - 1].close(reason || 'all');
   };
 
+  /**
+   * h25: a box that scrolls past its proven rows (the party-select roster and the Hall's heroes past 24, a pick past 20
+   * options) gets a bottom fade (`.more-below`, CSS) and a small "More heroes below" chip after it; both go once the box
+   * is scrolled to the bottom (or has nothing to scroll). The chip sits out of flow (absolute, placed from the box's
+   * offsets), so the box's parent layout never changes; a click on it scrolls on. The box's scrollbar width goes into
+   * its `--sb` property (the roster's CSS gives it back in a negative margin, so its cards keep their width). Returns the chip.
+   * [h25 review:shared] Calling it again on the same box re-measures at once (the Hall after it caps its rows).
+   */
+  UI.scrollHint = function (box, text) {
+    if (!box || !box.parentNode) return null;
+    if (box._ddHint) { if (box._ddHintUpdate) box._ddHintUpdate(); return box._ddHint; }
+    const chip = el('div.scroll-chip', { role: 'button', title: 'Scroll down' }, text || 'More heroes below ▾');
+    box._ddHint = chip;
+    box.parentNode.insertBefore(chip, box.nextSibling);
+    chip.addEventListener('click', function () { box.scrollBy({ top: Math.max(40, box.clientHeight * 0.75), behavior: 'smooth' }); });
+    const update = function () {
+      if (!box.isConnected) return;
+      const more = box.scrollHeight - box.scrollTop - box.clientHeight > 2;
+      box.classList.toggle('more-below', more);
+      chip.classList.toggle('gone', !more);
+      const sb = Math.max(0, box.offsetWidth - box.clientWidth - 2 * box.clientLeft) + 'px';
+      if (box.style.getPropertyValue('--sb') !== sb) box.style.setProperty('--sb', sb);
+      chip.style.left = (box.offsetLeft + box.offsetWidth / 2) + 'px';
+      chip.style.top = (box.offsetTop + box.offsetHeight) + 'px';   // CSS centres it on the box's bottom edge
+    };
+    // [h25 review:shared] updated at once on a scroll, a window resize (the resize steps run before layout, so that
+    // frame paints it) and once the web fonts have settled; the box's ResizeObserver catches the rest a tick later,
+    // because work inside an observer's own callback raised "ResizeObserver loop" page errors (DD.errors)
+    box._ddHintUpdate = update;
+    box.addEventListener('scroll', update, { passive: true });
+    const onResize = function () { if (!box.isConnected) window.removeEventListener('resize', onResize); else update(); };
+    window.addEventListener('resize', onResize);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+    let queued = false;
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(function () {
+        if (queued) return;
+        queued = true;
+        setTimeout(function () { queued = false; update(); }, 0);
+      }).observe(box);
+    }
+    update();
+    return chip;
+  };
+
   /** Hotkeys for long pick lists: 1-9, then 0, then letters (shown on every card). */
   const PICK_KEYS = '1234567890abcdefghijklmnopqrstuvwxyz'.split('');
   UI.PICK_KEYS = PICK_KEYS;
+  // h25: a pick with more options than this (the recruits past twenty heroes outside the party) scrolls its body
+  const PICK_ROWS_CAP = 20;
 
   /**
    * choice({ title, text, icon, options: [{ label, desc, icon, content, badge, tooltip, onPick, disabled, reason, cls,
    *          style, hotkey }], cancelLabel, onCancel, closable = false, size }) → modal handle.
    * Options are big cards with hotkeys 1-9, 0, then a, b, c… (UI.PICK_KEYS; `hotkey` overrides). The modal closes
-   * before onPick runs. Long lists (7+ options, e.g. the tavern's twelve recruits) use four compact columns.
+   * before onPick runs. Long lists (7+ options, e.g. the tavern's twelve recruits) use four compact columns; h25: past
+   * twenty options (`.scrolls`) the body scrolls with a fade and a "More below" chip (UI.scrollHint).
    */
   UI.choice = function (opts) {
     opts = opts || {};
-    const list = el('div.choice-list' + ((opts.options || []).filter(Boolean).length > 6 ? '.many' : ''));
+    const optN = (opts.options || []).filter(Boolean).length;
+    const list = el('div.choice-list' + (optN > 6 ? '.many' : '') + (optN > PICK_ROWS_CAP ? '.scrolls' : ''));
     const bodyKids = [];
     if (opts.text) bodyKids.push(isNode(opts.text) ? opts.text : el('div.choice-text', { html: String(opts.text) }));
     bodyKids.push(list);
@@ -576,6 +627,7 @@
       });
       list.appendChild(card);
     });
+    if (optN > PICK_ROWS_CAP) UI.scrollHint(m.body, 'More below ▾');
     return m;
   };
 

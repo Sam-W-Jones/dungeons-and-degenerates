@@ -608,9 +608,11 @@
     { hero: 'gus', lines: [[KID, 'Why does the squirrel keep chewing?'], [BILLY, 'Snacks, kid.'], [TURNIP, 'Eldritch snacks.']] },
     // h21 (addendum-priscilla §20.3): her notes; Master Dorkhai gets no banter (never named with Hjalmar, one hero a line)
     { hero: 'priscilla', lines: [[KID, 'Why is the goblin taking notes?'], [BILLY, 'Homework, kid.'], [TURNIP, 'Unpaid homework.']] },
-    // h23: one hero a line, never Ra'el with anybody (the pair's lines live in rael.js)
+    // h23: one hero a line, never Rai'el with anybody (the pair's lines live in rael.js)
     { hero: 'deckard', lines: [[KID, 'That man keeps smiling at me.'], [BILLY, 'Smile back, kid. Carefully.'], [TURNIP, 'Don\'t shake his hand.']] },
-    { hero: 'rael', lines: [[BILLY, 'Ra\'el brought a floating fireball to a hay barn.'], [KID, 'Is that... allowed?'], [TURNIP, 'Nobody tell the hay.']] },
+    { hero: 'rael', lines: [[BILLY, 'Rai\'el brought a floating fireball to a hay barn.'], [KID, 'Is that... allowed?'], [TURNIP, 'Nobody tell the hay.']] },
+    // h25: the crew warms to Dave Prime (a joke, never contempt; he is the one hero named, behind his gate)
+    { hero: 'daveprime', lines: [[KID, 'That skeleton just gave me a thumbs up.'], [BILLY, 'That\'s Dave. He likes everybody.'], [TURNIP, 'Even us? ...I like him back.']] },
   ];
   function banterOk(s, b) {
     const R = RD(s);
@@ -1411,16 +1413,23 @@
       'Master Dorkhai says he\'s seen it all, every trick in the book,|then he saw us on the mic and he took a second look.',
       'Master Dorkhai hands the jobs out to his crew,|since doing them himself means forms he\'d have to do.'],
     // h23 (addendum-deckard §17, addendum-rael §15): the goats keep Deckard's gifts, hair, deals and bows (Svammiel keeps
-    // the haunted house, the second page, the patron, the pyramid, "trust me" and the shadow); Ra'el's hay, barn, bear
+    // the haunted house, the second page, the patron, the pyramid, "trust me" and the shadow); Rai'el's hay, barn, bear
     // and flame-out (Svammiel keeps the dungeon, the lights, the reset button, the fire brigade, matches, centuries)
     deckard: ['Deckard says "I\'d never sell out my friends,"|nobody asked, pal. That\'s how the rumour begins.',
       'Deckard says the fairies all adore him so,|that\'s not adoration, Deckard. That\'s a hostage show.',
       'Deckard compliments everyone\'s hair,|we\'re goats, Deckard. It\'s mostly hay in there.',
       'Deckard says every deal is a win for two,|name one deal where the second win was you.'],
-    rael: ['Ra\'el says his burns are controlled, we\'ve heard,|then the hay caught on. Controlled? Absurd.',
-      'Ra\'el came to the barn with a spark and a sigh,|the hay says "pardon?" the goats say goodbye.',
-      'Ra\'el\'s got a little sun, it floats and it glows,|we\'ve got a bear. The bear says "no".',
-      'Ra\'el says nature resets with a flame,|we say your whole career\'s the same old game.'],
+    rael: ['Rai\'el says his burns are controlled, we\'ve heard,|then the hay caught on. Controlled? Absurd.',
+      'Rai\'el came to the barn with a spark and a sigh,|the hay says "pardon?" the goats say goodbye.',
+      'Rai\'el\'s got a little sun, it floats and it glows,|we\'ve got a bear. The bear says "no".',
+      'Rai\'el says nature resets with a flame,|we say your whole career\'s the same old game.'],
+    // h25 (addendum-daveprime §15, verbatim): the goats keep no lips, the temp agency, the shield smiley and the bear, the
+    // samurai and the klutz (Svammiel keeps the smile-fixing, the bulk burial, the hi-vis, underground, "stop smiling" and
+    // the gaps). How the Daves are related is never said
+    daveprime: ['Dave Prime\'s grinning, says he\'s having a ball,|that\'s not a smile, Dave, that\'s no lips at all.',
+      'Dave\'s got two Daves who show up for one swing,|that\'s not a squad, that\'s a temp-agency thing.',
+      'Dave brought a shield with a smile painted on,|the bear took one look and the smile was gone.',
+      'Dave calls a samurai, then calls in a klutz,|one cut and one trip, then they\'re gone. Tough cuts.'],
     generic: ['{hero}, step up. You got a verse? ...No?|Then sit back down, pal. This barn\'s not your show.',
       'We heard about {hero}. We were not impressed.|Four acts in, and still dressed like the rest.',
       '{hero} came to the barn to battle the crew,|we\'d write you a diss, but the hay\'s more fun to chew.',
@@ -1455,7 +1464,8 @@
     priscilla: ['Priscilla, that\'s a C-minus. See me after class.', 'Mic drop, Priscilla. Don\'t fetch it.'],
     dorkhai: ['Master Dorkhai, file that verse under L. For loss.', 'That\'s a wrap, Master Dorkhai. Go clock out.'],
     deckard: ['Deckard bows. We bow back. Then we headbutt!', 'The herd smiles back, Deckard. Nobody trusts anybody.'],
-    rael: ['Ra\'el, put the flame out. This is a barn.', 'That\'s a wrap, Ra\'el. Mind the hay on your way.'],
+    rael: ['Rai\'el, put the flame out. This is a barn.', 'That\'s a wrap, Rai\'el. Mind the hay on your way.'],
+    daveprime: ['That\'s the set, Dave. Take your bones and go home.', 'Smile for the crowd, Dave. Show\'s over. Bones out.'],
     generic: ['{hero}, your whole career\'s an opening act!', 'The end. Applause. Not for you, {hero}.', 'And THAT is why they call it Bar None.',
       'Three bars and a closer. That\'s a wrap, {hero}.'],
   };
@@ -1485,6 +1495,7 @@
     dorkhai: ['Three goats and a bear. I\'ve had worse applicants.', 'Nice bars. Late, but nice. Late fee applies.'],
     deckard: ['What charming little goats. Do come closer. Closer.', 'Lovely verse. I\'d hate for anything to happen to it.'],
     rael: ['Three goats and a bear. Mild. Barely a spark.', 'Nice bars. A little smoky. Needs air.'],
+    daveprime: ['Great bars! I\'d clap, but my hands might fall off!', 'Three goats and a bear! What a crew! Love a crew!'],
     generic: ['Yeah? Well... your mic\'s off.', 'That\'s it? That\'s the verse?', 'I\'ve heard better from a chicken. A shy chicken.'],
   };
   Object.keys(DISS).forEach(function (k) { DD.registerNarration('rap_diss_' + k, DISS[k]); });

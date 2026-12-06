@@ -1,8 +1,8 @@
-# HERO-RAEL — Ra'el the Controlled, the 24th hero (h23)
+# HERO-RAEL — Rai'el the Controlled, the 24th hero (h23)
 
 Owner `h23:hero-rael`. Spec (normative for his content): `.tmp/h23/addendum-rael.md`; plan `.tmp/h23/plan.md` §1.5; contract
-`docs/notes/h23-contract.md`; the user's words `.tmp/h23/request.md`. The id is `rael`; the name is written Ra'el with the
-straight apostrophe U+0027 everywhere (source: `'Ra\'el'`). His own word for himself is lower-case "master" (hello pool only).
+`docs/notes/h23-contract.md`; the user's words `.tmp/h23/request.md`. The id is `rael`; the name is written Rai'el with the
+straight apostrophe U+0027 everywhere (source: `'Rai\'el'`; spelled Ra'el until the user's h25 correction, Dec 5). His own word for himself is lower-case "master" (hello pool only).
 
 ## Files and run commands
 - `js/data/heroes/rael.js` (the kit, the orb, Wildfire, Kindled, the pair's lines `DD.Rael.PEB`, `DD.Rael.stats`),
@@ -17,7 +17,7 @@ straight apostrophe U+0027 everywhere (source: `'Ra\'el'`). His own word for him
 
 ## Summary and the user's brief
 "A male elven wildfire druid, Pebbles's master; lots of interactions with Pebbles, no gameplay bonus; pretty much ranged
-fire spells, including a flaming orb that is an AoE damage orb he can move around." Ra'el the Controlled, Elf, Wildfire Druid,
+fire spells, including a flaming orb that is an AoE damage orb he can move around." Rai'el the Controlled, Elf, Wildfire Druid,
 he/him, 24 HP (+4), AP 3, move 4, init 0, armor 0, complexity 2, colour `#c8512a` (ember; Pebbles is `#ff9d2e`, Dorkhai `#a3423a`).
 The joke: an elf who has watched forests burn and grow back for centuries and calls fire gardening; every blaze is "a controlled
 burn". How he came to be Pebbles's master is never said.
@@ -45,7 +45,7 @@ burn". How he came to be Pebbles's master is never said.
   feeds no Hot Dog); the tile set is `wildfireTiles(ctx)` (a plus, one spread step over burning tiles, at most 13, deterministic).
   Oil, brambles, webs and barrels in it burn as the world's own fire (the player's choice; counted apart as `oilBurn`).
 - **Kindled** (`rae_kindled`, 3 turns): "his fire is on it". Every Burn he or the orb applies goes through `kindle()`
-  (Burn + Kindled, source = Ra'el even when the orb acts). Silence touches five spells (Stick, Wildfire, Flashover, Hot Potato,
+  (Burn + Kindled, source = Rai'el even when the orb acts). Silence touches five spells (Stick, Wildfire, Flashover, Hot Potato,
   Heat Haze); the basic, the orb, Fan, Backdraft, Cinder Step, the signature and Scorch are not spells.
 - Items: The Eternal Pilot Light (legendary weapon, +10% damage; the first destroyed orb of a fight refunds Flaming Orb's cooldown),
   Flame-Retardant Robe (Allegedly) (rare armor, +4 HP, +1 armor, stats only), Marshmallow on a Stick (rare trinket, Marshmallow
@@ -63,8 +63,8 @@ is `rae_marshmallow`. Sim (30 seeds, acts 1-2, party rael / betty / kiri / josia
 literally on the units with `Act.bark`, log last, only with both ACTIVE hero units (`pdown`: Pebbles is the one down), never
 while `Act.simulating`, once a fight a moment, `DD.rng` only. A pair exchange replaces the generic bark of the same beat (orb, fire,
 kill, signature) so two bubbles never crowd him. **No gameplay bonus**: the string `pebbles` is only in `pebblesOf` and the
-`onAllyDowned` check; the suite `NO GAMEPLAY BONUS` pins it (source scan, previews of Ra'el with Pebbles or a stand-in, Pebbles's
-previews with Ra'el or a stand-in, two seeded AutoPlay fights with the cosmetic switch on / off: units, HP, positions, statuses, Hype
+`onAllyDowned` check; the suite `NO GAMEPLAY BONUS` pins it (source scan, previews of Rai'el with Pebbles or a stand-in, Pebbles's
+previews with Rai'el or a stand-in, two seeded AutoPlay fights with the cosmetic switch on / off: units, HP, positions, statuses, Hype
 and the `state.rng` stream bit-identical). `pebbles.js` and `hero_pebbles.js` are untouched. Sim with Pebbles: 3.5 exchanges a fight.
 
 ## Stats counters (`DD.Rael.stats(cs)`, plan D18)
@@ -77,7 +77,7 @@ orb) and is 0 in every fight of both sims; `oilBurn` is the plain oil / bramble 
 Orb in 96-99% of his fights, conjured by round 2 in 88-90%; orb survives 2.1 rounds; **Scorch 0.9-1.2 uses a fight, 1.4 foes a use,
 orb share of his damage 10-11%** (T8 asks for >= 2 uses, >= 1.8 foes, 25-40%: UNDER; the orb's danger term keeps a 8-12 HP body out
 of a crowd, and `rae_scorch.aiScore` (2 per foe, 1.5 per extra) did not move it from 0.89 to 1.1; the knobs are orb HP +2 and Scorch
-+1, plan section 22); burn jumps 2.1-2.4 a fight; Marshmallow 1.0 fires, 3 HP; `allyHarm` 0; 0 errors, 0 DD.warn; Ra'el wins 24-26 of 30
++1, plan section 22); burn jumps 2.1-2.4 a fight; Marshmallow 1.0 fires, 3 HP; `allyHarm` 0; 0 errors, 0 DD.warn; Rai'el wins 24-26 of 30
 in those two forced parties (not a balance reading: BAL owns the numbers).
 
 ## Deviations
@@ -94,17 +94,17 @@ in those two forced parties (not a balance reading: BAL owns the numbers).
 6. **Cinder Step's and the signature's descs name the Wildfire's Burn** ("Wildfire (Burn 2)") so desc == execute is readable.
 7. **A tile that is already on fire (the plain `fire` surface) is left as it is** by Wildfire's lighting; only oil, brambles, webs and
    other things that react to fire burn as plain fire; everything else becomes Wildfire.
-8. **The `hurt` moment skips a killing blow** (the down moment is the beat); the victory log line "Pebbles and Ra'el agree, loudly,
+8. **The `hurt` moment skips a killing blow** (the down moment is the beat); the victory log line "Pebbles and Rai'el agree, loudly,
    on who is whose master." became "... on who is walking whom." (lower-case "master" lives in the hello pool only).
 9. **Kindled's desc is a function** and **Fan the Flames' icon is 🪭** (the generic Rally skill owns 🌬️: a kit-suite rule).
-10. **The orb's summon desc says "acts on Ra'el's turn"** (the construct sweep bans "his" in a summon's own text).
-11. **Charmed**: `Grid.hostile(a, b)` reads the TARGET's own side, so a charmed FOE is still a foe to every hero (Ra'el hits it);
+10. **The orb's summon desc says "acts on Rai'el's turn"** (the construct sweep bans "his" in a summon's own text).
+11. **Charmed**: `Grid.hostile(a, b)` reads the TARGET's own side, so a charmed FOE is still a foe to every hero (Rai'el hits it);
     the friendly-fire sweep therefore charms a HERO instead. Wildfire burns by base side: a charmed foe on loan still burns (Ellaria's
     brambles' precedent).
 
 ## Requests
 - `tests/engine_tests.js` (contract owner / lead), suite "engine: name words (h23)": it fails once he registers, for two reasons
-  that are the suite's, not his: (a) section 2 asserts no registered name changes its words, but `heroes/rael "Ra'el": [] -> ["Ra'el"]`
+  that are the suite's, not his: (a) section 2 asserts no registered name changes its words, but `heroes/rael "Rai'el": [] -> ["Rai'el"]`
   is the intended change (exempt `rael`); (b) section 3 swaps the real `rael` for the stand-in `test_raelish` (same id COUNT), and
   `actions.js` `heroNameTests()` caches its list by the NUMBER of heroes only, so the cached list still names `rael`
   and drops the stand-in's lines (3 asserts). Fix in the suite: bust the cache (register and delete a throwaway hero first) or key it
@@ -123,14 +123,14 @@ a cooldown value, which the brief does not state).
 READY: hero-rael
 
 ## Review (h23)
-Adversarial review of the landed Ra'el (reviewer). Verified by running code: the hero suites, three new fuzz / purity suites, and forced-party
+Adversarial review of the landed Rai'el (reviewer). Verified by running code: the hero suites, three new fuzz / purity suites, and forced-party
 sims from the plan's block (161300-161329 party=rael,ellaria,josiah,kiri; 161600-161629 party=rael,pebbles,josiah,kiri).
 
 ### Found and fixed
 1. **allyHarm was not 0 with Ellaria's party** (8 of 606 fights, the counter prints "MUST BE 0"; the owner's own sim had no Ellaria / corgi in
    it). The damage was `cause=bump` on a corgi, a raven, a duck or Ellaria. Traced with a stack capture inside `guarded()`:
    `Act.push < Act.knockback < onDealDamage` = a wearer's ITEM (Big Stick (Diplomatic Edition), Mjölnir's Cousin Darryl) knocking back the foe
-   Ra'el just hit; the engine's bump then costs the ally behind the foe 3. That is `items.js` behaviour for every hero, not his kit. Fix:
+   Rai'el just hit; the engine's bump then costs the ally behind the foe 3. That is `items.js` behaviour for every hero, not his kit. Fix:
    `guarded()` measures knockbacks apart (a temporary wrap of `Act.knockback`) and does not count them as allyHarm. Request below.
 2. **Backdraft's collision rule is now decided after the push, not before.** `pushAway` used to scan the path for an ally (up to `n`
    tiles) and pass `bump: 0` only then; a slide on ice, a lengthening hook or any path the scan did not model could still route the engine's
@@ -166,18 +166,18 @@ the onAllyDowned check (source scan), previews equal real, one conditional heal 
 - 161600-161629 party=rael,pebbles,josiah,kiri (normal, run before the fixes): 17/30 (57%, CI 39-73%), allyHarm in 1 fight (the same item cause,
   not re-run), 3.5 pair exchanges a fight.
 - Full `tools/test.sh`: 1566 suites; failing sections are only the two already named as requests (engine "name words (h23)" 4 asserts, integration
-  CONSTRUCTS floor 1 assert). One run also showed "integration: V3 - determinism ... act-4 AutoPlay fight bit-identical" (h21 party, no Ra'el) and the
+  CONSTRUCTS floor 1 assert). One run also showed "integration: V3 - determinism ... act-4 AutoPlay fight bit-identical" (h21 party, no Rai'el) and the
   next run and a solo run passed: a flake from a neighbouring owner's work in progress, watch it in the integration wave.
-- Shots read: gallery Ra'el (all poses and statuses), party deploy at yaw 90, orb + Scorch at yaw 200 and 37.5. Yaw 0 and 270 not separately read.
+- Shots read: gallery Rai'el (all poses and statuses), party deploy at yaw 90, orb + Scorch at yaw 200 and 37.5. Yaw 0 and 270 not separately read.
 
 ## QA fixer (content) - RAEL-1/2/4/5/7, V1-V4
 - RAEL-1: lightTile(x, y, turns, burn, user, plain): Cinder Step and Nature's Reset Button pass plain = true and skip tiles that react to fire (oil, brambles, webs), so they never light real fire; their descs say "plain ground only". Wildfire alone lights oil, and its desc now says real fire spreads along the slick and burns allies too (unchanged behaviour).
 - RAEL-2 passive desc: "dies while still Burning". RAEL-4: orb desc ends "Click it or press Tab to steer it." RAEL-5: Heat Haze desc says "(counted in steps, no diagonals)"; shape unchanged (no balance move). RAEL-6/V1-V4: wording only.
-- RAEL-7: any foe death with Ra'el active offers the pair's "kill" exchange (once a fight, DD.rng, never simulating).
+- RAEL-7: any foe death with Rai'el active offers the pair's "kill" exchange (once a fight, DD.rng, never simulating).
 
 ## Tune (Dec 2) - tune:rael (the lead's R1-R3 and the user's "Lifetime")
 Scratch and raw pages: `.tmp/h23/tune/rael/` (`run_it.sh`, `run_pages.sh`, `compose.sh <it>` writes `keys.txt`; `rh.sh` is R_H).
-Seeds: normal 220000 + 1000k (3 pages), forced Ra'el T_A / T_B at 220500 + 1000k, probes 220800-220899 (acts 1-2), a confirmation forced
+Seeds: normal 220000 + 1000k (3 pages), forced Rai'el T_A / T_B at 220500 + 1000k, probes 220800-220899 (acts 1-2), a confirmation forced
 reading of the final code at 224500. R_H is read against the pooled references of int + it2 + the audit (Betty + Mayor Buga, 251 / 1200 =
 20.9%; the references did not change, so they were not re-run: not paired on the same seeds). Every page: errors 0, DD.warn 0, stalls 0.
 The other tuner (Deckard) edited his file at the same time: the normal pages carry his work in progress.
@@ -237,7 +237,7 @@ orb HP +2 75 / 18.6% / 1.33 / 0.73; and without the conjure's +2 term 76 / 18.7%
 - References not re-run (see above).
 
 **Requests**
-- `tests/content/integration.js` (integrator / lead), suite "integration: h23 - A Day's Work on Ra'el counts the orb's damage ...":
+- `tests/content/integration.js` (integrator / lead), suite "integration: h23 - A Day's Work on Rai'el counts the orb's damage ...":
   lines 1931 and 1939 pin Scorch I at 3; it is 5 now (`DD.getSkill('rae_scorch').levels[0].dmg`, or `DD.Rael`'s `SCORCH_LV`). Line 1936
   ("his own hit: 4 + 1 for the seal") still passes by its measured total but Strike a Match is 3: read `DD.getSkill('rae_basic').levels[0].dmg`.
 - `docs/DESIGN.md` section 5 (lines 424-427, not mine): "Scorches for 3 / 4 / 4 + Burn 1" and "a killable 8-12 HP body" -> 5 / 6 / 6 + Burn 1,
@@ -248,6 +248,6 @@ orb HP +2 75 / 18.6% / 1.33 / 0.73; and without the conjure's +2 term 76 / 18.7%
 - `guarded()` now leaves out the generic cursed Flail of Uncontrolled Flailing's backswing (`js/data/items.js`, 2 to each adjacent ally,
   tag `item_flail`) exactly as it leaves out item knockbacks: while a guarded skill runs, his passive's `onDealDamage` (the wearer is
   the source) adds that HP to the item share, so `allyHarm` counts only his kit. The audit's 6 forced fights with allyHarm > 0 were this
-  item on one run. Test: `hero_rael: tune fix (Dec 4) - the cursed Flail's backswing ...` (Ra'el wears the Flail, a knight beside him
+  item on one run. Test: `hero_rael: tune fix (Dec 4) - the cursed Flail's backswing ...` (Rai'el wears the Flail, a knight beside him
   loses HP, allyHarm 0). No number changed.
 - `tests/content/integration.js` now reads Scorch I and Strike a Match live (the request above), and the seal count it holds.

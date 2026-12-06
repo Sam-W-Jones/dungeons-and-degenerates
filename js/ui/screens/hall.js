@@ -17,6 +17,7 @@
   const TABS = [['records', '📜', 'Records'], ['heroes', '🧙', 'Heroes'], ['codex', '📖', 'Codex'], ['blessings', '🎲', 'Blessings'], ['history', '⏳', 'History']];
   const BLESS_ORDER = ['legendary', 'rare', 'uncommon', 'common', 'cursed'];
   const TIER_ORDER = { boss: 0, elite: 1, normal: 2, minion: 3 };
+  const HALL_ROWS = 6;   // h25: the Hall's hero grid shows six rows of four; past 24 it scrolls
 
   let st = null;
 
@@ -162,12 +163,15 @@
     const UI = DD.UI, el = UI.el;
     const recs = heroRecords();
     const box = el('div.hall-roster');
+    if (typeof UI.debugPadHeroes === 'function') UI.debugPadHeroes();   // h25: debug pages only (padHeroes=<n>)
     const ids = UI.heroIds();
     // more than a 4 × 4 grid: still 4 columns, one more row; `.many` tightens each card a little (CSS) so 17 to 20 fit
     // 1024×640 to 1920×1080 (the fit suite checks it, worst-case cards included). h19: more than twenty (4 × 5)
     // take a sixth row, and `.crowd` keeps the small type and portrait at every width so it fits too (h21: the
-    // twenty-two are 4, 4, 4, 4, 4, 2; h23: 24 seats, exactly full, 4 × 6; the six rows hold no more than 24, a 25th hero is the next layout job)
-    const grid = el('div.hall-heroes', { class: ids.length > 4 * 4 ? ['many', ids.length > 4 * 5 ? 'crowd' : ''] : null });
+    // twenty-two are 4, 4, 4, 4, 4, 2; h23: 24 seats, exactly full, 4 × 6). h25 (H1): twenty-five and more keep the
+    // same cards and scroll past 24 (`.scrolls`) inside the grid's own box, six rows tall, under the DM's count line
+    const scrolls = ids.length > HALL_ROWS * 4;
+    const grid = el('div.hall-heroes', { class: ids.length > 4 * 4 ? ['many', ids.length > 4 * 5 ? 'crowd' : '', scrolls ? 'scrolls' : ''] : null });
     ids.forEach(function (id) {
       const d = DD.getHero(id);
       const r = recs[id];
@@ -190,7 +194,61 @@
       played >= total ? 'All ' + total + ' heroes have braved a campaign. The DM is running out of excuses to kill them.' :
         played + ' of ' + total + ' heroes have braved a campaign. The rest are "still making their character".', { cls: 'center' }));
     box.appendChild(grid);
+    if (scrolls) {
+      // h25 (QA SCR-3): the chip counts the heroes below the fold ("1 more hero below ▾"), recounted as the grid scrolls
+      const chip = UI.scrollHint(grid, 'More heroes below ▾');
+      grid.addEventListener('scroll', function () { relabel(grid, chip); }, { passive: true });
+      // [h25 review:shared] re-measured at once on a window resize (the resize steps run before layout, so that frame
+      // paints it) and once the web fonts have settled; a ResizeObserver on the grid and its 24th card (the capped grid
+      // keeps its box when only the type scales: html's font-size follows the viewport) catches the rest a tick later,
+      // because a size change inside the observer's own callback is a "ResizeObserver loop" page error (DD.errors)
+      const onResize = function () {
+        if (!grid.isConnected) { window.removeEventListener('resize', onResize); return; }
+        capRows(grid);
+      };
+      window.addEventListener('resize', onResize);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (grid.isConnected) capRows(grid); });
+      if (typeof ResizeObserver === 'function') {
+        let queued = false;
+        const ro = new ResizeObserver(function () {
+          if (queued) return;
+          queued = true;
+          setTimeout(function () { queued = false; if (grid.isConnected) capRows(grid); }, 0);
+        });
+        ro.observe(grid);
+        const last = grid.querySelectorAll('.hh-card')[HALL_ROWS * 4 - 1];
+        if (last) ro.observe(last);
+      }
+    }
     return box;
+  }
+  /**
+   * h25: the Hall's hero grid past 24 is HALL_ROWS rows tall (the proven 4 × 6: rows 1-6 hold the same cards as at 24),
+   * measured from its cards once it is laid out; the rest scroll. `hallScroll=1` (debug pages, the layout shots) shows
+   * it scrolled to the bottom.
+   */
+  function capRows(grid) {
+    const cards = grid.querySelectorAll('.hh-card');
+    const last = cards[HALL_ROWS * 4 - 1];
+    if (!last || !cards[0].offsetHeight) return;
+    const cs = getComputedStyle(grid);
+    const top = cards[0].getBoundingClientRect().top, bottom = last.getBoundingClientRect().bottom;
+    const h = Math.ceil(bottom - top + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) * 2);
+    if (grid.style.maxHeight !== h + 'px') grid.style.maxHeight = h + 'px';
+    if (DD.debug && DD.params.hallScroll === '1') grid.scrollTop = grid.scrollHeight;
+    // [h25 review:shared] the chip and the fade follow the new cap at once (a repeat call re-measures)
+    if (DD.UI && typeof DD.UI.scrollHint === 'function') relabel(grid, DD.UI.scrollHint(grid));
+  }
+  /**
+   * h25 (QA SCR-3): the scroll chip's words, "1 more hero below ▾" / "N more heroes below ▾": the cards not yet fully in
+   * the grid's view below its fold (party select counts its roster the same way).
+   */
+  function relabel(grid, chip) {
+    if (!chip || !grid || !grid.isConnected) return;
+    const fold = grid.getBoundingClientRect().bottom + 1;
+    const n = Array.prototype.filter.call(grid.querySelectorAll('.hh-card'), function (c) { return c.getBoundingClientRect().bottom > fold; }).length;
+    const words = n > 0 ? n + ' more ' + (n === 1 ? 'hero' : 'heroes') + ' below ▾' : 'More heroes below ▾';
+    if (chip.textContent !== words) chip.textContent = words;
   }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
@@ -389,6 +447,8 @@
     body.innerHTML = '';
     const view = st.tab === 'heroes' ? heroes() : st.tab === 'codex' ? codex() : st.tab === 'blessings' ? blessings() : st.tab === 'history' ? history() : records();
     body.appendChild(view);
+    const crowd = view.querySelector('.hall-heroes.scrolls');
+    if (crowd) capRows(crowd);   // h25: at once (the screen is in the document), then again on every resize
     body.scrollTop = 0;
     DD.Storage.set('ui.hallTab', st.tab);
     UI.hideTooltip();

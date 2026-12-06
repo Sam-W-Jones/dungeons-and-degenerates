@@ -34,6 +34,8 @@
     priscilla: 'ev_pri_urgent_bird', dorkhai: 'ev_dor_help_wanted',
     // h23, heroes 23-24 (the same landing rule, plan D5)
     deckard: 'ev_dec_reasonable_offer', rael: 'ev_rae_controlled_burn',
+    // h25, hero 25 (the same landing rule, plan D5)
+    daveprime: 'ev_dav_gloomy_crypt',
   };
   // second events for Slate and Mayor Buga (DESIGN §11 offers two ideas each)
   const HERO_EXTRA = { ev_sla_sculptor: 'slate', ev_buga_toaster_cult: 'buga' };
@@ -48,7 +50,9 @@
     basanos: 'Basanos', valdris: 'Valdris', hjalmar: 'Hjalmar', pebbles: 'Pebbles', benedick: 'Benedick',
     rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus',
     priscilla: 'Priscilla', dorkhai: 'Master Dorkhai',   // h21 (plan D7: his full name, title included)
-    deckard: 'Deckard', rael: 'Ra\'el',   // h23 (the apostrophe is one word for the party filter)
+    deckard: 'Deckard', rael: 'Rai\'el',   // h23 (the apostrophe is one word for the party filter)
+    // h25 (plan D7): "Dave" finds both "Dave Prime" and "Dave" by indexOf, never "Davimoto" or "Stepdave" (the summons)
+    daveprime: 'Dave',
   };
   // heroes with exactly one hero event whose text features them: the v2 roster's last six, then V3's, then h19's
   const ONE_EVENT_HEROES = ['kiri', 'betty', 'basanos', 'valdris', 'hjalmar', 'pebbles'];
@@ -56,6 +60,7 @@
   const H19_ONE_EVENT_HEROES = ['rasma', 'biz', 'gus'];
   const H21_ONE_EVENT_HEROES = ['priscilla', 'dorkhai'];
   const H23_ONE_EVENT_HEROES = ['deckard', 'rael'];
+  const H25_ONE_EVENT_HEROES = ['daveprime'];
   // the user's pronouns: she/her for these four (h21: Priscilla, plan D6), he/him for every other hero
   const SHE = ['ellaria', 'sparrow', 'kiri', 'priscilla'];
   const HE_WORDS = ['he', 'him', 'his', 'himself'];
@@ -87,7 +92,7 @@
   const FORESHADOW = { idle_dm: [/tucks his feet up/, /Something under the table bumps/], act_clear: [/A text from "S"/],
     boss_start: [/glances at the floor/], act_intro_3: [/says it to the floor/], victory: [/checks under the table/] };
   // a number of doors or heroes written out (they come from the registry): never in act-4 text
-  const COUNT_WORDS = /\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty-one|twenty-two|twenty-three|twenty-four|twenty) (?:mini-?bosses|doors|rooms|heroes|lanes|favourites|toys)\b/i;
+  const COUNT_WORDS = /\b(?:four|five|six|sixteen|seventeen|eighteen|nineteen|twenty(?:-(?:one|two|three|four|five|six|seven|eight|nine))?|thirty(?:-(?:one|two|three|four|five|six|seven|eight|nine))?) (?:mini-?bosses|doors|rooms|heroes|lanes|favourites|toys)\b/i;
   const POCKET_GOLD = 15;
   const CONSOLATION_GOLD = 30;
   const DEBT_SCAR = 'scar_owes_the_dm';   // Corelos' fine print
@@ -889,13 +894,35 @@
       } },
       det(function (c) {
         const u = c.upgradeAny();
-        c.ok(u.i !== c.st || c.alive.length === 1, 'another hero trains (hero ' + u.i + '; Ra\'el is hero ' + c.st + ')');
+        c.ok(u.i !== c.st || c.alive.length === 1, 'another hero trains (hero ' + u.i + '; Rai\'el is hero ' + c.st + ')');
         if (u.i >= 0) c.ok(c.out.text.indexOf(DD.Run.heroName(u.i) + ' takes notes') >= 0, 'the outcome names the hero who trained');
         c.goldIs(u.gold); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars();
       }),
       det(function (c) {
         c.goldIs(30); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
         c.ok(c.out.text.indexOf('tips the party 30 gold') >= 0, 'the outcome names the farmer\'s tip');
+      }),
+    ],
+    // h25: hero 25 (addendum-daveprime §15); no named level-up, every branch ends with the skeletons cheering up
+    ev_dav_gloomy_crypt: [
+      { branches: ['party', 'conga'], check: function (c) {
+        c.noLevels(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        if (c.gold === 90) { c.hpSame(); c.ok(c.out.text.indexOf('pays 90 gold') >= 0, 'the outcome names the skeleton\'s 90 gold'); return 'party'; }
+        c.goldIs(0); c.hurt(c.st, 0.25); c.hpSame(c.st);
+        c.ok(/still dancing/.test(c.out.text), 'the skeletons cheer up even when it gets out of hand');
+        return 'conga';
+      } },
+      det(function (c) {
+        const u = c.upgradeAny();
+        c.ok(u.i !== c.st || c.alive.length === 1, 'another hero trains (hero ' + u.i + '; Dave Prime is hero ' + c.st + ')');
+        if (u.i >= 0) c.ok(c.out.text.indexOf(DD.Run.heroName(u.i) + ' practises') >= 0, 'the outcome names the hero who trained');
+        c.goldIs(u.gold); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars();
+        c.ok(/grinning/.test(c.out.text), 'the skeletons cheer up');
+      }),
+      det(function (c) {
+        c.goldIs(30); c.noLevels(); c.hpSame(); c.noFight(); c.noItems(); c.noScars(); c.noSkills();
+        c.ok(c.out.text.indexOf('presses 30 gold') >= 0, 'the outcome names the skeleton\'s 30 gold');
+        c.ok(/wave back/.test(c.out.text), 'every skeleton waves back');
       }),
     ],
   };
@@ -990,7 +1017,7 @@
       t.ok(evs.some(function (ev) { return ev.hero === hid; }), hid + ': has a hero event');
     });
     // the six heroes of the v2 roster have exactly one event each, and theirs is about them; so do V3's Benedick, h19's three and h21's two
-    ONE_EVENT_HEROES.concat(V3_ONE_EVENT_HEROES, H19_ONE_EVENT_HEROES, H21_ONE_EVENT_HEROES, H23_ONE_EVENT_HEROES).forEach(function (hid) {
+    ONE_EVENT_HEROES.concat(V3_ONE_EVENT_HEROES, H19_ONE_EVENT_HEROES, H21_ONE_EVENT_HEROES, H23_ONE_EVENT_HEROES, H25_ONE_EVENT_HEROES).forEach(function (hid) {
       const evh = evs.filter(function (ev) { return ev.hero === hid; });
       t.eq(evh.length, 1, hid + ': one event');
       if (evh[0]) t.ok(evh[0].text.indexOf(HERO_NAMES[hid]) >= 0, hid + ': the event text features ' + HERO_NAMES[hid]);
@@ -1123,11 +1150,11 @@
     });
   });
 
-  // h23 (addendum-rael §14.4): Ra'el's event adds one Pebbles sentence when Pebbles is in the party, and nothing else
-  T.suite('narrative: h23 — Ra\'el\'s controlled burn: the Pebbles sentence is text only (no number differs, the event never requires Pebbles)', function (t) {
+  // h23 (addendum-rael §14.4): Rai'el's event adds one Pebbles sentence when Pebbles is in the party, and nothing else
+  T.suite('narrative: h23 — Rai\'el\'s controlled burn: the Pebbles sentence is text only (no number differs, the event never requires Pebbles)', function (t) {
     runLab(t, function () {
       const def = DD.getEvent('ev_rae_controlled_burn');
-      if (!def || !DD.getHero('rael') || !DD.getHero('pebbles')) { t.skip('Ra\'el or Pebbles not loaded'); return; }
+      if (!def || !DD.getHero('rael') || !DD.getHero('pebbles')) { t.skip('Rai\'el or Pebbles not loaded'); return; }
       const comp = companions('rael').filter(function (id) { return id !== 'pebbles'; });
       const withP = baseRun(['rael', 'pebbles', comp[0], comp[1]], 1, 'narr:h23:p');
       const withoutP = baseRun(['rael', comp[0], comp[1], comp[2]], 1, 'narr:h23:np');
@@ -1144,7 +1171,7 @@
             return { text: out.text, gold: a.gold - b.gold, hp0: a.hp[0] - b.hp[0] };
           });
           t.eq(res[0].gold, res[1].gold, 'choice ' + ci + ' seed ' + k + ': the same gold with and without Pebbles');
-          t.eq(res[0].hp0, res[1].hp0, 'choice ' + ci + ' seed ' + k + ': Ra\'el\'s HP changes the same');
+          t.eq(res[0].hp0, res[1].hp0, 'choice ' + ci + ' seed ' + k + ': Rai\'el\'s HP changes the same');
           t.ok(/Pebbles/.test(res[0].text) && !/Pebbles/.test(res[1].text), 'choice ' + ci + ' seed ' + k + ': the Pebbles sentence only with him');
           t.eq(res[0].text.replace(/ Pebbles [^.]*\.(?: [^.]*\.)*$/, ''), res[1].text, 'choice ' + ci + ' seed ' + k + ': the rest of the text is identical');
         }

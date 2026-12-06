@@ -102,7 +102,7 @@ fire bomb, an aimed barrel). Zero in every sim fight.
 
 ## Requests
 - **h23:integrate** (`tests/content/integration.js`, `shared.js`): add `'deckard'` to `ALL` and `REAL` (LAST), `'dec'` to
-  `HERO_PREFIX`, empty `PENDING_HEROES` once Ra'el is in, keep `WORN['lift:deckard']`; README line "Deckard (a fey-pact warlock)".
+  `HERO_PREFIX`, empty `PENDING_HEROES` once Rai'el is in, keep `WORN['lift:deckard']`; README line "Deckard (a fey-pact warlock)".
 - **h23:balance**: the sim shows the kit well under plan 3.3 T7 / T10 on acts 1-2 (see "Numbers"): the cause is the AutoPlay / loadout
   (the 2-AP skills are learned late and AutoPlay prefers the 1-AP basic and Sweet Nothings), not a rule bug. Knobs, in order, from
   addendum section 15 (form cooldown, form +2, Marks, the fear half damage, Dread Dividend 4, HP 24); a design lever that is NOT in
@@ -228,7 +228,7 @@ lever that would raise uses and fear, and the lead's condition for it (forced un
   just before, so on that turn its hit on him lands for 0 (the user's Flee: it never attacks him that turn): expect 0 for `g[2]` (4 stays right
   for the boss and the immovable foe); the Dividend lines `'lift:deckard>deckard +4'` -> `+5` (or read `DD.Deckard.DIV`) and `Deckard 10 -> 14`
   -> `15`; the "backs off 2 tiles" / "flinch" wording -> "flees". (2) suite "h23 - Priscilla's errand ...": `'lift:deckard>deckard +4'` -> `+5`.
-  These 4 assertions are the only failures of the full run that come from this tune (the other 2 are the Ra'el tuner's Scorch 3 -> 5).
+  These 4 assertions are the only failures of the full run that come from this tune (the other 2 are the Rai'el tuner's Scorch 3 -> 5).
 - **docs/DESIGN.md section 5 Sustain paragraph** (contract / auditor): "Deckard's Dread Dividend (... : 4), with the Silk Waistcoat ... adding 2"
   -> 5 (the waistcoat still adds 2, so 7).
 - **auditor** (balance.md, h23-digest.md, release-notes.md): the numbers above; the release note's fear sentence ("his damaging skills (not the

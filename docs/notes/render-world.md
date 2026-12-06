@@ -1138,9 +1138,9 @@ the fire; Master Dorkhai on [0, 2] in front of the signpost, on Hjalmar's screen
 them (the only free tile next to Hjalmar's [1, 1]: [1, 0] bush, [0, 0] tree, [2, 1] / [1, 2] taken); Benedick on the
 path. `render: title campfire (h21)` and the V3 / h19 campfire suites PASS with both registered. No change.
 
-## h23 (H23-SEATS: title campfire seats for Deckard and Ra'el)
+## h23 (H23-SEATS: title campfire seats for Deckard and Rai'el)
 - `TITLE_SLOTS` gains two seats before Benedick's: Deckard `[0, 1]` (index 21; grass, height 1, the dark back-left corner by the bush
-  at [1, 0]: alone at the edge of the light) and Ra'el `[5, 6]` (index 22; grass, height 0, directly south of Pebbles at [5, 5]: the
+  at [1, 0]: alone at the edge of the light) and Rai'el `[5, 6]` (index 22; grass, height 0, directly south of Pebbles at [5, 5]: the
   master a step behind his dog). Benedick becomes index 23 and stays `[4, 6]`. The fallback `HERO_ORDER` equals `UI.HERO_ORDER`.
   Fallbacks (not needed): [1, 6] and [6, 4].
 - Seats are keyed to the order index, so nobody else moves while the two register (suite `render: title campfire (h23)`: stand-in
@@ -1171,3 +1171,43 @@ Title campfire shot at 1280x720 with 24 seated: nobody in the fire, the two new 
   with the layout fix both bubbles are readable at once, so it is cosmetic only.
 - `js/data/heroes/deckard.js`: optional, `decOverlay`'s form antlers / shadow could be larger; the generic aura above already
   carries the read at zoom 1.
+
+## h25 (H25-LAYOUT: Dave Prime's campfire seat, Benedick keyed by id, the spare tiles)
+READY: h25 layout
+
+- **Seat model (plan D3, C1 + C2-lite)**: `TITLE_HAND` (the hand-placed chairs, in order; h25 appends Dave Prime's `[2, 6]`: grass,
+  height 0, the front row beside the cobble path, facing the fire, x - y < 0), `TITLE_KEYED = { benedick: [4, 6] }` (by id, whatever
+  his place in the order), `TITLE_SPARE = [[1, 6], [0, 5], [6, 4], [3, 6]]` (the open grass left, then the cobble by the path).
+  `titleChairs(order)` → entry i is order[i]'s chair (keyed by id, else the next hand chair, then the next spare, null past them),
+  then the chairs nobody of the order holds. `titleHeroes` keeps the h19 rule (a hero of the order sits in his chair, an
+  unregistered one leaves it empty, a registered hero the order does not list takes the first free chair). Room: 24 hand + Benedick
+  + 4 spares = 29 heroes with no renderer edit; a 30th is not drawn and a quiet `console.info('[DD] title campfire: no chair left
+  for …')` says so once per change (never DD.warn). The path queue (C2's second half) is DEFERRED (plan D14): needed at hero 30.
+  Hero 26: append his chair to TITLE_HAND (optional: without it he takes `[1, 6]`), add his id before Benedick in both orders.
+- `TITLE_SLOTS` (unchanged export `DD.Render.TITLE_SLOTS`) is now `titleChairs(HERO_ORDER)`: seat i of the fallback order, then
+  the free spares (29 entries), so the older suites' `S[O.indexOf(id)]` still reads each hero's chair.
+- Fallback `HERO_ORDER` = `UI.HERO_ORDER` id for id (`'daveprime'` after `'rael'`, before `'benedick'`).
+- **render_tests**: the pins at the h19 tail string, the h21 / h23 `O.length === 24` and `indexOf('benedick') === 23` are RELATIVE
+  (`H25_HEROES` / `AFTER_H23` lists, `O.length === UI.HERO_ORDER.length`, "only the newest heroes sit between Rai'el and Benedick").
+  New suites: `render: title campfire (h25) — Dave Prime [2, 6] …` (seat, tile, front row, facing rule, unique, open ground,
+  Benedick last at [4, 6] keyed, nobody moves while he registers via a stand-in, every registered hero seated) and `… heroes past
+  the hand-placed chairs take the spare tiles …` (the order padded with fake ids to 29: all seated, unique, open, never water or
+  the fire's inner ring, the newcomers take the spares in order, Benedick unchanged, nobody of the real order moves; a 30th not
+  drawn, the others keep their chairs, no DD.warn, no DD.problems). `suite=render: title`: 6 suites, 111 assertions green.
+- Shot: the title at 1280x720 with the 24 registered (Dave Prime's chair [2, 6] empty in the front row, Benedick on the path).
+
+### Requests
+- none.
+
+## Review (h25, review:shared)
+
+- `TITLE_HAND` + `TITLE_KEYED` + `TITLE_SPARE` / `titleChairs(order)` read: 24 hand chairs for the 24 non-keyed heroes of the order
+  (Dave Prime, index 23, gets the append `[2, 6]`: grass, h0, front row, the path's cobble at `[3, 6]` beside him, facing the fire),
+  Benedick keyed at `[4, 6]` and still last, the spares `[1, 6]`, `[0, 5]`, `[6, 4]`, `[3, 6]` open ground (no prop, no water), so 29
+  chairs; a 30th is listed in `unseated` with a `console.info`, never `DD.warn`. A registered hero the order does not list still takes the
+  first free chair (an unregistered order hero's chair included): the pre-h25 rule, unchanged.
+- `suite=title campfire`: 5 suites, 105 assertions green (the h19 / h21 / h23 suites unchanged, the two h25 suites). The fallback order
+  equals `UI.HERO_ORDER` id for id.
+- Shot `.tmp/h25/review-shared/title_1280.png` (1280x720, Dave Prime registered by then): 25 at the fire, nobody in the flames, Dave Prime
+  in the front row left of the path beside Benedick's shell, lime tabard and yellow shield readable.
+- No renderer edit in this review.

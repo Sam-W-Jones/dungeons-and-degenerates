@@ -6077,22 +6077,23 @@
   });
 
   // h23 (plan D7): the party filter's name words (actions.js heroNameTests, ui.js, svammiel.js namedBark and the suites' copies)
-  // used split(/[^A-Za-z]+/), which leaves Ra'el (Ra, el) with no word. The new expression keeps an inner apostrophe and
-  // strips leading and trailing ones; no existing hero, enemy or summon name changes its words.
-  T.suite('engine: name words (h23) - Ra\'el is one word for the party filter; every other name keeps its words', function (t) {
+  // used split(/[^A-Za-z]+/), which left the name (then spelled Ra'el: Ra, el) with no word; the h25 spelling Rai'el
+  // would split to Rai alone. The new expression keeps an inner apostrophe and strips leading and trailing ones; no
+  // existing hero, enemy or summon name changes its words.
+  T.suite('engine: name words (h23) - Rai\'el is one word for the party filter; every other name keeps its words', function (t) {
     const A = DD.Act;
     function isWord(w) { return w.length >= 3 && /^[A-Z]/.test(w) && w !== 'The'; }
     function oldWords(n) { return String(n).split(/[^A-Za-z]+/).filter(isWord); }
     function newWords(n) { return String(n).split(/[^A-Za-z']+/).map(function (w) { return w.replace(/^'+|'+$/g, ''); }).filter(isWord); }
     // 1. the stand-in name
-    t.eq(JSON.stringify(oldWords('Ra\'el')), '[]', 'before: Ra\'el has no name word (Ra, el are under 3 letters)');
-    t.eq(JSON.stringify(newWords('Ra\'el')), '["Ra\'el"]', 'after: Ra\'el is exactly one word, "Ra\'el"');
-    t.eq(JSON.stringify(newWords('\'Ra\'el\'')), '["Ra\'el"]', 'leading and trailing apostrophes are stripped');
+    t.eq(JSON.stringify(oldWords('Rai\'el')), '["Rai"]', 'before: the old split cut Rai\'el to "Rai" (and the old spelling Ra\'el to no word at all)');
+    t.eq(JSON.stringify(newWords('Rai\'el')), '["Rai\'el"]', 'after: Rai\'el is exactly one word, "Rai\'el"');
+    t.eq(JSON.stringify(newWords('\'Rai\'el\'')), '["Rai\'el"]', 'leading and trailing apostrophes are stripped');
     t.eq(JSON.stringify(newWords('Lil\' Kid')), '["Lil","Kid"]', 'a trailing apostrophe on another word does not stick (Lil\' Kid: Lil, Kid)');
-    const re = new RegExp('\\b(' + newWords('Ra\'el').join('|') + ')\\b');
-    t.ok(re.test('Ra\'el') && re.test('Ra\'el\'s orb') && re.test('Look out, Ra\'el!') && !re.test('Rael') && !re.test('Ra\' elf') && !re.test('Ra\'elf'),
-      '\\bRa\'el\\b matches "Ra\'el" and "Ra\'el\'s" (whole word), not "Rael" or "Ra\'elf"');
-    t.ok(/^\W*([A-Z][A-Za-z' .-]*?),\s*(?:[Gg]et up)/.exec('Ra\'el, get up!')[1] === 'Ra\'el', 'the get-up call regex (actions.js GET_UP) takes "Ra\'el, get up!"');
+    const re = new RegExp('\\b(' + newWords('Rai\'el').join('|') + ')\\b');
+    t.ok(re.test('Rai\'el') && re.test('Rai\'el\'s orb') && re.test('Look out, Rai\'el!') && !re.test('Rael') && !re.test('Rai') && !re.test('Ra\' elf') && !re.test('Rai\'elf'),
+      '\\bRai\'el\\b matches "Rai\'el" and "Rai\'el\'s" (whole word), not "Rael", "Rai" or "Rai\'elf"');
+    t.ok(/^\W*([A-Z][A-Za-z' .-]*?),\s*(?:[Gg]et up)/.exec('Rai\'el, get up!')[1] === 'Rai\'el', 'the get-up call regex (actions.js GET_UP) takes "Rai\'el, get up!"');
     // 2. every registered name keeps its words (hero, enemy, boss and summon names): print both lists, assert byte-identical
     const kinds = ['heroes', 'enemies', 'summons'];
     let total = 0;
@@ -6110,35 +6111,35 @@
     kinds.forEach(function (k) { t.log(k + ' (' + listed.filter(function (l) { return l.indexOf(k + '/') === 0; }).length + '): ' + listed.filter(function (l) { return l.indexOf(k + '/') === 0; }).join('  ')); });
     t.ok(total >= 50, total + ' registered names compared');
     t.eq(diffs.length, 0, 'no registered name changes its words (before / after): ' + diffs.join(' | '));
-    // 3. a stand-in hero named Ra'el drives the real filters
-    // (the real Ra'el, once registered, is set aside meanwhile: he is not in these fights and would drop the lines)
+    // 3. a stand-in hero named Rai'el drives the real filters
+    // (the real Rai'el, once registered, is set aside meanwhile: he is not in these fights and would drop the lines)
     const realRael = DD.defs.heroes.rael;
     delete DD.defs.heroes.rael;
-    const stand = Object.assign({}, DD.getHero('test_rogue'), { id: 'test_raelish', name: 'Ra\'el' });
+    const stand = Object.assign({}, DD.getHero('test_rogue'), { id: 'test_raelish', name: 'Rai\'el' });
     DD.defs.heroes.test_raelish = stand;
     try {
-      const lines = ['Ra\'el, look at this!', 'Nobody named here.', 'Ra\'el\'s fire is nice.'];
+      const lines = ['Rai\'el, look at this!', 'Nobody named here.', 'Rai\'el\'s fire is nice.'];
       DD.Combat.sandbox({ w: 8, h: 8, seed: 7, noPlan: true, heroes: [H(1, 1), H(2, 1, 'test_knight')], enemies: [E(7, 7)], enemyAi: false });
-      t.eq(A.partyLines(lines).join(' | '), 'Nobody named here.', 'Act.partyLines drops the lines naming Ra\'el while he is not in the fight');
+      t.eq(A.partyLines(lines).join(' | '), 'Nobody named here.', 'Act.partyLines drops the lines naming Rai\'el while he is not in the fight');
       const mage = DD.getHero('test_mage'), saved = mage.barks;
-      mage.barks = Object.assign({}, saved, { kill: ['Ra\'el, look at this!', 'Sir Testsalot, look at this!'] });
+      mage.barks = Object.assign({}, saved, { kill: ['Rai\'el, look at this!', 'Sir Testsalot, look at this!'] });
       try {
         let said = 0, bad = 0;
-        for (let i = 0; i < 30; i++) { const s = A.bark(DD.Combat.heroes()[0], 'kill'); if (s) said++; if (/Ra'el/.test(s)) bad++; }
-        t.ok(said > 0 && bad === 0, 'a bark naming Ra\'el is never picked without him (' + said + ' said, ' + bad + ' naming him)');
+        for (let i = 0; i < 30; i++) { const s = A.bark(DD.Combat.heroes()[0], 'kill'); if (s) said++; if (/Rai'el/.test(s)) bad++; }
+        t.ok(said > 0 && bad === 0, 'a bark naming Rai\'el is never picked without him (' + said + ' said, ' + bad + ' naming him)');
       } finally { mage.barks = saved; }
       DD.Combat.sandbox({ w: 8, h: 8, seed: 7, noPlan: true, heroes: [H(1, 1), H(2, 1, 'test_raelish')], enemies: [E(7, 7)], enemyAi: false });
       t.eq(A.partyLines(lines).join(' | '), lines.join(' | '), 'Act.partyLines keeps them once he is present');
       const me = DD.Combat.heroes()[1], other = DD.Combat.heroes()[0];
-      const call = ['Ra\'el, get up!'];
-      t.eq(A.aboutLines(call, other, me).length, 1, 'the get-up call "Ra\'el, get up!" is kept when it is about Ra\'el');
-      t.eq(A.aboutLines(call, me, other).length, 1, 'a call by Ra\'el himself is not filtered by his own name');
+      const call = ['Rai\'el, get up!'];
+      t.eq(A.aboutLines(call, other, me).length, 1, 'the get-up call "Rai\'el, get up!" is kept when it is about Rai\'el');
+      t.eq(A.aboutLines(call, me, other).length, 1, 'a call by Rai\'el himself is not filtered by his own name');
       t.eq(A.aboutLines(call, other, other).length, 0, 'the call is dropped when it is about somebody else');
       DD.Combat.sandbox({ w: 8, h: 8, seed: 7, noPlan: true, heroes: [H(1, 1), H(2, 1, 'test_knight')], enemies: [E(7, 7)], enemyAi: false });
-      t.eq(A.aboutLines(call, DD.Combat.heroes()[0], DD.Combat.heroes()[1]).length, 0, 'the call is dropped when Ra\'el is not in the fight');
+      t.eq(A.aboutLines(call, DD.Combat.heroes()[0], DD.Combat.heroes()[1]).length, 0, 'the call is dropped when Rai\'el is not in the fight');
       // the UI copy (run-level lines)
       if (DD.UI && typeof DD.UI.partyLines === 'function') {
-        t.eq(DD.UI.partyLines(lines, ['test_mage']).join(' | '), 'Nobody named here.', 'UI.partyLines drops the lines naming Ra\'el when he is not in the party');
+        t.eq(DD.UI.partyLines(lines, ['test_mage']).join(' | '), 'Nobody named here.', 'UI.partyLines drops the lines naming Rai\'el when he is not in the party');
         t.eq(DD.UI.partyLines(lines, ['test_mage', 'test_raelish']).length, 3, 'UI.partyLines keeps them when he is');
       } else t.log('DD.UI not loaded: the UI copy is not exercised here');
     } finally { delete DD.defs.heroes.test_raelish; if (realRael) DD.defs.heroes.rael = realRael; }
@@ -6149,5 +6150,101 @@
       DD.Combat.sandbox({ w: 8, h: 8, seed: 7, noPlan: true, heroes: [H(1, 1)], enemies: [E(7, 7)], enemyAi: false });
       t.eq(A.partyLines(['Anything at all.', 'Just a line.']).length, 2, 'a hero name with no name word never filters a line (no \\b()\\b)');
     } finally { delete DD.defs.heroes.test_nowords; }
+  });
+
+  // h25 (plan .tmp/h25/plan.md D4 / D17, addendum-daveprime §5.3; docs/notes/h25-contract.md): Act.dismiss takes a one-shot
+  // summon off the board without a death. Each "nothing" below has a positive control (Act.kill of a twin summon fires it),
+  // so a dismiss that went through die() would fail here.
+  T.suite('engine: dismiss (h25) - a unit leaves without dying: no defeated log, no death hooks, no stats, clean dry runs', function (t) {
+    const A = DD.Act, sb = T.helpers.sb, foe = T.helpers.foe;
+    if (!t.ok(typeof A.dismiss === 'function', 'DD.Act.dismiss exists')) return;
+    const RA = DD.getPassive && DD.getPassive('rp_revenge_arc');
+    if (!RA) t.log('rp_revenge_arc not loaded (isolated run): the Revenge Arc checks are skipped, the rule watch still runs');
+    function fresh(cfg) {
+      return sb(Object.assign({ heroes: [H(1, 1, 'test_knight'), H(1, 3, 'test_mage', RA ? { passives: [{ id: 'rp_revenge_arc', level: 1 }] } : {})],
+        enemies: [E(6, 6), E(7, 7)] }, cfg || {}));
+    }
+    fresh({ objective: { type: 'custom', text: 'Testing' }, encounter: { id: 'test_quiet', checkObjective: function () { return null; } } });
+    const s = DD.Combat.state, owner = hero(0), mage = hero(1);
+    const seen = { death: 0, kill: 0, ally: 0, any: 0 };
+    A.addRule({ id: 'test_h25_watch', name: 'Watch', silent: true, hooks: {
+      onDeath: function () { seen.death++; }, onKill: function () { seen.kill++; },
+      onAllyDeath: function (u, dead) { if (dead && dead.kind === 'summon') seen.ally++; },
+      onAnyDeath: function (none, dead) { if (dead && dead.kind === 'summon') seen.any++; } } });
+    const events = [];
+    const offs = ['unit:died', 'unit:dismissed', 'windup:cancel'].map(function (n) { return DD.Events.on(n, function (e) { events.push(n + ':' + (e.reason || '')); }); });
+    const deaths = [], fxDeath = DD.FX.death;
+    DD.FX.death = function (u, o) { deaths.push((u && u.name) + ':' + (o && o.cause)); return fxDeath.apply(this, arguments); };
+    try {
+      // 1. the summon (opts.name: no state.rng draw) and its leaving
+      const rng0 = s.rng.getState();
+      const pup = A.summon(owner, 'test_hound', 2, 1, { name: 'Pup', noFx: true, noHooks: true });
+      t.ok(!!pup && pup.name === 'Pup' && pup.x === 2 && pup.y === 1 && s.units.indexOf(pup) >= 0, 'the summon stands on its free landing tile (place() kept it there)');
+      pup.intents = [{ skillId: 'test_hound_bite', tiles: [{ x: 3, y: 1 }] }];
+      const stats0 = JSON.stringify(s.stats), hype0 = s.hype, block0 = mage.block || 0, n0 = s.log.length;
+      t.ok(A.dismiss(pup, { fx: 'fall', text: '*clatter*', log: 'Pup wanders off, apologetically.' }), 'dismiss returns true');
+      t.ok(pup.dead && pup.dismissed && pup.fled && pup.hp === 0 && pup.block === 0, 'dead, dismissed, fled, 0 HP, no Block');
+      t.ok(!DD.Grid.unitAt(2, 1) && s.units.indexOf(pup) >= 0, 'off the board, but still in state.units (the hero.summons scan needs it)');
+      t.ok(!DD.Targeting.unitMatches(owner, pup, 'any', true) && !DD.Targeting.unitMatches(owner, pup, 'allyOrSelf', false), 'not active: no skill can pick it');
+      t.eq(pup.intents.length, 0, 'its wind-up is cleared');
+      t.ok(events.indexOf('windup:cancel:dismissed') >= 0, 'windup:cancel { reason: dismissed } (like any interrupt)');
+      t.ok(events.indexOf('unit:dismissed:') >= 0 && events.indexOf('unit:died:') < 0, 'unit:dismissed, never unit:died');
+      t.eq(deaths.join(' '), 'Pup:fall', 'one FX.death with the asked cause ("fall")');
+      const lines = s.log.slice(n0).map(function (l) { return l.text; });
+      t.eq(lines.filter(function (l) { return /defeated|YEETED/.test(l); }).length, 0, 'no "defeated" log line (' + lines.join(' | ') + ')');
+      t.ok(lines.indexOf('Pup wanders off, apologetically.') >= 0, 'opts.log is logged');
+      t.ok(seen.death === 0 && seen.kill === 0 && seen.ally === 0 && seen.any === 0, 'no onDeath / onKill / onAllyDeath / onAnyDeath');
+      if (RA) t.eq(mage.block || 0, block0, 'Revenge Arc on an ally: 0 Block');
+      t.eq(JSON.stringify(s.stats), stats0, 'statOf unchanged (no kill, no damage)');
+      t.eq(s.hype, hype0, 'no Hype');
+      t.eq(s.rng.getState(), rng0, 'summon (opts.name) + dismiss drew nothing from state.rng');
+      t.ok(!A.dismiss(pup) && !A.dismiss(null), 'a dead unit or nothing: false');
+      // default leaving: the walk-off
+      const pup2 = A.summon(owner, 'test_hound', 2, 2, { name: 'Pup Two', noFx: true, noHooks: true });
+      deaths.length = 0;
+      t.ok(A.dismiss(pup2) && deaths.join(' ') === 'Pup Two:flee', 'default FX cause "flee" (' + deaths.join(' ') + ')');
+      // positive control: Act.kill of a twin does fire every death path, so the watch above can see one
+      const twin = A.summon(owner, 'test_hound', 2, 3, { name: 'Twin', noFx: true, noHooks: true });
+      const n1 = s.log.length;
+      A.kill(twin, foe(0), { force: true });
+      t.ok(seen.death === 1 && seen.ally >= 1 && seen.any === 1, 'control: Act.kill fires onDeath / onAllyDeath / onAnyDeath (' + JSON.stringify(seen) + ')');
+      t.ok(s.log.slice(n1).some(function (l) { return /defeated/.test(l.text); }), 'control: Act.kill logs "defeated"');
+      if (RA) t.eq(mage.block || 0, block0 + RA.levels[0].block, 'control: Revenge Arc L1 gives ' + RA.levels[0].block + ' Block for a killed summon');
+      // 2. a dry run that summons and dismisses leaves no unit diff and no trace in the real state
+      const real = DD.Combat.state, nUnits = real.units.length, rng1 = real.rng.getState();
+      const res = DD.Targeting.simulate(function (sim) {
+        const me = sim.units.filter(function (u) { return u.id === owner.id; })[0];
+        const o = A.summon(me, 'test_hound', 3, 1, { name: 'Ghost', noFx: true, noHooks: true });
+        const ok = A.dismiss(o, { fx: 'flee', text: '*bows*', log: 'Ghost walks away.' });
+        return { made: !!o, ok: ok, diff: DD.Targeting.diff(real, sim) };
+      });
+      t.ok(res && res.made && res.ok, 'dry run: summoned and dismissed');
+      t.ok(res && Object.keys(res.diff.perUnit).length === 0 && res.diff.spawned.length === 0, 'dry run: empty unit diff (' + JSON.stringify(res && res.diff) + ')');
+      t.ok(real.units.length === nUnits && real.rng.getState() === rng1 && DD.Combat.state === real && !A.simulating, 'dry run: the real state is untouched');
+      const ctl = DD.Targeting.simulate(function (sim) {
+        const me = sim.units.filter(function (u) { return u.id === owner.id; })[0];
+        A.summon(me, 'test_hound', 3, 1, { name: 'Ghost', noFx: true, noHooks: true });
+        return DD.Targeting.diff(real, sim);
+      });
+      t.eq(ctl && ctl.spawned.length, 1, 'control: a dry run that only summons shows it spawned');
+      // 3. checkEnd still ends a fight
+      const ends = [];
+      fresh({ enemies: [E(6, 6)], onEnd: function (r) { ends.push(r); } });
+      const s2 = DD.Combat.state;
+      const dave = A.summon(hero(0), 'test_hound', 5, 6, { name: 'Striker', noFx: true, noHooks: true });
+      A.dismiss(dave);
+      t.ok(!s2.result, 'a summon leaving with a foe still up ends nothing');
+      const dave2 = A.summon(hero(0), 'test_hound', 5, 6, { name: 'Striker Two', noFx: true, noHooks: true });
+      A.damage(hero(0), foe(0), 999);
+      A.dismiss(dave2);
+      t.eq(s2.result, 'victory', 'the last foe falls while the summon stands, then it leaves: victory');
+      t.ok(ends.length <= 1, 'the fight ended once (' + ends.join(',') + ')');
+      fresh({ enemies: [E(6, 6)] });
+      A.dismiss(foe(0));
+      t.eq(DD.Combat.state.result, 'victory', 'dismiss calls checkEnd itself: the last foe dismissed ends the fight');
+    } finally {
+      DD.FX.death = fxDeath;
+      offs.forEach(function (f) { f(); });
+    }
   });
 })();

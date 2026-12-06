@@ -4,7 +4,8 @@
  * empty stubs in wave 0 (docs/notes/h19-contract.md); their hero owners replace them. h21 (docs/notes/h21-contract.md):
  * quests_tests.js (QUESTS) after content_tests.js, content/hero_priscilla.js then hero_dorkhai.js after hero_gus.js;
  * wave 0 ships the three as empty stubs. h23 (docs/notes/h23-contract.md): content/hero_deckard.js then hero_rael.js after
- * hero_dorkhai.js, also empty stubs in wave 0. */
+ * hero_dorkhai.js, also empty stubs in wave 0. h25 (docs/notes/h25-contract.md): content/hero_daveprime.js right after
+ * hero_rael.js, an empty stub in wave 0 (HERO-DAVEPRIME replaces it). */
 window.DD_EXTRA_SCRIPTS = [
   'tests/fixtures.js',        // rules: test-only heroes/enemies/summons (ids prefixed "test_")
   'tests/core_tests.js',      // lead (V3): DD.finalAct and the act rows, gauntlet scaling, cameo registry, narration variants
@@ -47,7 +48,8 @@ window.DD_EXTRA_SCRIPTS = [
   'tests/content/hero_priscilla.js',      // h21: the 21st hero (wave 0: an empty stub; HERO-PRISCILLA replaces it)
   'tests/content/hero_dorkhai.js',        // h21: the 22nd hero, Master Dorkhai (stub first; HERO-DORKHAI)
   'tests/content/hero_deckard.js',        // h23: the 23rd hero, Deckard (stub first; HERO-DECKARD)
-  'tests/content/hero_rael.js',           // h23: the 24th hero, Ra'el (stub first; HERO-RAEL)
+  'tests/content/hero_rael.js',           // h23: the 24th hero, Rai'el (stub first; HERO-RAEL)
+  'tests/content/hero_daveprime.js',      // h25: the 25th hero, Dave Prime (stub first; HERO-DAVEPRIME)
   'tests/content/shared.js',              // items
   'tests/content/kit.js',                 // generic skills + consumables
   'tests/content/passives.js',            // the Table of Questionable Blessings

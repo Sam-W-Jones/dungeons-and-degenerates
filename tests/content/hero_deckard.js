@@ -800,7 +800,7 @@
     ['doubt', 'hush', 'dread', 'fear'].forEach(function (k) { DD.getHero(HERO).barks[k].forEach(function (l) { t.ok(!AFRAID.test(l), k + ' line is not afraid: ' + l); }); });
   });
 
-  T.suite('hero_deckard: voice - 13 bark keys, lengths, he/him, fey not infernal, never afraid, no Ra\'el / Pebbles / Corelos words', function (t) {
+  T.suite('hero_deckard: voice - 13 bark keys, lengths, he/him, fey not infernal, never afraid, no Rai\'el / Pebbles / Corelos words', function (t) {
     if (!ready(t)) return;
     const h = DD.getHero(HERO);
     BARK_KEYS.concat(CUSTOM_BARKS).forEach(function (k) {
@@ -811,17 +811,17 @@
     BARK_KEYS.forEach(function (k) { t.ok(h.barks[k].length >= 3 && h.barks[k].length <= 11, k + ' within 3-11'); });
     t.ok(h.barks.swap.filter(function (l) { return l.indexOf('{ally}') >= 0; }).length >= 2, '2+ swap lines use {ally}');
     t.eq(DD.getHero(HERO).barks.swap.filter(function (l) { return /Ellaria|Marwyn|Syllamin|Zarathor|Slate|Corelos|Josiah|Buga|Kiri|Betty|Valdris|Basanos|Marbles|Pebbles|Hjalmar|Benedick|Rasma|Biz|Gus|Priscilla|Dorkhai/.test(l); }).length, 0, 'swap names no hero');
-    ['select', 'start'].forEach(function (k) { h.barks[k].forEach(function (l) { t.ok(!/Ellaria|Marwyn|Syllamin|Zarathor|Slate|Corelos|Josiah|Buga|Kiri|Betty|Valdris|Basanos|Marbles|Pebbles|Hjalmar|Benedick|Rasma|Biz|Gus|Priscilla|Dorkhai|Ra'el/.test(l), k + ' names no hero: ' + l); }); });
+    ['select', 'start'].forEach(function (k) { h.barks[k].forEach(function (l) { t.ok(!/Ellaria|Marwyn|Syllamin|Zarathor|Slate|Corelos|Josiah|Buga|Kiri|Betty|Valdris|Basanos|Marbles|Pebbles|Hjalmar|Benedick|Rasma|Biz|Gus|Priscilla|Dorkhai|Rai'el/.test(l), k + ' names no hero: ' + l); }); });
     h.barks.ally_down.forEach(function (l) { t.ok(!/Ellaria|Marwyn|Syllamin|Zarathor|Slate|Corelos|Josiah|Buga|Kiri|Betty|Valdris|Basanos|Marbles|Pebbles|Hjalmar|Benedick|Rasma|Biz|Gus|Priscilla|Dorkhai/.test(l), 'ally_down names no hero: ' + l); });
     h.barks.idle.forEach(function (l) {
-      const n = (l.match(/Ellaria|Marwyn|Syllamin|Zarathor|Slate|Corelos|Josiah|Buga|Kiri|Betty|Valdris|Basanos|Marbles|Pebbles|Hjalmar|Benedick|Rasma|Biz|Gus|Priscilla|Dorkhai|Ra'el/g) || []).length;
+      const n = (l.match(/Ellaria|Marwyn|Syllamin|Zarathor|Slate|Corelos|Josiah|Buga|Kiri|Betty|Valdris|Basanos|Marbles|Pebbles|Hjalmar|Benedick|Rasma|Biz|Gus|Priscilla|Dorkhai|Rai'el/g) || []).length;
       t.ok(n <= 1, 'an idle line names at most one hero: ' + l);
     });
     const texts = allTexts(h);
     texts.forEach(function (s) {
       t.ok(!AFRAID.test(s.replace(/Afraid of Deckard/g, '')), 'never afraid: ' + s.slice(0, 80));
       t.ok(!INFERNAL.test(s), 'fey, not infernal: ' + s.slice(0, 80));
-      t.ok(!/Ra'el|\bRael\b|Pebbles|Corelos|Master Dorkhai/.test(s.replace(/Master Dorkhai/g, '')), 'no Ra\'el, Pebbles or Corelos lane words: ' + s.slice(0, 80));
+      t.ok(!/Rai'el|\bRael\b|Pebbles|Corelos|Master Dorkhai/.test(s.replace(/Master Dorkhai/g, '')), 'no Rai\'el, Pebbles or Corelos lane words: ' + s.slice(0, 80));
       t.ok(!HE_SHE.test(s), 'no she / her: ' + s.slice(0, 80));
     });
     // the patron has no name and no pronoun; foes and allies are never he / she

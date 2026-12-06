@@ -955,8 +955,8 @@
 
   // ======================================================================================================
   // Hero events (requires that hero alive in the party; they reward that hero). Pronouns: Ellaria, Sparrow, Kiri and
-  // Priscilla are she/her, every other hero he/him (DESIGN §6; Deckard and Ra'el included); Priscilla's master gets no
-  // name and no pronoun, and neither does Deckard's patron.
+  // Priscilla are she/her, every other hero he/him (DESIGN §6; Deckard and Rai'el included); Priscilla's master gets no
+  // name and no pronoun, and neither does Deckard's patron. Dave Prime he/him; Davimoto and Stepdave it.
   // ======================================================================================================
 
   DD.registerEvent({
@@ -2053,7 +2053,7 @@
   });
 
   // h23, heroes 23-24 (addendum-deckard §17, addendum-rael §14.4). Both he/him; Deckard's patron stays nameless and
-  // pronoun-free and his words are fey (favour, gift, terms), never infernal; Ra'el's event adds one Pebbles sentence to
+  // pronoun-free and his words are fey (favour, gift, terms), never infernal; Rai'el's event adds one Pebbles sentence to
   // its resolve text when Pebbles is in the party (text only: no number differs, the event never requires him).
   DD.registerEvent({
     id: 'ev_dec_reasonable_offer', acts: [1, 2, 3], weight: HERO_WEIGHT, icon: '🎩', hero: 'deckard',
@@ -2109,16 +2109,16 @@
     id: 'ev_rae_controlled_burn', acts: [1, 2, 3], weight: HERO_WEIGHT, icon: '🔥', hero: 'rael',
     title: 'A Controlled Burn',
     requires: withHero('rael'),
-    text: 'A farmer waves at a field of stubble, a long grudge against a hedge and a permit nobody can read. Ra\'el reads it ' +
+    text: 'A farmer waves at a field of stubble, a long grudge against a hedge and a permit nobody can read. Rai\'el reads it ' +
       'twice. "It\'s a controlled burn," he says, in the voice of someone who has said it before. The hedge starts to look ' +
       'nervous.',
     choices: [
       {
         label: 'Do the controlled burn.',
-        hint: '60%: gain 90 gold. 40%: the wind turns and Ra\'el loses 25% of his max HP.',
+        hint: '60%: gain 90 gold. 40%: the wind turns and Rai\'el loses 25% of his max HP.',
         resolve: function (api) {
           const s = star(api, 'rael');
-          const pebbles = api.heroIdx('pebbles') >= 0 ? ' Pebbles asks if he can help. Ra\'el says no. Pebbles helps anyway.' : '';
+          const pebbles = api.heroIdx('pebbles') >= 0 ? ' Pebbles asks if he can help. Rai\'el says no. Pebbles helps anyway.' : '';
           if (api.rng.chance(0.6)) {
             const g = api.gold(90);
             return standIn(s) + s.name + ' lights the stubble with great care. It goes exactly as planned. The farmer pays ' + g +
@@ -2131,7 +2131,7 @@
       },
       {
         label: 'Teach the farmer firebreaks.',
-        hint: 'Another hero in the party upgrades a skill (Ra\'el, if he is alone).',
+        hint: 'Another hero in the party upgrades a skill (Rai\'el, if he is alone).',
         resolve: function (api) {
           const s = star(api, 'rael');
           const others = aliveIdx(api).filter(function (i) { return i !== s.idx; });
@@ -2144,13 +2144,64 @@
       },
       {
         label: 'Just watch it burn.',
-        hint: 'Gain 30 gold. Ra\'el has never looked so peaceful.',
+        hint: 'Gain 30 gold. Rai\'el has never looked so peaceful.',
         resolve: function (api) {
           const s = star(api, 'rael');
           const g = api.gold(30);
           const pebbles = api.heroIdx('pebbles') >= 0 ? ' Pebbles fetches the burning hedge. Nobody asks him to.' : '';
           return standIn(s) + s.name + ' sits on a fence and watches. It is the best afternoon he has had in decades. The ' +
             'farmer tips the party ' + g + ' gold for the company.' + pebbles;
+        },
+      },
+    ],
+  });
+
+  // h25, hero 25 (addendum-daveprime §15). Dave Prime he/him; he is never sad, and every branch ends with the skeletons
+  // cheering up. The outcomes give the featured hero no pronoun (a stand-in may be anyone) and name no other hero; how
+  // the Daves are related is never said. No named level-up: the judge is "another hero", drawn from the party.
+  DD.registerEvent({
+    id: 'ev_dav_gloomy_crypt', acts: [1, 2, 3], weight: HERO_WEIGHT, icon: '💀', hero: 'daveprime',
+    title: 'The Gloomiest Crypt',
+    requires: withHero('daveprime'),
+    text: 'A crypt full of skeletons who have, frankly, given up. They lie in their alcoves and sigh, loudly, in shifts. ' +
+      'Dave Prime is horrified. "Nobody," he says, "should be this sad about being a skeleton."',
+    choices: [
+      {
+        label: 'Throw them a party.',
+        hint: '60%: gain 90 gold. 40%: the party gets out of hand and Dave Prime loses 25% of his max HP.',
+        resolve: function (api) {
+          const s = star(api, 'daveprime');
+          if (api.rng.chance(0.6)) {
+            const g = api.gold(90);
+            return standIn(s) + s.name + ' throws the skeletons a party: streamers, a playlist and a cake nobody can eat. By ' +
+              'midnight the whole crypt is dancing, and a grateful skeleton pays ' + g + ' gold for the best night of its afterlife.';
+          }
+          if (s.idx >= 0) api.damage(0.25, s.idx);
+          return standIn(s) + s.name + ' throws the skeletons a party. It gets out of hand: a conga line, a pile-up and a lot ' +
+            'of loose ribs. ' + s.name + ' limps out covered in confetti, grinning. The whole crypt is still dancing.';
+        },
+      },
+      {
+        label: 'Teach them to smile.',
+        hint: 'Another hero in the party upgrades a skill (Dave Prime, if he is alone).',
+        resolve: function (api) {
+          const s = star(api, 'daveprime');
+          const others = aliveIdx(api).filter(function (i) { return i !== s.idx; });
+          const idx = others.length ? api.rng.pick(others) : s.idx;
+          const other = { idx: idx, name: idx >= 0 ? api.heroName(idx) : s.name };
+          return standIn(s) + s.name + ' runs a smiling class: corners up, teeth out, hold it. ' + other.name + ' practises ' +
+            'along at the back. ' + upgradeFor(api, idx) + ' By the end, every skeleton in the crypt is grinning from ear hole ' +
+            'to ear hole.';
+        },
+      },
+      {
+        label: 'Wave and keep walking.',
+        hint: 'Gain 30 gold. Dave Prime waves until every skeleton waves back.',
+        resolve: function (api) {
+          const s = star(api, 'daveprime');
+          const g = api.gold(30);
+          return standIn(s) + s.name + ' waves at every alcove on the way through. One by one, the skeletons wave back. At the ' +
+            'far door, one of them presses ' + g + ' gold on the party "for the wave". Somebody behind it starts humming.';
         },
       },
     ],

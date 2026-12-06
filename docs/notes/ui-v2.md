@@ -817,12 +817,12 @@ With both hero files landed the real page has 22 REAL cards, so no stand-in harn
 ### Requests
 - js/engine/quests.js (Q5): head marks stack with HEAD_GAP = 20 but are drawn at MARK_SCALE 1.6, so two marks on a large unit overlap; raise HEAD_GAP to about 28 (the renderer does not draw them).
 
-## h23 (H23-SEATS: the lists that order, fit and seat Deckard and Ra'el)
+## h23 (H23-SEATS: the lists that order, fit and seat Deckard and Rai'el)
 READY: h23 seats
 
 - `UI.HERO_ORDER`: `'deckard', 'rael'` inserted after `'dorkhai'`, before `'benedick'` (the user's order); 24 ids. ui_tests: `H23_HEROES`,
   the h21 order assert REWRITTEN on purpose (it pinned "Dorkhai is the hero just before Benedick"; now Dorkhai is the end of
-  the h21 pair and a new h23 assert says Deckard and Ra'el follow him and Benedick is still last). A loud change, not a bug.
+  the h21 pair and a new h23 assert says Deckard and Rai'el follow him and Benedick is still last). A loud change, not a bug.
 - 24-card proof (plan D15): NO CSS or JS layout change. The fit suite's pad loop now runs up to 24 (23 = 6, 6, 6, 5; 24 = 6, 6, 6, 6
   in `.sixes`, SIXES = [21..24]), proving party select, the Hall (`.crowd` 4 x 6 = 24 seats, exactly full) and the tavern recruit
   list (20 = 5 rows x 4) with the registry's worst-case clone (Betty's 46-character role, clamped) at 1024x640, 1280x720, 1600x900 and
@@ -838,4 +838,156 @@ READY: h23 seats
 ## Review (h23)
 
 Party select with the 24 real cards read at 1024x640 and 1920x1080 (and 1280x720 shot): exactly full 6x4, details panel inside,
-Deckard and Ra'el between Master Dorkhai and Benedick, Benedick last, nothing clipped. Hall Records tab reads "0 / 24" heroes.
+Deckard and Rai'el between Master Dorkhai and Benedick, Benedick last, nothing clipped. Hall Records tab reads "0 / 24" heroes.
+
+## h25 (H25-LAYOUT: the 25+ layout, the order, the scrolling roster, Hall and recruit pick)
+READY: h25 layout
+
+- **Order (plan D2)**: `UI.HERO_ORDER` gets `'daveprime'` after `'rael'`, before `'benedick'` (25 ids; the next hero goes there too).
+  ui_tests: `H25_HEROES = ['daveprime']`; the h23 assert is REWRITTEN on purpose (it pinned "Rai'el is just before Benedick"): it
+  now says "the h23 pair sits right after Master Dorkhai, in order", and a new h25 assert says "Dave Prime sits just before
+  Benedick, who is last". A loud change, not a bug.
+- **Party select (P1, "the sixes scroll")**: `.sixes` for n >= 21 with no upper bound (`SIXES_FROM`); `.scrolls` past 24
+  (`ROWS_CAP`). CSS `.ps-roster.many.sixes.scrolls`: 6 columns, `grid-auto-rows: calc((100% - 3 * .6rem) / 4)` (Chrome resolves the
+  percentage: no `--ps-row` fallback was needed), `align-content: start`, `overflow-y: auto`, `overflow-x: hidden`, `overscroll-behavior:
+  contain` (the wheel scrolls the roster only), `scroll-snap-type: y proximity` with `scroll-snap-align: start` on the cards,
+  `pointer-events: auto` (wheel over the gaps, scrollbar drag). Two tricks keep the cards EXACTLY the 24-layout cards: a `.35rem`
+  padding given back by the same negative margin (room for the hover lift and the selected glow, same content box) and the
+  scrollbar width (`--sb`, measured by `UI.scrollHint`) given back in the right margin, so the scrollbar sits in the gap beside the
+  details panel. Focus: a party-slot click, Roll for Party (and its R key) call `scrollIntoView({ block: 'nearest' })` on the card
+  (`reveal(id)`); hover focus needs none (the card is under the pointer).
+- **`UI.scrollHint(box, text)`** (ui.js, one helper for all three): toggles `.more-below` on the box (a bottom fade mask) and a
+  `.scroll-chip` ("More heroes below ▾" / "More below ▾") inserted after it, absolutely placed on the box's bottom edge (no layout
+  change for the parent); both go when the box is scrolled to the bottom or has nothing to scroll; a click on the chip scrolls on;
+  sets `--sb` (the box's scrollbar width). Updates on scroll and from a ResizeObserver. Idempotent per box.
+- **Hall (H1)**: past 24 the hero grid (`.hall-heroes.crowd.scrolls`, 4 columns, today's cards) is its own scroll box under the
+  DM's count line; hall.js `capRows` sets its `max-height` to the measured height of the first six rows (once on render, then
+  from a ResizeObserver); the panel never scrolls, the narration stays put; same fade + chip; the scrollbar sits in the panel's
+  padding (`--sb`).
+- **Recruit pick**: `UI.choice` adds `.scrolls` to `.choice-list.many` past 20 options (`PICK_ROWS_CAP`), keeps 4 columns, and hands
+  the modal body (overflow auto already) to `UI.scrollHint` ("More below ▾"). `UI.PICK_KEYS` (36) keys every option up to 40 heroes.
+- **Fit suite rewrite** (`ui: v2 — party select and the hall roster fit …`): `padHeroes` up to 16 clones; counts = the registered
+  roster, then padded `real + 1 … max(30, real + 6)` at 1024x640, 1280x720, 1600x900, 1920x1080 (today: 24 real, 25-30 padded).
+  N <= 24: no scrolling (as before); N >= 21: rows of 6, ceil(N / 6) rows, and every card is (grid area - 5 gaps) / 6 wide and
+  (area - 3 gaps) / 4 tall, ±1 px (the proven 6 x 4 card, read from `.ps-body`'s resolved tracks); N > 24: `.sixes.scrolls`, no
+  horizontal scroll, vertical scroll, the first 24 fully inside without scrolling, the last fully inside after scrolling to the
+  bottom, every card measured by `cardProblems` AFTER `scrollIntoView` (`reachProblems`). The Hall: the panel never scrolls;
+  past 24 the grid `.scrolls` (4 columns, vertical only), the first 24 inside without scrolling, the last after scrolling, the DM's
+  line stays put, every card reachable and unclipped. The pick: <= 20 recruits no scroll; more: `.scrolls`, 4 columns, never
+  sideways, every option reachable and unclipped; every option has its own hotkey (all counts). 728 assertions green.
+- **Debug params** (debug pages only, for the layout shots; ARCHITECTURE §10.1 request below): `padHeroes=<n>` pads the registry
+  with worst-case clones up to n heroes (max 16 clones; party select and the Hall; `UI.debugPadHeroes`, defined in
+  party_select.js), `psScroll=1` shows the party-select roster scrolled to the bottom, `hallScroll=1` the Hall's hero grid.
+  E.g. `tools/shot.sh "debug=1&screen=partySelect&padHeroes=25&psScroll=1" …`, `"debug=1&screen=hall&tab=heroes&padHeroes=25&hallScroll=1"`.
+- **Shots** (`.tmp/h25/layout/shots/`, read): party select padded to 25 at the four sizes (top; scrolled at 1024 and 1920; 31
+  scrolled at 1280 and 1600), the Hall padded to 25 at the four sizes (top and scrolled), the title at 1280x720. Row 5 holds the
+  padded clone (Dave Prime's card once he registers); the chip sits on the roster's bottom edge. The recruit pick has no shot (the
+  tavern screen has no pad hook); the fit suite proves it at the four sizes.
+- **Rai'el**: the user asked (Dec 5) to spell Ra'el "Rai'el". My files only carry the name in comments and test labels: those I
+  touched now say Rai'el (ui.js, render_tests h23/h25 suites, ui_tests labels); the id `rael` stays. The name itself lives in
+  `js/data/heroes/rael.js` and other owners' texts (request below).
+
+### Deviations
+- `UI.debugPadHeroes` (a debug-only helper, defined in party_select.js at afterLoad) is a small UI API the plan did not list; the
+  plan allowed a `padHeroes` param "only if the probe page cannot pad": `tools/shot.sh` loads index.html only, so it cannot.
+- The `.more-below` / `.scroll-chip` rules sit at the end of the party-select roster block in style.css (they serve all three).
+
+### Requests
+- ARCHITECTURE (integrator): §10.1 debug params `padHeroes=<n>`, `psScroll=1`, `hallScroll=1`; the UI API line for
+  `UI.scrollHint(box, text)` (and `UI.debugPadHeroes`, debug only).
+- Lead / `js/data/heroes/rael.js` owner and the texts of other owners: the user's "Rai'el" spelling (the hero's `name`, his lines,
+  DESIGN / notes). Nothing in the layout depends on it (the cards read the def). **Done by h25:rename (Dec 5).**
+
+## Review (h25, review:shared)
+
+Read every h25 layout change (ui.js `UI.HERO_ORDER` / `UI.scrollHint` / `UI.choice`, party_select.js, hall.js, the style.css rules) and
+ran it: the fit suite, a new review suite, three mutants in a scratch copy, a sim page and shots (Read every PNG). Dave Prime's own file
+registered while this review ran, so the shots and the suites saw the real 25 too.
+
+Found and fixed (most severe first; each with a regression check in the new suite
+`ui: h25 review — the scrolling roster, Hall and pick: …`, 2 sizes x {real 25, padded 31}):
+- **The Hall kept a stale six-row cap after a window resize.** html's font-size follows the viewport, so the cards change height while
+  the capped grid keeps its box: the grid's ResizeObserver never fired. At 1024x640 -> 1280x720 the sixth row was cut (4 cards out);
+  1920x1080 -> 1600x900 showed part of the 25th card. Now hall.js re-caps at once on a window `resize` (resize steps run before
+  layout, so the same frame paints it) and once `document.fonts.ready` settles; the observer watches the grid AND its 24th card.
+- **"ResizeObserver loop completed with undelivered notifications" page errors** (they land in `DD.errors`): capRows (max-height)
+  and UI.scrollHint (`--sb`, the margin) changed the observed box's size inside its own observer callback. Every observer callback now
+  only schedules the work a tick later; the immediate paths are the scroll event, window resize, fonts ready and an explicit call.
+- **The Hall's chip sat above the capped grid's edge** (a frame / a headless shot showed it mid-row): the chip was placed before the cap
+  landed. `UI.scrollHint(box)` called again on the same box now re-measures at once, and capRows calls it after capping.
+- Test-only: the party-select Roll check needs ~150 ms after a programmatic scrollTop (Chrome's pending scroll-snap lands a few frames
+  later), the pick's pop animation scales the card, and a loaded headless run may not animate the chip's smooth scroll (the suite
+  takes its scrollBy ask instantly); all settled in the suite, none is a game bug (real input never sets
+  scrollTop and then rolls in the same frame).
+
+Verified (the suite, the fit suite, shots):
+- Party select at 24 real (fit suite) and 25 real / padded 25-31 at 1024x640, 1280x720, 1600x900, 1920x1080: the first 24 cards are the
+  proven 6 x 4 cards (+-1 px), rows of 6, vertical scroll only, Benedick alone on row 5; the fade and the "More heroes below" chip on
+  the roster's bottom edge, on screen, clickable (a click scrolls the roster), gone at the bottom (pointer-events none); nothing around
+  the roster can scroll and `overscroll-behavior-y: contain` (the wheel stays in the roster); a party-slot click on the last hero and 8
+  rolls (Roll for Party and its R key) always leave the focused card fully inside the roster, nothing else scrolled; live resize
+  1024 -> 1280 -> 1024 and 1920 -> 1600 -> 1920 keep the 24 inside and the chip on the edge; details panel inside, Start Campaign on screen.
+- The Hall: its own scroll box under the DM's line (the line never moves, the panel never scrolls), six rows capped as soon as it is
+  shown, fade and chip, gone at the bottom; re-capped on a resize both ways.
+- The recruit pick (the tavern, 21 / 27 recruits): fade and chip when the body overflows (none when it fits), gone at the bottom, and
+  the last recruit's own hotkey ("K" / "Q") recruits exactly that hero while it sits below the fold.
+- Mutants (scratch copy `.tmp/h25/review-shared/mut`, never the real files): taller rows (`/ 3.8`) fail 72 fit assertions ("first 24
+  cards inside", the 6 x 4 size), shorter rows (`/ 5.5`) fail 66 (cut text, no vertical scroll), a role line pushed out of the 25th card
+  fails 24 ("each scrolled to: nothing clipped"); dropping capRows' re-measure fails the new suite's "as soon as shown" check 4 times.
+- `UI.HERO_ORDER` ... 'rael', 'daveprime', 'benedick'; the relative pins (`H25_HEROES`) hold; a 26th hero needs one `H26_HEROES` line.
+- Shots (`.tmp/h25/review-shared/`): ps25_1024 / ps25_1280 (padded, top), ps25_1024_bot, ps_real_1024 / ps_real_1024_bot (real 25,
+  top and scrolled), hall25_1024 / hall_real_1024 (top), hall25_1280_bot (scrolled), title_1280.
+- No recruit-pick shot (the tavern has no pad hook; a probe page cannot be shot with tools/shot.sh): the suite covers it.
+
+### Deviations (review)
+- `UI.scrollHint(box)` on a box that already has a hint now re-measures it (it returned the chip and did nothing). Same return value.
+- Final full run: 1610 suites, 205837 assertions, 4 failures, all in Dave Prime's own work in progress (the hero owner's files, not this
+  cluster): `content: descriptions at every level` (status `dav_huddled` desc throws "fn.apply is not a function", 2 swallowed "Error in
+  status desc dav_huddled" lines) and `passive-table: … Proud Pet Parent on daveprime: the real kit brings summons (0)`.
+
+## h25 QA fixes (render-ui, Dec 6) — QA FIXER
+
+### Fixed
+- **SCR-1 (minor): the remembered party's focused hero sat below the fold.** "New Campaign" after a game over (ui.lastParty
+  benedick, kiri, josiah, betty) opened with Benedick focused in the details panel and his card under the chip; Roll for
+  Party revealed only the focused card. party_select.js `revealParty()`: the selected card furthest down in roster order is
+  revealed first, then the focused one (`block: 'nearest'`: the focus wins when both cannot fit in the four rows); called at
+  the end of `mount` and from `roll()` (in place of `reveal(st.focus)`). Only the roster scrolls (nothing around it can).
+  Probe re-run (`.tmp/h25/qa/screens/harness/ps.html`): act=last now "focused=benedick:IN … benedick:IN" (Josiah, row 1,
+  yields: the focus wins), act=roll all four IN. Shots `.tmp/h25/qafix-render/ps_last_after.png`, `ps_roll_after.png`.
+- **SCR-3 (polish), the chip half:** `.scroll-chip` is .8rem (about 10.7 px at 1024x640; it was .68rem, about 9.1 px, the
+  smallest text there) and both screens count the heroes below the fold: "1 more hero below ▾" / "N more heroes below ▾"
+  (the cards not yet fully inside the box; recounted on the box's scroll, at the end of party select's mount, once fonts
+  settle, and each time the Hall re-caps). The recruit pick keeps "More below ▾" (bigger only). `UI.scrollHint` is unchanged
+  (the screens set the chip's text on the chip it returns).
+
+### Skipped (with reason)
+- **SCR-3, the peeking row:** D15 fixes the rows at the proven 4-row height (the cards must stay EXACTLY the 24-layout cards;
+  the fit suite asserts (area - 3 gaps) / 4 ±1 px). A peek changes that: the lead's call (the finding says so too).
+- **SCR-4 (polish): the Hall scrolls one card at 1600x900 / 1920x1080 with room below.** D15 / H1 say "six rows tall" past
+  24, and the fit and review suites pin it there (`.scrolls`, vertical scroll, "the 25th below the fold" at 1600 / 1920).
+  Lifting the cap where every row fits (measure the free height under the panel; no cap, no chip when all fit; cap at
+  max(6, rows that fit) else) is a plan change and a rewrite of those proofs: the lead's call (the finding says so). Not done.
+
+### Tests (`tests/ui_tests.js`)
+- "ui: h25 QA SCR-1 … (real page)": 1024x640 and 1280x720, the real roster past 24 (else padded to 25); the remembered party
+  with the last hero first: he is focused, his card fully in view on arrival, the #1 badge shows; 12 rolls (the roster at the
+  top or bottom before each): the focus always in view and the lowest pick too when both fit. Mutation-checked: with the old
+  mount / roll the suite fails 5 times (both sizes' arrival checks and a roll with Benedick out).
+- "ui: h25 QA SCR-3 … (real page)": 1024x640, 25 and 31 heroes: the chip ≥ 10.5 px on party select and in the Hall, the
+  count at the top (N - 24), one row down it recounts (N - 30), gone at the bottom.
+
+### Full runs (Dec 6)
+- Run 1: 1624 suites, 3 failures, all in `ui: h25 review — the scrolling roster …` ("resized to 1280×720 / 1600×900, the Hall
+  re-measures its six rows", 3 of 4 cases). Not reproduced: the suite alone PASS (99), the whole `suite=ui:` set PASS (62
+  suites), a scratch probe (`.tmp/h25/qafix-render/harness/hall.html`, 1024x640 -> 1280x720) measures every condition true
+  (24 inside, the 25th 4 px below the fold, the body not scrolling, the chip centred on the edge inside the panel), and run 2
+  PASS. A loaded-machine timing flake of the 4 s resize wait (other agents' Chrome runs at the same time). The chip's text is
+  now only rewritten when its words change.
+- Run 2: 1624 suites, 206416 assertions, 7 failures in 4 suites, none in this cluster: `hero_daveprime: definition …` (100 Hype /
+  2 AP of Davalanche!, both Daves' spawn barks), `hero_daveprime: Davalanche! …` (the Hype spent), `content: registry
+  cross-references` (his signature's 100 Hype) and `items: real heroes … Encore Kazoo` (the Hype after his signature): Dave
+  Prime's hero file was being edited by the content cluster while it ran. 0 swallowed "Error in" lines.
+- No sim page: none of these fixes is numeric, and `tests/sim/sim.html` plays DD.Run + DD.AutoPlay with main.js quiet (it never
+  mounts the combat HUD or party select; AutoPlay previews through DD.Targeting, never the HUD's `previewAt`), so the audit's
+  numbers cannot move.

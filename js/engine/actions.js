@@ -1044,6 +1044,29 @@
     return true;
   };
 
+  // ---- h25 grant (plan .tmp/h25/plan.md D4, addendum-daveprime §5.3; docs/notes/h25-contract.md): Act.dismiss -------------
+  /**
+   * [h25 request, hero-daveprime] Remove a unit from the fight without a death: a one-shot summon leaving after its move.
+   * No "is defeated" log, no onDeath / onKill / onAllyDeath / onAnyDeath, no kill or damage stat, no loot, no Hype.
+   * opts: fx (FX.death cause: 'flee' walk-off, default; 'fall' shrink), text (a float), log (a 'hero' log line).
+   */
+  Act.dismiss = function (unit, opts) {
+    opts = opts || {};
+    if (!unit || unit.dead) return false;
+    unit.dead = true; unit.fled = true; unit.dismissed = true; unit.hp = 0; unit.block = 0;
+    const had = !!(unit.intents && unit.intents.length);
+    unit.intents = [];
+    if (had) emit('windup:cancel', { unit: unit, unitId: unit.id, reason: 'dismissed' });
+    bump();
+    FX().death(unit, { cause: opts.fx || 'flee' });
+    if (opts.text) FX().text(unit, opts.text, { color: '#ffdf6b', size: 16 });
+    if (opts.log) Act.log(opts.log, 'hero');
+    emit('unit:dismissed', { unitId: unit.id, unit: unit });
+    if (DD.Combat && DD.Combat.checkEnd) DD.Combat.checkEnd();
+    return true;
+  };
+  // ---- end of the h25 grant -------------------------------------------------------------------------------------------------
+
   /**
    * Revive a downed hero at a fraction of max HP (min 1), or exactly opts.hp (1..max HP). It has 0 AP and acts on its
    * own initiative slot (one already passed this round: next round).

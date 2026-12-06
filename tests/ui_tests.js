@@ -1414,8 +1414,10 @@
   // h21 (plan D2): the 21st and 22nd, Priscilla and Master Dorkhai in the user's order, right after h19's three and
   // still before Benedick
   const H21_HEROES = ['priscilla', 'dorkhai'];
-  // h23 (plan D2): the 23rd and 24th, Deckard and Ra'el in the user's order, right after Master Dorkhai and still before Benedick
+  // h23 (plan D2): the 23rd and 24th, Deckard and Rai'el in the user's order, right after Master Dorkhai and still before Benedick
   const H23_HEROES = ['deckard', 'rael'];
+  // h25 (plan D2): the 25th, Dave Prime, right after Rai'el and still before Benedick (hero 26: an H26_HEROES line, after these)
+  const H25_HEROES = ['daveprime'];
   const SIZES = [[1024, 640], [1280, 720], [1600, 900], [1920, 1080]];
 
   /**
@@ -1434,7 +1436,7 @@
     const role = byLen('role');
     const worst = { name: byLen('name').name, race: byLen('race').race, cls: byLen('cls').cls, epithet: byLen('epithet').epithet };
     const added = [];
-    for (let k = 0; W.DD.UI.heroIds().length < n && k < 8; k++) {
+    for (let k = 0; W.DD.UI.heroIds().length < n && k < 16; k++) {   // h25: up to real + 15 (the counts reach max(30, real + 6))
       const id = 'zzpad' + k;
       W.DD.registerHero(Object.assign({}, role, worst, { id: id, unlock: null }));
       added.push(id);
@@ -1507,11 +1509,14 @@
     const h21At = H21_HEROES.map(function (id) { return UI.HERO_ORDER.indexOf(id); });
     t.ok(h21At.every(function (i, k) { return i === h19At[h19At.length - 1] + 1 + k; }) && h21At[h21At.length - 1] === UI.HERO_ORDER.indexOf('dorkhai'),
       'h21: Priscilla and Master Dorkhai join right after Rasma, Biz and Phat Gus, in the user\'s order (' + h21At.join(', ') + ')');
-    // h23 (plan D2): a LOUD change, not a bug - Master Dorkhai is no longer the hero just before Benedick: Deckard and
-    // Ra'el sit right after him, in the user's order, and Benedick is still last
+    // h23 (plan D2): Deckard and Rai'el sit right after Master Dorkhai, in the user's order. h25 (plan D2): a LOUD change,
+    // not a bug - Rai'el is no longer the hero just before Benedick: Dave Prime sits there now, and Benedick is still last
     const h23At = H23_HEROES.map(function (id) { return UI.HERO_ORDER.indexOf(id); });
-    t.ok(h23At.every(function (i, k) { return i === UI.HERO_ORDER.indexOf('dorkhai') + 1 + k; }) && h23At[h23At.length - 1] === UI.HERO_ORDER.indexOf('benedick') - 1 && UI.HERO_ORDER[UI.HERO_ORDER.length - 1] === 'benedick',
-      'h23: Deckard and Ra\'el join right after Master Dorkhai, in the user\'s order, just before Benedick, who is still last (' + h23At.join(', ') + ')');
+    t.ok(h23At.every(function (i, k) { return i === UI.HERO_ORDER.indexOf('dorkhai') + 1 + k; }),
+      'h23: Deckard and Rai\'el sit right after Master Dorkhai, in order (' + h23At.join(', ') + ')');
+    const h25At = H25_HEROES.map(function (id) { return UI.HERO_ORDER.indexOf(id); });
+    t.ok(h25At.every(function (i, k) { return i === h23At[h23At.length - 1] + 1 + k; }) && h25At[h25At.length - 1] === UI.HERO_ORDER.indexOf('benedick') - 1 && UI.HERO_ORDER[UI.HERO_ORDER.length - 1] === 'benedick',
+      'h25: Dave Prime sits right after Rai\'el, just before Benedick, who is last (' + h25At.join(', ') + ')');
     // the registered real heroes, in the display order (an id in HERO_ORDER that is not registered is ignored)
     const real = UI.HERO_ORDER.filter(function (id) { return !!DD.getHero(id); });
     const registered = Object.keys(DD.defs.heroes).filter(function (id) { return id.indexOf('test_') !== 0; });
@@ -1618,13 +1623,13 @@
         t.ok(ok, w + '×' + h + ': the party select is up');
         if (!ok) continue;
         await tick(80);
-        // V3 (plan §4.12): the registered roster, then (padded with cloned worst-case cards) every count up to 21. h19
-        // (plan §1.3): 18 and 19 while Rasma, Biz and Phat Gus land one by one, 20 once all three have, and 21 for the
-        // next hero after them, so the CSS is proven before they register. h21 (plan D15): 21 and 22 while Priscilla
-        // and Master Dorkhai land, h23: 23 (6, 6, 6, 5) and 24 (6, 6, 6, 6, exactly full) padded, all in the `.sixes` grid (6 × 4 at every width). No 25: a 25th hero is the next layout job
+        // V3 (plan §4.12): the registered roster, then (padded with cloned worst-case cards) the counts after it. h19 to
+        // h23 proved 17 to 24 that way before each hero registered (24 = the `.sixes` grid exactly full). h25 (plan D15):
+        // the counts run on to max(30, real + 6), so the scrolling layouts past 24 (twenty-five and on) are proven at every
+        // size before the next heroes register; nothing here pins a hero count
         const real = heroN();
         const counts = [real];
-        for (let n = Math.max(real + 1, 17); n <= 24; n++) counts.push(n);
+        for (let n = Math.max(real + 1, 17); n <= Math.max(30, real + 6); n++) counts.push(n);
         for (let c = 0; c < counts.length; c++) {
           const pad = counts[c] > real ? padHeroes(W, counts[c]) : [];
           try {
@@ -1635,22 +1640,81 @@
       } finally { f.remove(); }
     }
   });
-  /** The fit checks of one roster (party select, hall roster, the tavern's recruit pick) in frame W at w × h. */
+  /**
+   * h25: the items of a scrolling `box` one by one: each scrolled into view (block 'nearest', as the game does), then
+   * fully inside the box and measured by cardProblems (whose "off screen" check reads the window, so a card below the
+   * fold must be scrolled to first). Scrolls the box back to the top. → [string]
+   */
+  function reachProblems(W, box, items, textSel) {
+    const bad = [];
+    items.forEach(function (c) {
+      c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const b = box.getBoundingClientRect(), r = c.getBoundingClientRect();
+      if (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1) bad.push('not fully inside its box after scrolling to it: ' + c.textContent.trim().slice(0, 16));
+      cardProblems(W, [c], textSel).forEach(function (p) { bad.push(p); });
+    });
+    box.scrollTop = 0;
+    return bad;
+  }
+  /** h25: is `r` (a rect) fully inside `b`, ±1 px? */
+  function inside(r, b) { return r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.left >= b.left - 1 && r.right <= b.right + 1; }
+  /** [h25 review:shared] is UI.scrollHint's `chip` centred on `box`'s bottom edge (±1 chip height, ±2 px across)? */
+  function onEdge(chip, box) {
+    if (!chip) return false;
+    const c = chip.getBoundingClientRect(), b = box.getBoundingClientRect();
+    return Math.abs((c.left + c.right) / 2 - (b.left + b.right) / 2) <= 2 && Math.abs((c.top + c.bottom) / 2 - b.bottom) <= c.height;
+  }
+  /**
+   * The fit checks of one roster (party select, hall roster, the tavern's recruit pick) in frame W at w × h. h25 (plan
+   * D15): up to 24 heroes (20 recruits) nothing scrolls; past that the party-select roster and the Hall's hero grid
+   * scroll vertically inside their own boxes (the cards exactly the 24-layout cards) and the pick's body scrolls, every
+   * card reachable, unclipped, and nothing scrolls sideways.
+   */
   async function fitRoster(t, W, w, h, tag) {
     const N = W.DD.UI.heroIds().length;
     const doc = W.document;
     const at = w + '×' + h + tag;
     const cards = Array.prototype.slice.call(doc.querySelectorAll('.ps-roster .hero-card'));
     t.eq(cards.length, N, at + ': ' + N + ' hero cards');
-    const bad = cardProblems(W, cards, '.hc-name, .hc-role');
-    t.eq(bad.length, 0, at + ': ' + N + ' hero cards, nothing clipped or off screen' + (bad.length ? ' — ' + bad.slice(0, 4).join(' | ') : ''));
     const roster = doc.querySelector('.ps-roster');
-    t.ok(roster.scrollHeight <= roster.clientHeight + 1, at + ': the roster needs no scrolling');
-    // h21 (plan D15): 21 to 24 heroes take the `.sixes` grid, 6 columns × 4 rows at every width (22 = 6, 6, 6, 4)
-    if (N >= 21 && N <= 24) {
-      const colN = W.getComputedStyle(roster).gridTemplateColumns.split(' ').filter(Boolean).length;
-      const tops = cards.map(function (c) { return Math.round(c.getBoundingClientRect().top); }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-      t.ok(roster.classList.contains('sixes') && colN === 6 && tops.length === 4, at + ': ' + N + ' heroes sit 6 × 4 (' + colN + ' columns, ' + tops.length + ' rows)');
+    const rs = W.getComputedStyle(roster);
+    if (N <= 24) {
+      const bad = cardProblems(W, cards, '.hc-name, .hc-role');
+      t.eq(bad.length, 0, at + ': ' + N + ' hero cards, nothing clipped or off screen' + (bad.length ? ' — ' + bad.slice(0, 4).join(' | ') : ''));
+      t.ok(roster.scrollHeight <= roster.clientHeight + 1, at + ': the roster needs no scrolling');
+      t.ok(!roster.classList.contains('scrolls'), at + ': no `.scrolls` up to 24');
+    } else {
+      t.ok(roster.classList.contains('sixes') && roster.classList.contains('scrolls'), at + ': ' + N + ' heroes: the roster is `.sixes.scrolls`');
+      t.ok(roster.scrollWidth <= roster.clientWidth + 1 && /hidden|clip/.test(rs.overflowX), at + ': no horizontal scroll (' + roster.scrollWidth + ' / ' + roster.clientWidth + ')');
+      t.ok(roster.scrollHeight > roster.clientHeight + 1 && /auto|scroll/.test(rs.overflowY), at + ': the roster scrolls vertically (' + roster.scrollHeight + ' / ' + roster.clientHeight + ')');
+      roster.scrollTop = 0;
+      const rb = roster.getBoundingClientRect();
+      const out24 = cards.slice(0, 24).filter(function (c) { return !inside(c.getBoundingClientRect(), rb); });
+      t.eq(out24.length, 0, at + ': the first 24 cards are fully inside the roster without scrolling' + (out24.length ? ' — ' + out24.length + ' are not' : ''));
+      roster.scrollTop = roster.scrollHeight;
+      const last = cards[cards.length - 1];
+      t.ok(inside(last.getBoundingClientRect(), roster.getBoundingClientRect()), at + ': scrolled to the bottom, the last card is fully inside the roster');
+      roster.scrollTop = 0;
+      const bad = reachProblems(W, roster, cards, '.hc-name, .hc-role');
+      t.eq(bad.length, 0, at + ': ' + N + ' hero cards, each scrolled to: nothing clipped or off screen' + (bad.length ? ' — ' + bad.slice(0, 4).join(' | ') : ''));
+    }
+    // h21 (plan D15): 21 heroes and more take the `.sixes` grid, 6 columns at every width (22 = 6, 6, 6, 4), 4 rows up to
+    // 24. h25: past 24 the rows go on (ceil(N / 6)), each of the proven 4-row height, the cards the 24-layout cards: a
+    // card is (the roster's grid area - 5 gaps) / 6 wide and (the area - 3 gaps) / 4 tall, ±1 px
+    if (N >= 21) {
+      const colN = rs.gridTemplateColumns.split(' ').filter(Boolean).length;
+      const tops = cards.map(function (c) { return Math.round(c.getBoundingClientRect().top + roster.scrollTop); }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      const rows = Math.max(4, Math.ceil(N / 6));
+      t.ok(roster.classList.contains('sixes') && colN === 6 && tops.length === Math.ceil(N / 6), at + ': ' + N + ' heroes sit in rows of 6 (' + colN + ' columns, ' + tops.length + ' rows; ' + rows + ' expected)');
+      const bs = W.getComputedStyle(doc.querySelector('.ps-body'));
+      const areaW = parseFloat(bs.gridTemplateColumns), areaH = parseFloat(bs.gridTemplateRows);
+      const gapX = parseFloat(rs.columnGap) || 0, gapY = parseFloat(rs.rowGap) || 0;
+      const wantW = (areaW - 5 * gapX) / 6, wantH = (areaH - 3 * gapY) / 4;
+      const cr = cards[0].getBoundingClientRect();
+      t.ok(Math.abs(cr.width - wantW) <= 1 && Math.abs(cr.height - wantH) <= 1,
+        at + ': the cards are the proven 6 × 4 cards (' + cr.width.toFixed(1) + ' × ' + cr.height.toFixed(1) + ' px; ' + wantW.toFixed(1) + ' × ' + wantH.toFixed(1) + ')');
+      const hs = cards.map(function (c) { return c.getBoundingClientRect().height; });
+      t.ok(hs.every(function (v) { return Math.abs(v - hs[0]) <= 1; }), at + ': every row the same height (' + Math.min.apply(null, hs).toFixed(1) + ' to ' + Math.max.apply(null, hs).toFixed(1) + ')');
     }
     const start = doc.querySelector('.ps-actions .btn.primary').getBoundingClientRect();
     t.ok(start.bottom <= h && start.right <= w, at + ': Start Campaign is on screen');
@@ -1667,11 +1731,31 @@
     await tick(80);
     const hh = Array.prototype.slice.call(doc.querySelectorAll('.hall-heroes .hh-card'));
     const body = doc.querySelector('.hall-body');
+    const grid = doc.querySelector('.hall-heroes');
+    const narr = doc.querySelector('.hall-roster .narration');
     t.eq(hh.length, N, at + ': the hall roster has ' + N + ' cards');
-    const bad2 = cardProblems(W, hh, '.hh-name, .hh-sub, .hh-role, .hh-rec');
-    t.eq(bad2.length, 0, at + ': hall cards: nothing clipped or off screen' + (bad2.length ? ' — ' + bad2.slice(0, 4).join(' | ') : ''));
-    t.ok(body && body.scrollHeight <= body.clientHeight + 2, at + ': all ' + N + ' fit without scrolling (' + (body && body.scrollHeight) + ' / ' + (body && body.clientHeight) + ')');
-    t.ok(new RegExp('(All ' + N + ' heroes|of ' + N + ' heroes|whole table)').test(doc.querySelector('.hall-roster .narration').textContent), at + ': the DM\'s count reads the registry (' + N + ')');
+    t.ok(body && body.scrollHeight <= body.clientHeight + 2, at + ': the Hall\'s panel needs no scrolling (' + (body && body.scrollHeight) + ' / ' + (body && body.clientHeight) + ')');
+    if (N <= 24) {
+      const bad2 = cardProblems(W, hh, '.hh-name, .hh-sub, .hh-role, .hh-rec');
+      t.eq(bad2.length, 0, at + ': hall cards: nothing clipped or off screen' + (bad2.length ? ' — ' + bad2.slice(0, 4).join(' | ') : ''));
+      t.ok(!grid.classList.contains('scrolls') && grid.scrollHeight <= grid.clientHeight + 1, at + ': all ' + N + ' fit without scrolling');
+    } else {
+      // h25 (H1): the hero grid is its own scroll box under the DM's count line, six rows of four tall
+      const gs = W.getComputedStyle(grid);
+      t.ok(grid.classList.contains('scrolls') && gs.gridTemplateColumns.split(' ').filter(Boolean).length === 4, at + ': ' + N + ' heroes: the hero grid is `.scrolls`, 4 columns');
+      t.ok(grid.scrollHeight > grid.clientHeight + 1 && grid.scrollWidth <= grid.clientWidth + 1 && /hidden|clip/.test(gs.overflowX), at + ': it scrolls vertically only (' + grid.scrollHeight + ' / ' + grid.clientHeight + ', ' + grid.scrollWidth + ' / ' + grid.clientWidth + ')');
+      const gb = grid.getBoundingClientRect();
+      const six = hh.slice(0, 24).filter(function (c) { return !inside(c.getBoundingClientRect(), gb); });
+      t.eq(six.length, 0, at + ': the first six rows (24 cards) are inside the grid without scrolling');
+      const narrTop = narr.getBoundingClientRect().top;
+      grid.scrollTop = grid.scrollHeight;
+      t.ok(inside(hh[hh.length - 1].getBoundingClientRect(), grid.getBoundingClientRect()), at + ': scrolled to the bottom, the last card is fully inside the grid');
+      t.ok(Math.abs(narr.getBoundingClientRect().top - narrTop) <= 1 && body.scrollTop === 0, at + ': the DM\'s line stays put while the heroes scroll');
+      grid.scrollTop = 0;
+      const bad2 = reachProblems(W, grid, hh, '.hh-name, .hh-sub, .hh-role, .hh-rec');
+      t.eq(bad2.length, 0, at + ': hall cards, each scrolled to: nothing clipped or off screen' + (bad2.length ? ' — ' + bad2.slice(0, 4).join(' | ') : ''));
+    }
+    t.ok(new RegExp('(All ' + N + ' heroes|of ' + N + ' heroes|whole table)').test(narr.textContent), at + ': the DM\'s count reads the registry (' + N + ')');
     // the tavern's "who joins?" pick: every hero outside the party (UI.choice, compact columns)
     if (W.DD.Main && typeof W.DD.Main.debugRun === 'function' && W.DD.Main.debugRun()) {
       W.DD.UI.show('tavern', { debug: true });
@@ -1685,9 +1769,20 @@
       const mb = doc.querySelector('.modal .modal-body');
       const outside = N - ((W.DD.Run.state && W.DD.Run.state.party) || []).length;
       t.eq(opts.length, outside, at + ': the recruit pick lists the ' + outside + ' heroes outside the party');
-      const bad3 = cardProblems(W, opts, '.ro-name, .ro-role');
-      t.eq(bad3.length, 0, at + ': recruit cards: nothing clipped' + (bad3.length ? ' — ' + bad3.slice(0, 4).join(' | ') : ''));
-      t.ok(mb && mb.scrollHeight <= mb.clientHeight + 2, at + ': the pick needs no scrolling (' + (mb && mb.scrollHeight) + ' / ' + (mb && mb.clientHeight) + ')');
+      if (outside <= 20) {
+        const bad3 = cardProblems(W, opts, '.ro-name, .ro-role');
+        t.eq(bad3.length, 0, at + ': recruit cards: nothing clipped' + (bad3.length ? ' — ' + bad3.slice(0, 4).join(' | ') : ''));
+        t.ok(mb && mb.scrollHeight <= mb.clientHeight + 2, at + ': the pick needs no scrolling (' + (mb && mb.scrollHeight) + ' / ' + (mb && mb.clientHeight) + ')');
+      } else {
+        // h25: past 20 options the four columns stay and the body scrolls (vertically only), every option reachable
+        const list = doc.querySelector('.modal .choice-list.many');
+        t.ok(list && list.classList.contains('scrolls') && W.getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length === 4, at + ': ' + outside + ' recruits: the pick keeps 4 columns (`.scrolls`)');
+        t.ok(mb && mb.scrollWidth <= mb.clientWidth + 1, at + ': the pick never scrolls sideways (' + (mb && mb.scrollWidth) + ' / ' + (mb && mb.clientWidth) + ')');
+        const bad3 = reachProblems(W, mb, opts, '.ro-name, .ro-role');
+        t.eq(bad3.length, 0, at + ': recruit cards, each scrolled to: nothing clipped' + (bad3.length ? ' — ' + bad3.slice(0, 4).join(' | ') : ''));
+      }
+      const keys = opts.map(function (o) { const k = o.querySelector('.co-key'); return k ? k.textContent.trim() : ''; });
+      t.ok(keys.every(function (k, i) { return k && keys.indexOf(k) === i; }), at + ': every option has its own hotkey (' + keys.join('') + ')');
       // [h19 review:shared] the recruits come in the roster's display order (UI.heroIds), as on party select and in
       // the Hall: Rasma, Biz and Phat Gus after Pebbles, Benedick last (the run layer's registry order had him before them)
       const inParty = ((W.DD.Run.state && W.DD.Run.state.party) || []).map(function (rh) { return rh && rh.id; });
@@ -1701,6 +1796,301 @@
       W.DD.Run.state = null;
     }
   }
+
+  /**
+   * [h25 review:shared] what the fit suite does not measure: UI.scrollHint's fade and chip (there at the top, gone at
+   * the bottom, a click scrolls on), focus from outside the roster (a party-slot click, Roll for Party and its R key)
+   * scrolling the card into the roster's view without moving anything else, the wheel kept inside the roster
+   * (overscroll-behavior; nothing around it can scroll), and a live resize (the Hall re-measures its six rows; no
+   * ResizeObserver loop error). The real roster past 24 (else padded to 25) and padded to 31 (worst-case clones), so it
+   * holds before and after the 25th hero registers.
+   */
+  T.suite('ui: h25 review — the scrolling roster, Hall and pick: fade and chip, slot / Roll / R reveal, the wheel stays in the box, live resize (real page)', async function (t) {
+    if (!DD.getHero('kiri')) { t.skip('real hero content not loaded'); return; }
+    const sizes = [[1024, 640], [1920, 1080]];
+    for (let i = 0; i < sizes.length; i++) {
+      const w = sizes[i][0], h = sizes[i][1];
+      const f = await gameFrame('debug=1&screen=partySelect', w, h);
+      try {
+        const W = f.contentWindow;
+        const errs = [];
+        W.addEventListener('error', function (e) { errs.push(String(e.message || e)); });
+        const heroN = function () { return W.DD && W.DD.UI && typeof W.DD.UI.heroIds === 'function' ? W.DD.UI.heroIds().length : 0; };
+        const ok = await frameUntil(function () { return W.DD && W.DD.UI && W.DD.UI.current === 'partySelect' && heroN() >= 4 && W.document.querySelectorAll('.hero-card').length >= heroN(); }, 15000);
+        t.ok(ok, w + '×' + h + ': the party select is up');
+        if (!ok) continue;
+        const doc = W.document;
+        const real = heroN();
+        const counts = [Math.max(25, real), Math.max(31, real + 6)];   // the real roster once it is past 24, else padded
+        for (let c = 0; c < counts.length; c++) {
+          const pad = padHeroes(W, counts[c]);
+          const at = w + '×' + h + ' (' + counts[c] + ' heroes)';
+          try {
+            W.DD.Storage.set('ui.lastParty', []);
+            W.DD.UI.show('title'); W.DD.UI.show('partySelect', {}); await tick(80);
+            const roster = doc.querySelector('.ps-roster');
+            const cards = Array.prototype.slice.call(doc.querySelectorAll('.ps-roster .hero-card'));
+            const chip = roster.nextElementSibling;
+            const fixed = function () {   // everything around the roster stays where it is (only the roster scrolls)
+              const moved = [];
+              for (let n = roster.parentNode; n; n = n.parentNode) if (n.nodeType === 1 && n.scrollTop) moved.push((n.className || n.tagName) + ' ' + n.scrollTop);
+              if ((doc.scrollingElement || doc.documentElement).scrollTop) moved.push('page');
+              return moved;
+            };
+            const canScroll = [];
+            for (let n = roster.parentNode; n && n.nodeType === 1; n = n.parentNode) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(W.getComputedStyle(n).overflowY)) canScroll.push(n.className || n.tagName);
+            t.eq(canScroll.length, 0, at + ': nothing around the roster can scroll (the wheel moves only the roster)' + (canScroll.length ? ' — ' + canScroll.join(' | ') : ''));
+            t.eq(W.getComputedStyle(roster).overscrollBehaviorY, 'contain', at + ': the roster keeps the wheel to itself (overscroll-behavior: contain)');
+            // the fade and the chip: there at the top, on the roster's bottom edge, on screen; gone at the bottom
+            roster.scrollTop = 0; roster.dispatchEvent(new W.Event('scroll')); await tick(40);
+            const rb = roster.getBoundingClientRect();
+            const cb = chip && chip.getBoundingClientRect();
+            t.ok(chip && chip.classList.contains('scroll-chip') && !chip.classList.contains('gone') && roster.classList.contains('more-below'),
+              at + ': at the top the roster fades out at its bottom and the "More heroes below" chip shows (' + (chip && chip.textContent) + ')');
+            t.ok(cb && cb.top < rb.bottom && cb.bottom > rb.bottom && cb.left > rb.left && cb.right < rb.right && cb.bottom <= h && cb.width > 20,
+              at + ': the chip sits on the roster\'s bottom edge, centred, on screen (' + (cb && [cb.left, cb.top, cb.right, cb.bottom].map(Math.round).join(',')) + ' in ' + [rb.left, rb.top, rb.right, rb.bottom].map(Math.round).join(',') + ')');
+            const hit = cb && doc.elementFromPoint((cb.left + cb.right) / 2, (cb.top + cb.bottom) / 2);
+            t.ok(hit && (hit === chip || chip.contains(hit)), at + ': the chip is on top (a click reaches it)');
+            // (the chip asks for a smooth scroll; a loaded headless run may not animate it, so the ask is taken instantly here)
+            let asked = null;
+            roster.scrollBy = function (o) { asked = o; return W.Element.prototype.scrollBy.call(roster, { top: o && o.top, behavior: 'instant' }); };
+            try { chip.click(); } finally { delete roster.scrollBy; }
+            await tick(40);
+            t.ok(asked && asked.top > 0 && roster.scrollTop > 0 && !fixed().length, at + ': a chip click scrolls the roster on (' + (asked && Math.round(asked.top)) + ' asked, at ' + roster.scrollTop + ') and nothing else' + (fixed().length ? ' — ' + fixed().join(' | ') : ''));
+            roster.scrollTop = roster.scrollHeight; roster.dispatchEvent(new W.Event('scroll')); await tick(40);
+            t.ok(chip.classList.contains('gone') && W.getComputedStyle(chip).pointerEvents === 'none' && !roster.classList.contains('more-below'),
+              at + ': scrolled to the bottom, the fade and the chip are gone');
+            // a party-slot click scrolls its hero's card into the roster's view (the last card, from the top)
+            const lastId = cards[cards.length - 1].dataset.id;
+            roster.scrollTop = 0; await tick(20);
+            cards[cards.length - 1].click();
+            roster.scrollTop = 0; await tick(20);
+            const slot = Array.prototype.slice.call(doc.querySelectorAll('.ps-slots .party-slot.filled')).filter(function (s) { return s.textContent.indexOf(W.DD.getHero(lastId).name) >= 0; })[0];
+            t.ok(!!slot, at + ': the last hero sits in a party slot');
+            if (slot) slot.click();
+            await tick(40);
+            const lc = doc.querySelector('.ps-roster .hero-card[data-id="' + lastId + '"]');
+            t.ok(lc && inside(lc.getBoundingClientRect(), roster.getBoundingClientRect()) && lc.classList.contains('focused') && roster.scrollTop > 0,
+              at + ': a party-slot click focuses the last hero and scrolls the card fully into the roster (' + roster.scrollTop + ')');
+            t.eq(fixed().join(' | '), '', at + ': … and nothing but the roster scrolled');
+            // Roll for Party (the button, then its R key): the focused hero's card is always in view. (Each scroll and
+            // roll is given time to settle: a programmatic scroll's pending snap lands a few frames later)
+            const rolls = [];
+            for (let r = 0; r < 8; r++) {
+              roster.scrollTop = r % 2 ? 0 : roster.scrollHeight; await tick(150);
+              if (r % 3 === 2) doc.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }));
+              else doc.querySelector('.ps-actions .btn.roll').click();
+              await tick(300);
+              const fc = doc.querySelector('.ps-roster .hero-card.focused');
+              if (fc) fc.classList.remove('pop');   // the pick's pop animation scales the card for a moment
+              const seen = !!fc && await frameUntil(function () { return inside(fc.getBoundingClientRect(), roster.getBoundingClientRect()); }, 1200);   // a loaded run settles slower
+              if (!seen) rolls.push(r + ':' + (fc ? fc.dataset.id : 'none'));
+            }
+            t.eq(rolls.join(' '), '', at + ': after each of 8 rolls (every third by the R key) the focused hero\'s card is fully in the roster\'s view');
+            t.eq(fixed().join(' | '), '', at + ': … and nothing but the roster scrolled');
+            // live resize: the scroll box, the cards and the chip follow; the first 24 cards are still inside without scrolling
+            const W2 = w === 1024 ? 1280 : 1600, H2 = w === 1024 ? 720 : 900;
+            // (10 s, not 4: under a loaded full run the re-measure after a resize settled late and the suite flaked; h25 gate)
+            const resize = async function (ww, hh2, cond) { f.style.width = ww + 'px'; f.style.height = hh2 + 'px'; return frameUntil(function () { return W.innerWidth === ww && cond(); }, 10000); };
+            const psFits = function () {
+              roster.scrollTop = 0; roster.dispatchEvent(new W.Event('scroll'));
+              const rb2 = roster.getBoundingClientRect(), cb2 = chip.getBoundingClientRect();
+              return cards.slice(0, 24).every(function (cd) { return inside(cd.getBoundingClientRect(), rb2); }) &&
+                Math.abs((cb2.left + cb2.right) / 2 - (rb2.left + rb2.right) / 2) <= 2 && Math.abs((cb2.top + cb2.bottom) / 2 - rb2.bottom) <= cb2.height;
+            };
+            t.ok(await resize(W2, H2, psFits), at + ': resized to ' + W2 + '×' + H2 + ', the first 24 cards still fit without scrolling and the chip follows the roster\'s bottom edge');
+            t.ok(await resize(w, h, psFits), at + ': resized back, the same');
+            // the Hall: its own scroll box under the DM's line, with the fade and the chip; re-measured on a resize (the
+            // type follows the viewport, so the six rows change height while the capped box would not)
+            W.DD.UI.show('hall', { tab: 'heroes' });
+            const grid = doc.querySelector('.hall-heroes');
+            const hchip = grid.nextElementSibling;
+            const hh = Array.prototype.slice.call(grid.querySelectorAll('.hh-card'));
+            t.ok(onEdge(hchip, grid) && hh[23].getBoundingClientRect().bottom <= grid.getBoundingClientRect().bottom + 1,
+              at + ': as soon as the Hall is shown (no tick, no observer), six rows are capped and the chip sits on the grid\'s bottom edge');
+            await tick(80);
+            grid.scrollTop = 0; grid.dispatchEvent(new W.Event('scroll')); await tick(40);
+            t.ok(hchip && hchip.classList.contains('scroll-chip') && !hchip.classList.contains('gone') && grid.classList.contains('more-below'), at + ': the Hall\'s heroes fade out at the bottom with the chip');
+            grid.scrollTop = grid.scrollHeight; grid.dispatchEvent(new W.Event('scroll')); await tick(40);
+            t.ok(hchip.classList.contains('gone') && !grid.classList.contains('more-below'), at + ': scrolled to the bottom, the Hall\'s fade and chip are gone');
+            grid.scrollTop = 0;
+            const sixRows = function () {
+              const gb = grid.getBoundingClientRect();
+              const body = doc.querySelector('.hall-body');
+              return hh.slice(0, 24).every(function (cd) { return inside(cd.getBoundingClientRect(), gb); }) && hh[24].getBoundingClientRect().top >= gb.bottom - 2 &&
+                grid.scrollHeight > grid.clientHeight + 1 && body.scrollHeight <= body.clientHeight + 2 && onEdge(hchip, grid);
+            };
+            t.ok(await resize(W2, H2, sixRows), at + ': resized to ' + W2 + '×' + H2 + ', the Hall re-measures its six rows: the first 24 cards inside, the 25th below the fold, the panel still');
+            t.ok(await resize(w, h, sixRows), at + ': resized back, the same');
+            // the recruit pick past 20 options (the tavern, every hero outside the party): its body scrolls with the fade
+            // and the chip (on screen, gone at the bottom), and the last recruit's own hotkey picks it below the fold
+            if (W.DD.Main && typeof W.DD.Main.debugRun === 'function' && W.DD.Main.debugRun()) {
+              W.DD.UI.show('tavern', { debug: true });
+              await tick(60);
+              const rbtn = doc.querySelector('.tav-option.k-recruit .to-actions .btn');
+              if (rbtn) rbtn.click();
+              const leave = doc.querySelector('.modal .choice-option');
+              if (leave) leave.click();
+              await tick(80);
+              const opts = Array.prototype.slice.call(doc.querySelectorAll('.modal .choice-list.many .choice-option'));
+              const mb = doc.querySelector('.modal .modal-body');
+              const pchip = mb && mb.nextElementSibling;
+              t.ok(opts.length > 20, at + ': the recruit pick lists ' + opts.length + ' heroes (more than 20)');
+              if (opts.length > 20 && mb) {
+                mb.scrollTop = 0; mb.dispatchEvent(new W.Event('scroll')); await tick(40);
+                const pb = mb.getBoundingClientRect(), pcb = pchip && pchip.getBoundingClientRect();
+                const over = mb.scrollHeight > mb.clientHeight + 1;
+                t.ok(pchip && pchip.classList.contains('scroll-chip') && (over ? !pchip.classList.contains('gone') && mb.classList.contains('more-below') &&
+                  pcb.bottom <= h && pcb.top < pb.bottom && pcb.bottom > pb.bottom : pchip.classList.contains('gone')),
+                  at + ': ' + (over ? 'the pick scrolls, with the fade and the chip on its bottom edge, on screen' : 'the pick fits without scrolling here, so no fade or chip') + ' (' + mb.scrollHeight + ' / ' + mb.clientHeight + ')');
+                mb.scrollTop = mb.scrollHeight; mb.dispatchEvent(new W.Event('scroll')); await tick(40);
+                t.ok(pchip.classList.contains('gone') && !mb.classList.contains('more-below'), at + ': scrolled to the bottom, the pick\'s fade and chip are gone');
+                mb.scrollTop = 0; await tick(20);
+                const lastOpt = opts[opts.length - 1];
+                const lastKey = (lastOpt.querySelector('.co-key') || {}).textContent;
+                const lastName = ((lastOpt.querySelector('.ro-name') || {}).textContent || '').trim();
+                if (over) t.ok(lastOpt.getBoundingClientRect().bottom > mb.getBoundingClientRect().bottom + 1, at + ': the last recruit (' + lastName + ') is not fully in view at the top');
+                const ids0 = (W.DD.Run.state.party || []).map(function (rh) { return rh && rh.id; });
+                const want = W.DD.UI.heroIds().filter(function (id) { return ids0.indexOf(id) < 0; }).pop();
+                doc.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: String(lastKey).trim(), bubbles: true, cancelable: true }));
+                await tick(80);
+                const ids1 = (W.DD.Run.state.party || []).map(function (rh) { return rh && rh.id; });
+                const added = ids1.filter(function (id) { return ids0.indexOf(id) < 0; });
+                t.ok(added.length === 1 && added[0] === want, at + ': its hotkey "' + String(lastKey).trim() + '" recruits it (' + added.join(', ') + '; ' + want + ' expected)');
+              }
+              W.DD.UI.closeAllModals('test');
+              if (W.DD.Run && typeof W.DD.Run.clear === 'function') W.DD.Run.clear();
+              W.DD.Run.state = null;
+            }
+          } finally {
+            unpadHeroes(W, pad);
+            W.DD.Storage.set('ui.lastParty', []);
+          }
+        }
+        t.eq(errs.join(' | '), '', w + '×' + h + ': no page error (a ResizeObserver loop included) while scrolling, resizing and rolling');
+      } finally { f.remove(); }
+    }
+  });
+
+  /**
+   * [h25 QA SCR-1] A party picked from outside the roster was left below the fold: the remembered party (New Campaign
+   * after a game over) opened with its first hero focused in the details panel but its card under the chip, and Roll
+   * for Party revealed only the focused card. Now the focused card always starts in view, and the lowest selected card
+   * too when both fit in the roster's four rows (the focus wins when they cannot).
+   */
+  T.suite('ui: h25 QA SCR-1 — the remembered party\'s focused hero (and Roll for Party\'s picks) start in the scrolling roster\'s view (real page)', async function (t) {
+    if (!DD.getHero('kiri')) { t.skip('real hero content not loaded'); return; }
+    const sizes = [[1024, 640], [1280, 720]];
+    for (let i = 0; i < sizes.length; i++) {
+      const w = sizes[i][0], h = sizes[i][1];
+      const f = await gameFrame('debug=1&screen=title', w, h);
+      try {
+        const W = f.contentWindow;
+        const ok = await frameUntil(function () { return W.DD && W.DD.UI && W.DD.UI.current === 'title' && typeof W.DD.UI.heroIds === 'function' && W.DD.UI.heroIds().length >= 4; }, 15000);
+        t.ok(ok, w + '×' + h + ': the game is up');
+        if (!ok) continue;
+        const doc = W.document;
+        const pad = padHeroes(W, Math.max(25, W.DD.UI.heroIds().length));   // the real roster once it is past 24, else padded to 25
+        try {
+          const ids = W.DD.UI.heroIds();
+          const lastId = ids[ids.length - 1];
+          const at = w + '×' + h + ' (' + ids.length + ' heroes)';
+          const view = function (id) {
+            const roster = doc.querySelector('.ps-roster'), c = doc.querySelector('.ps-roster .hero-card[data-id="' + id + '"]');
+            return !!roster && !!c && inside(c.getBoundingClientRect(), roster.getBoundingClientRect());
+          };
+          // the remembered party, its last-in-order hero first (focused): what "New Campaign" after a game over finds
+          const party = [lastId].concat(ids.filter(function (id) { return id !== lastId; }).slice(1, 4));
+          W.DD.Storage.set('ui.lastParty', party);
+          W.DD.UI.show('partySelect', {});
+          await tick(120);
+          const roster = doc.querySelector('.ps-roster');
+          t.ok(roster && roster.classList.contains('scrolls'), at + ': the roster scrolls (premise)');
+          const fc = doc.querySelector('.ps-roster .hero-card.focused');
+          t.ok(fc && fc.dataset.id === lastId, at + ': the remembered party\'s first hero (' + lastId + ') is focused (' + (fc && fc.dataset.id) + ')');
+          t.ok(view(lastId), at + ': … and the focused card (row ' + (Math.floor(ids.indexOf(lastId) / 6) + 1) + ') is fully in the roster\'s view on arrival (scrollTop ' + (roster && roster.scrollTop) + ')');
+          const badge = fc && fc.querySelector('.hc-pick');
+          t.ok(badge && badge.textContent === '1' && badge.getBoundingClientRect().bottom <= roster.getBoundingClientRect().bottom + 1, at + ': its #1 badge shows');
+          // Roll for Party: the focus always in view; the lowest pick too whenever both fit in four rows
+          const rows = function (id) { return Math.floor(ids.indexOf(id) / 6); };
+          const bad = [];
+          let both = 0;
+          for (let r = 0; r < 12; r++) {
+            roster.scrollTop = r % 2 ? roster.scrollHeight : 0; await tick(60);
+            doc.querySelector('.ps-actions .btn.roll').click();
+            await tick(250);
+            doc.querySelectorAll('.ps-roster .hero-card.pop').forEach(function (c) { c.classList.remove('pop'); });   // the pick's pop scales the card a moment
+            const focus = (doc.querySelector('.ps-roster .hero-card.focused') || {}).dataset;
+            const sel = Array.prototype.map.call(doc.querySelectorAll('.ps-roster .hero-card.selected'), function (c) { return c.dataset.id; });
+            const low = sel.slice().sort(function (a, b) { return ids.indexOf(b) - ids.indexOf(a); })[0];
+            const fid = focus && focus.id;
+            const fits = !!low && rows(low) - rows(fid) < 4;
+            const okF = !!fid && await frameUntil(function () { return view(fid); }, 1200);
+            const okL = !fits || await frameUntil(function () { return view(low); }, 1200);
+            if (fits && low !== fid) both++;
+            if (!okF || !okL) bad.push(r + ': focus ' + fid + (okF ? ' in' : ' OUT') + ', lowest ' + low + (okL ? ' in' : ' OUT'));
+          }
+          t.eq(bad.join(' | '), '', at + ': after each of 12 rolls the focused card is in view, and the lowest pick too when both fit (' + both + ' rolls checked both)');
+        } finally {
+          unpadHeroes(W, pad);
+          W.DD.Storage.set('ui.lastParty', []);
+        }
+      } finally { f.remove(); }
+    }
+  });
+
+  /**
+   * [h25 QA SCR-3] The "More heroes below" chip was .68rem (about 9 px at 1024×640, the smallest text on the screen) and
+   * said nothing of how many: it is .8rem now (≥ 10.5 px there) and counts the heroes below the fold, recounted as the
+   * box scrolls ("1 more hero below ▾"), on party select and in the Hall.
+   */
+  T.suite('ui: h25 QA SCR-3 — the scroll chip reads at 1024×640 (≥ 10.5 px) and counts the heroes below the fold, party select and Hall (real page)', async function (t) {
+    if (!DD.getHero('kiri')) { t.skip('real hero content not loaded'); return; }
+    const w = 1024, h = 640;
+    const f = await gameFrame('debug=1&screen=title', w, h);
+    try {
+      const W = f.contentWindow;
+      const ok = await frameUntil(function () { return W.DD && W.DD.UI && W.DD.UI.current === 'title' && typeof W.DD.UI.heroIds === 'function' && W.DD.UI.heroIds().length >= 4; }, 15000);
+      t.ok(ok, 'the game is up');
+      if (!ok) return;
+      const doc = W.document;
+      const words = function (n) { return n + ' more ' + (n === 1 ? 'hero' : 'heroes') + ' below ▾'; };
+      const real = W.DD.UI.heroIds().length;
+      const counts = [Math.max(25, real), Math.max(31, real + 6)];
+      for (let c = 0; c < counts.length; c++) {
+        const pad = padHeroes(W, counts[c]);
+        const N = W.DD.UI.heroIds().length, at = w + '×' + h + ' (' + N + ' heroes)';
+        try {
+          W.DD.Storage.set('ui.lastParty', []);
+          W.DD.UI.show('partySelect', {});
+          await tick(120);
+          const roster = doc.querySelector('.ps-roster'), chip = roster && roster.nextElementSibling;
+          const cards = Array.prototype.slice.call(doc.querySelectorAll('.ps-roster .hero-card'));
+          roster.scrollTop = 0; roster.dispatchEvent(new W.Event('scroll')); await tick(60);
+          const px = chip ? parseFloat(W.getComputedStyle(chip).fontSize) : 0;
+          t.ok(chip && chip.classList.contains('scroll-chip') && px >= 10.5, at + ': the chip\'s text is ≥ 10.5 px (' + px.toFixed(1) + ')');
+          t.eq(chip && chip.textContent, words(N - 24), at + ': at the top the chip counts the heroes past the first four rows');
+          if (N > 30) {
+            const step = cards[6].offsetTop - cards[0].offsetTop;
+            roster.scrollTop = step; roster.dispatchEvent(new W.Event('scroll')); await tick(60);
+            const below = await frameUntil(function () { return chip.textContent === words(N - 30); }, 1000);
+            t.ok(below, at + ': one row down (' + roster.scrollTop + ' px) it recounts: "' + chip.textContent + '"');
+          }
+          roster.scrollTop = roster.scrollHeight; roster.dispatchEvent(new W.Event('scroll')); await tick(60);
+          t.ok(chip.classList.contains('gone'), at + ': scrolled to the bottom, the chip is gone');
+          W.DD.UI.show('hall', { tab: 'heroes' });
+          await tick(120);
+          const grid = doc.querySelector('.hall-heroes'), hchip = grid && grid.nextElementSibling;
+          grid.scrollTop = 0; grid.dispatchEvent(new W.Event('scroll')); await tick(60);
+          const hpx = hchip ? parseFloat(W.getComputedStyle(hchip).fontSize) : 0;
+          t.ok(hchip && hchip.classList.contains('scroll-chip') && hpx >= 10.5, at + ': the Hall\'s chip is ≥ 10.5 px (' + hpx.toFixed(1) + ')');
+          t.eq(hchip && hchip.textContent, words(N - 24), at + ': the Hall\'s chip counts the heroes past its six rows');
+        } finally {
+          unpadHeroes(W, pad);
+        }
+      }
+    } finally { f.remove(); }
+  });
 
   /**
    * [release gate, Nov 14] The act-1 start map's intro box (the DM's line + the Session Zero quirks) covered a

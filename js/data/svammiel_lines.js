@@ -219,7 +219,7 @@
     // h23, heroes 23-24 (verbatim: .tmp/h23/addendum-deckard.md §17, addendum-rael.md §15). Joke split with the goats:
     // Svammiel keeps haunted house, second page, patron, pyramid, "trust me", shadow; dungeon, lights, reset button,
     // fire brigade, matches, centuries, marshmallows. Deckard is never afraid (his doubt is betrayal only); no line
-    // names Pebbles with Ra'el.
+    // names Pebbles with Rai'el.
     deckard: {
       roast: ['Deckard, you smile like a man selling a haunted house.', 'Deckard offers deals. Nobody has ever read the second page.',
         'Deckard, mate, a patron? Even your imaginary friend left.', 'Deckard\'s charm is a pyramid scheme made of eyelashes.',
@@ -229,12 +229,24 @@
       react: 'A betrayal! Finally, someone else is doing it.',
     },
     rael: {
-      roast: ['Ra\'el! A druid who burns forests? Hypocrite? Specialist.', 'A controlled burn, Ra\'el? I\'ve seen how you control things.',
-        'Ra\'el, a flaming ball? I have a dungeon full of those. Lights.', 'Nobody calls the fire brigade on you, Ra\'el. They\'re scared.',
-        'A reset button, Ra\'el? Press it. I\'ll be right back.', 'Centuries old, Ra\'el, and still playing with matches. Adorable.'],
+      roast: ['Rai\'el! A druid who burns forests? Hypocrite? Specialist.', 'A controlled burn, Rai\'el? I\'ve seen how you control things.',
+        'Rai\'el, a flaming ball? I have a dungeon full of those. Lights.', 'Nobody calls the fire brigade on you, Rai\'el. They\'re scared.',
+        'A reset button, Rai\'el? Press it. I\'ll be right back.', 'Centuries old, Rai\'el, and still playing with matches. Adorable.'],
       back: ['I\'ve watched forests burn. You\'re not the main event.', 'Press the reset button, demon. See what starts over.',
         'It\'s a controlled burn. You\'re just standing in it.'],
       react: 'Another hero. Fine. I\'ll bring marshmallows.',
+    },
+    // h25, hero 25 (verbatim: .tmp/h25/addendum-daveprime.md §15). Joke split with the goats: Svammiel keeps the
+    // smile-fixing, the bulk burial, the hi-vis, underground, "stop smiling" and the gaps. Dave Prime is never sad;
+    // "prime" stays lower-case unless it names him; Davimoto and Stepdave are "it". QA voice-6: the fourth roast reworded
+    // (it shared "you're a skeleton, Dave" with the fifth); the skeleton foes no longer tell the smile or hi-vis jokes.
+    daveprime: {
+      roast: ['Dave Prime! A skeleton with a smile. I\'ll fix one of those.', 'Call your little Daves, Dave. I\'ll bury the lot of you in bulk.',
+        'Hi-vis, Dave? In my dungeon? Oh, you\'ll be seen. Briefly.', 'Prime, Dave? You peaked underground. Literally.',
+        'Dave, you\'re a skeleton. Stop smiling. It\'s unsettling.', 'Nice shield, Dave. Shame about the rest of you. All gaps.'],
+      back: ['You\'re so grumpy! Have you tried being dead? It\'s great!', 'Big demon, tiny smile. Let\'s work on that!',
+        'Ha! Good one! Still happy, though!'],
+      react: 'Ooh, a twist! I love a twist! Hi, new guy!',
     },
   };
 

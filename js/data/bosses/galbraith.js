@@ -309,7 +309,9 @@
     ['dorkhai', 'Master Dorkhai, your quests lack footnotes. Rejected.'],
     // h23 (addendum-deckard §17, addendum-rael §15)
     ['deckard', 'Fey pacts, Deckard? I wrote the glossary. Terms apply, naturally.'],
-    ['rael', 'A druid with a flame, Ra\'el. I have notes, and they\'re flammable.'],
+    ['rael', 'A druid with a flame, Rai\'el. I have notes, and they\'re flammable.'],
+    // h25 (addendum-daveprime §15)
+    ['daveprime', 'Dave Prime, the skeleton who chose joy. My staff filed a complaint.'],
   ];
   /** A named line about `about` (or any hero in this fight), '' when none fits. Cosmetic RNG. */
   function namedLine(about) {

@@ -681,7 +681,7 @@
     // named lines: real heroes named exactly; Granny's Benedick line verbatim (plan §5.3)
     const ROSTER = { marbles: 'Professor Marbles', betty: 'Betty', ellaria: 'Ellaria', benedick: 'Benedick', pebbles: 'Pebbles', hjalmar: 'Hjalmar',
       syllamin: 'Syllamin', basanos: 'Basanos', rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus', priscilla: 'Priscilla',
-      dorkhai: 'Master Dorkhai', deckard: 'Deckard', rael: 'Ra\'el' };
+      dorkhai: 'Master Dorkhai', deckard: 'Deckard', rael: 'Rai\'el', daveprime: 'Dave Prime' };   // h25: Dave Prime
     IDS.forEach(function (id) {
       (C().NAMED[id] || []).forEach(function (p) {
         const h = DD.getHero(p[0]);

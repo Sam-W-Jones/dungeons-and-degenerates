@@ -408,6 +408,87 @@
     t.ok(s45.indexOf('skew') >= 0, '§4.5 documents intent.skew');
   });
 
+  // ---- ARCHITECTURE §8.1 / §10.1: the game page's URL params and the h25 layout API (h25 QA SCR-5) ----------------
+  /**
+   * The URL params the game page reads, { name: [files] }: `DD.params.<name>` / `DD.params['<name>']` in any game file
+   * outside js/data/, js/main.js's `P.<name>` (its `const P = DD.params`) and js/loader.js's `[?&]<name>=` patterns.
+   * null when a file can't be read here.
+   */
+  function pageParams() {
+    const missing = window.DD_MISSING || [];
+    const files = (window.DD_MANIFEST || []).filter(function (p) {
+      return /^js\//.test(p) && !/^js\/data\//.test(p) && missing.indexOf(p) < 0;
+    }).concat(['js/loader.js']);
+    const found = {};
+    const add = function (name, file) {
+      const list = found[name] = found[name] || [];
+      if (list.indexOf(file) < 0) list.push(file);
+    };
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i], src = readFile(f);
+      if (!src) return null;
+      let m;
+      const rd = /\bDD\.params(?:\.([A-Za-z_]\w*)|\[\s*'([A-Za-z_]\w*)'\s*\])/g;
+      while ((m = rd.exec(src))) add(m[1] || m[2], f);
+      if (f === 'js/main.js') { const rp = /(^|[^\w.$])P\.([A-Za-z_]\w*)/g; while ((m = rp.exec(src))) add(m[2], f); }
+      if (f === 'js/loader.js') { const rl = /\[\?&\]([A-Za-z_]\w*)=/g; while ((m = rl.exec(src))) add(m[1], f); }
+    }
+    return found;
+  }
+  T.suite('docs: ARCHITECTURE §10.1 lists every URL param the game page reads; §8.1 lists UI.scrollHint and UI.debugPadHeroes (h25 SCR-5)', function (t) {
+    const d = docs(t, ['docs/ARCHITECTURE.md', 'js/main.js']);
+    if (!d) return;
+    const arch = d['docs/ARCHITECTURE.md'];
+    const s101 = flat(section(arch, '### 10.1')), s81 = flat(section(arch, '### 8.1'));
+    const found = pageParams();
+    if (!found) { t.skip('this page can\'t read every game file (run it through tools/test.sh)'); return; }
+    const names = Object.keys(found).sort();
+    t.ok(names.length >= 30, 'the scan finds the game page\'s params (' + names.length + ': ' + names.join(', ') + ')');
+    // the h25 layout params are read by the screens (the scan sees them), so the doc describes live params
+    ['padHeroes', 'psScroll', 'hallScroll', 'tab', 'gate', 'start'].forEach(function (n) {
+      t.ok(!!found[n], 'the game reads `' + n + '=` (' + (found[n] || ['nowhere']).join(', ') + ')');
+    });
+    names.forEach(function (n) {
+      t.ok(new RegExp('[`&?]' + n + '=').test(s101), '§10.1 lists `' + n + '=` (read in ' + found[n].join(', ') + ')');
+    });
+    t.ok(/padHeroes=<n>/.test(s101) && /at most 16 clones/.test(s101), '§10.1: padHeroes=<n> pads the registry up to n heroes, at most 16 clones');
+    t.ok(/psScroll=1/.test(s101) && /hallScroll=1/.test(s101), '§10.1: psScroll=1 and hallScroll=1 (scrolled to the bottom)');
+    t.ok(/tab=records\|heroes\|codex\|blessings\|history/.test(s101), '§10.1: the Hall\'s tab= lists its five tabs');
+    t.ok(s81.indexOf('scrollHint(box, text') >= 0, '§8.1 lists scrollHint(box, text?)');
+    t.ok(s81.indexOf('debugPadHeroes()') >= 0 && /debug pages only/.test(s81), '§8.1 lists debugPadHeroes() (debug pages only)');
+    if (DD.UI) {
+      t.ok(typeof DD.UI.scrollHint === 'function', 'DD.UI.scrollHint is a function');
+      t.ok(typeof DD.UI.debugPadHeroes === 'function', 'DD.UI.debugPadHeroes is a function (party_select.js, afterLoad)');
+    }
+    // the Hall's tab list in §10.1 is the screen's own list
+    const hall = readFile('js/ui/screens/hall.js');
+    const tabs = hall && /const TABS = \[(.*)\];/.exec(hall);
+    if (tabs) {
+      const ids = (tabs[1].match(/\['([a-z]+)'/g) || []).map(function (s) { return s.slice(2, -1); });
+      t.ok(ids.length >= 5 && s101.indexOf('tab=' + ids.join('|')) >= 0, '§10.1\'s tab= list is hall.js\'s TABS (' + ids.join('|') + ')');
+    }
+  });
+
+  // [h25 gate] plan D8: Davimoto and Stepdave are "it". A README / DESIGN sentence that names either one carries no
+  // he / him / his / she / her (the README's long party sentence once named them beside Josiah's "his raven").
+  T.suite('docs: h25 gate — no README or DESIGN sentence that names Davimoto or Stepdave carries he / him / his / she / her (plan D8)', function (t) {
+    const d = docs(t, ['README.md', 'docs/DESIGN.md']);
+    if (!d) return;
+    Object.keys(d).forEach(function (path) {
+      // quote marks off; blocks end at a blank line, a bullet, a heading, a table row or a bold label; sentences at . ! ?
+      const text = d[path].split(/\r?\n/).map(function (l) { return l.replace(/^>\s?/, ''); }).join('\n');
+      const blocks = text.split(/\n\s*\n|\n(?=\s*(?:[-#|]|\*\*))/);
+      const named = [];
+      blocks.forEach(function (b) {
+        flat(b.replace(/[*_`>]/g, ' ')).split(/(?<=[.!?])\s+/).forEach(function (s) { if (/\b(?:Davimoto|Stepdave)\b/.test(s)) named.push(s.trim()); });
+      });
+      t.ok(named.length >= (path === 'README.md' ? 2 : 5), path + ': ' + named.length + ' sentences name Davimoto or Stepdave');
+      named.forEach(function (s) {
+        t.ok(!/\b(?:he|him|his|himself|she|her|hers|herself)\b/i.test(s), path + ': no gendered pronoun in "' + s.slice(0, 140) + '"');
+      });
+    });
+  });
+
   // ---- tools: the campaign sim (audit-4) -------------------------------------------------------------------------
   T.suite('tools: the campaign sim counts a round-cap fight as a stall, not a win (audit-4)', function (t) {
     const S = window.DD_SIM;
@@ -557,7 +638,7 @@
       S.startRun(['slate']);   // the report prints the heal-pass block (and so the kit section) once a hero has a tally
       t.ok(!!S.KIT_STATS.deckard && !!S.KIT_STATS.rael && S.KIT_STATS.deckard.mod === 'Deckard' && S.KIT_STATS.rael.mod === 'Rael', 'KIT_STATS names both hero modules');
       t.eq(S.KIT_STATS.deckard.cols.map(function (c) { return c[0]; }).join(), 'turns,formEntries,formTurns,fearApplied,flinches,halvedHits,halvedSaved,formDmg,takenSaved,charms,trades,examples,exampleBonusHits,divFires,divHp,allyHarm', 'Deckard fields = plan D18');
-      t.eq(S.KIT_STATS.rael.cols.map(function (c) { return c[0]; }).join(), 'turns,conjures,orbTurns,orbDeaths,orbRoundsAlive,scorchUses,scorchHits,scorchDmg,raelDmg,burnJumps,jumpBurn,marshFires,marshHp,wildfireTiles,wildfireBurns,allyHarm,pebExchanges', 'Ra\'el fields = plan D18');
+      t.eq(S.KIT_STATS.rael.cols.map(function (c) { return c[0]; }).join(), 'turns,conjures,orbTurns,orbDeaths,orbRoundsAlive,scorchUses,scorchHits,scorchDmg,raelDmg,burnJumps,jumpBurn,marshFires,marshHp,wildfireTiles,wildfireBurns,allyHarm,pebExchanges', 'Rai\'el fields = plan D18');
       const none = sectionOf(S.reportText([]));
       t.ok(/== hero kit counters[^\n]*: none/.test(none) && none.trim().split('\n').length === 1, 'no hero started a fight: the section prints "none" and nothing else (' + JSON.stringify(none) + ')');
       // Deckard: 4 fights (2 normal, 2 boss): 10 + 6 form turns of 40 turns, 1 + 0 + 2 + 1 forms
@@ -567,7 +648,7 @@
         { turns: 10, formEntries: 2, formTurns: 6, fearApplied: 5, flinches: 4, allyHarm: 0 },
         { turns: 10, formEntries: 1, formTurns: 2, fearApplied: 0, flinches: 0, allyHarm: 1 }];
       ['normal', 'normal', 'boss', 'boss'].forEach(function (k, i) { S.recordKit('deckard', D[i], k); });
-      // Ra'el: 2 fights: orb in the first only (firstConjureRound 2), 2 conjures, 6 rounds alive, 4 uses / 6 hits, orb 30 vs his 10
+      // Rai'el: 2 fights: orb in the first only (firstConjureRound 2), 2 conjures, 6 rounds alive, 4 uses / 6 hits, orb 30 vs his 10
       S.recordKit('rael', { turns: 8, conjures: 2, orbRoundsAlive: 6, scorchUses: 4, scorchHits: 6, scorchDmg: 30, raelDmg: 10, burnJumps: 3, marshFires: 1, allyHarm: 0, firstConjureRound: 2 }, 'normal');
       S.recordKit('rael', { turns: 8, conjures: 0, scorchDmg: 0, raelDmg: 12, allyHarm: 0, firstConjureRound: 0 }, 'normal');
       const sec = sectionOf(S.reportText([]));
@@ -576,7 +657,7 @@
       t.ok(/deckard\s+fights\s+4 · per fight: turns 10 · form entries 1 · form turns 3 · fear applied 2 · flinches 1.5 /.test(sec), 'Deckard per-fight means (' + sec.split('\n')[1] + ')');
       t.ok(/extraThing 1.25/.test(sec), 'an unknown extra field is read generically');
       t.ok(/form entry rate 75% of fights · form uptime 30% of his turns · fear applied per form 2 · flinches a fight 1.5 · fights with allyHarm > 0: 1 \(MUST BE 0\)/.test(sec), 'Deckard derived rates exact (' + sec.split('\n')[2] + ')');
-      t.ok(/fights with an orb 50% · orb conjured by round 2 50% of fights · orb survival rounds 3 · Scorch hits per use 1.5 · orb share of his damage 58% · burn jumps a fight 1.5 · Marshmallow fires a fight 0.5 · fights with allyHarm > 0: 0$/m.test(sec), 'Ra\'el derived rates exact (' + sec.split('\n').filter(function (l) { return /rates: fights with an orb/.test(l); })[0] + ')');
+      t.ok(/fights with an orb 50% · orb conjured by round 2 50% of fights · orb survival rounds 3 · Scorch hits per use 1.5 · orb share of his damage 58% · burn jumps a fight 1.5 · Marshmallow fires a fight 0.5 · fights with allyHarm > 0: 0$/m.test(sec), 'Rai\'el derived rates exact (' + sec.split('\n').filter(function (l) { return /rates: fights with an orb/.test(l); })[0] + ')');
       t.ok(!/boss \(n 2\)/.test(sec), 'a kind row needs n >= 20');
       for (let i = 0; i < 20; i++) S.recordKit('deckard', { turns: 2, formEntries: 1, formTurns: 1 }, 'elite');
       t.ok(/elite \(n 20\)\s+form entry rate 100%/.test(sectionOf(S.reportText([]))), 'n >= 20 for a kind: its row, with the same derived rates');
@@ -587,7 +668,7 @@
       t.ok(/R\tkit\.deckard\.fights\t4\n/.test(raw) && /R\tkit\.deckard\.turns\t40\n/.test(raw) && /R\tkit\.deckard\.formEntries\t4\n/.test(raw) && /R\tkit\.deckard\.fearApplied\t8\n/.test(raw), 'raw=1: kit.<id>.fights and the sums');
       t.ok(/R\tkit\.deckard\.with\.formEntries\t3\n/.test(raw) && /R\tkit\.deckard\.with\.allyHarm\t1\n/.test(raw), 'raw=1: fights with the field > 0');
       t.ok(/R\tkit\.deckard\.k\.boss\.fights\t2\n/.test(raw) && /R\tkit\.deckard\.k\.boss\.formTurns\t8\n/.test(raw), 'raw=1: by kind');
-      t.ok(/R\tkit\.rael\.conjures\t2\n/.test(raw) && /R\tkit\.rael\.by2\t1\n/.test(raw) && /R\tkit\.rael\.has2\t1\n/.test(raw) && !/kit\.rael\.firstConjureRound/.test(raw), 'raw=1: Ra\'el\'s sums and the round-2 count (firstConjureRound is not summed)');
+      t.ok(/R\tkit\.rael\.conjures\t2\n/.test(raw) && /R\tkit\.rael\.by2\t1\n/.test(raw) && /R\tkit\.rael\.has2\t1\n/.test(raw) && !/kit\.rael\.firstConjureRound/.test(raw), 'raw=1: Rai\'el\'s sums and the round-2 count (firstConjureRound is not summed)');
       t.ok(!/R\tkit\.deckard\.halvedHits\t/.test(raw), 'raw=1: a zero field emits no line');
     } finally { S.reset(); }
   });
@@ -615,5 +696,57 @@
       t.eq(G.errors.length, 1, 'only the one throw is an error');
     });
     S.reset();
+  });
+  // h25 (plan D18): Dave Prime's row (a fake DD.DavePrime for the test only; the real module, once his file lands, is put back)
+  T.suite('sim: hero kit counters - Dave Prime (h25): the fields, the derived rates and the MUST-BE-0 gates on a fake DD.DavePrime', function (t) {
+    const S = window.DD_SIM;
+    if (!S || typeof S.recordKit !== 'function' || typeof S.readKits !== 'function') { t.ok(false, 'DD_SIM.recordKit / readKits exposed'); return; }
+    const had = Object.prototype.hasOwnProperty.call(DD, 'DavePrime'), old = DD.DavePrime;
+    S.reset();
+    try {
+      const spec = S.KIT_STATS.daveprime;
+      if (!t.ok(!!spec && spec.mod === 'DavePrime', 'KIT_STATS.daveprime names the module DD.DavePrime')) return;
+      t.eq(spec.cols.map(function (c) { return c[0]; }).join(), 'turns,draws,trips,drawReady,tripReady,drawUsedReady,tripUsedReady,readyIdle,refusedRoom,cut,tripped,ownDmg,doubles,heals,healHp,beamBonus,huddles,huddled,halved,sig,chats,lingered,allyHarm,boopBump', 'Dave Prime fields = plan D18, in order');
+      // no module: nothing is read, nothing recorded, the section says "none"
+      delete DD.DavePrime;
+      const G0 = S.reset();
+      S.startRun(['slate']);
+      S.readKits({ units: [] }, [{ kind: 'hero', defId: 'daveprime' }], 'normal');
+      t.ok(!G0.kit.daveprime && G0.errors.length === 0, 'no DD.DavePrime: nothing recorded, no error');
+      t.ok(/== hero kit counters[^\n]*: none/.test(sectionOf(S.reportText([]))), 'no DD.DavePrime: the section prints "none"');
+      S.reset(); S.startRun(['slate']);
+      // the fake module: two fights read through readKits (the real path), stats(cs) called once per fight
+      const F = [
+        { turns: 6, draws: 2, trips: 2, drawReady: 2, tripReady: 3, drawUsedReady: 2, tripUsedReady: 3, readyIdle: 1, refusedRoom: 0, cut: 30, tripped: 6, ownDmg: 30,
+          doubles: 2, heals: 1, healHp: 4, beamBonus: 4, huddles: 1, huddled: 3, halved: 3, sig: 0, chats: 0, lingered: 0, allyHarm: 0, boopBump: 0 },
+        { turns: 4, draws: 1, trips: 1, drawReady: 2, tripReady: 2, drawUsedReady: 1, tripUsedReady: 1, readyIdle: 1, refusedRoom: 1, cut: 10, tripped: 4, ownDmg: 30,
+          doubles: 1, heals: 1, healHp: 2, beamBonus: 2, huddles: 0, huddled: 0, halved: 0, sig: 1, chats: 1, lingered: 0, allyHarm: 0, boopBump: 2, extraDave: 3 }];
+      let calls = 0;
+      DD.DavePrime = { stats: function () { return F[calls++]; } };
+      S.readKits({ units: [] }, [{ kind: 'hero', defId: 'daveprime' }, { kind: 'hero', defId: 'daveprime' }], 'normal');
+      S.readKits({ units: [] }, [{ kind: 'hero', defId: 'daveprime' }], 'normal');
+      t.eq(calls, 2, 'stats(cs) read once per fight he started');
+      const sec = sectionOf(S.reportText([]));
+      const lines = sec.split('\n');
+      const means = lines.filter(function (l) { return /^\s+daveprime\s+fights/.test(l); })[0] || '';
+      t.ok(/daveprime\s+fights\s+2 · per fight: turns 5 · Davimoto calls 1.5 · Stepdave calls 1.5 · Davimoto ready 2 · Stepdave ready 2.5 · Davimoto used when ready 1.5 · Stepdave used when ready 2 /.test(means),
+        'per-fight means in the field order (' + means + ')');
+      t.ok(/LINGERED 0 · ALLY HARM 0 · Boop bump on an ally 1 · extraDave 1.5$/.test(means), 'the gate fields print, an unknown extra field is read generically');
+      const rates = (lines.filter(function (l) { return /rates: Davimoto use-when-ready/.test(l); })[0] || '').replace(/^\s+rates: /, '');
+      t.eq(rates, 'Davimoto use-when-ready 75% · Stepdave use-when-ready 80% · Davimoto calls a fight 1.5 · Stepdave calls a fight 1.5 · doubles a fight 1.5 · ' +
+        'Dave share of his damage 45% · Bring It In fires a fight 1 · Bring It In HP a fight 3 · ready calls idle a fight 1 · refused for room a fight 0.5 · ' +
+        'HP saved by Huddled a fight 1.5 · fights with lingered > 0: 0 · fights with allyHarm > 0: 0', 'Dave Prime derived rates exact');
+      const raw = S.rawText();
+      t.ok(/R\tkit\.daveprime\.fights\t2\n/.test(raw) && /R\tkit\.daveprime\.cut\t40\n/.test(raw) && /R\tkit\.daveprime\.with\.draws\t2\n/.test(raw) &&
+        /R\tkit\.daveprime\.with\.doubles\t2\n/.test(raw) && !/R\tkit\.daveprime\.with\.lingered\t/.test(raw), 'raw=1: sums and the KIT_WITH counts (draws, doubles; no lingered fight)');
+      // a fight where a Dave lingered and an ally was hurt: both gates shout
+      S.recordKit('daveprime', { turns: 3, draws: 1, lingered: 1, allyHarm: 2 }, 'boss');
+      const bad = (sectionOf(S.reportText([])).split('\n').filter(function (l) { return /rates: Davimoto use-when-ready/.test(l); })[0] || '');
+      t.ok(/fights with lingered > 0: 1 \(MUST BE 0\) · fights with allyHarm > 0: 1 \(MUST BE 0\)$/.test(bad), 'lingered / allyHarm > 0: "(MUST BE 0)" on both (' + bad + ')');
+      t.ok(/R\tkit\.daveprime\.with\.lingered\t1\n/.test(S.rawText()), 'raw=1: kit.daveprime.with.lingered counts the fight');
+    } finally {
+      if (had) DD.DavePrime = old; else delete DD.DavePrime;
+      S.reset();
+    }
   });
 })();

@@ -118,7 +118,9 @@
       ['dorkhai', 'Master Dorkhai, dearie! Granny has a little job for you...'],
       // h23 (addendum-deckard §17, addendum-rael §15)
       ['deckard', 'Deckard, dearie! Such a lovely smile. Granny has a gift for you.'],
-      ['rael', 'Ra\'el, dearie! Come warm Granny\'s cauldron.'],
+      ['rael', 'Rai\'el, dearie! Come warm Granny\'s cauldron.'],
+      // h25 (addendum-daveprime §15)
+      ['daveprime', 'Dave Prime, dearie! Such good bones. Granny could use a soup stock.'],
     ],
     cov_brine: [
       ['pebbles', 'Off! Pebbles, off! Hot dog away from my seaweed!'],

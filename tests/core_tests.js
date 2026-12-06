@@ -4,7 +4,7 @@
  * order scaling in DD.Balance.scale, DD.registerCameo and the DD.Cameo stand-in, the narration act variants
  * (key@a<act>: runs, sandbox fights and stale states) and the V3 load order of both manifests (with h19's twin: Rasma,
  * Biz and Phat Gus after Benedick, docs/notes/h19-contract.md; h21's twin: the quest piece, Priscilla and Master
- * Dorkhai, and the quest-kind registry with the DD.Quests stand-in, docs/notes/h21-contract.md; h23's twin: Deckard and Ra'el after Dorkhai, docs/notes/h23-contract.md).
+ * Dorkhai, and the quest-kind registry with the DD.Quests stand-in, docs/notes/h21-contract.md; h23's twin: Deckard and Rai'el after Dorkhai, docs/notes/h23-contract.md).
  * Every knob change is undone in a finally (DD.Balance.snapshot / restore); no literal "last act" is assumed.
  */
 (function () {
@@ -264,10 +264,10 @@
       '; quest kinds: ' + Object.keys(DD.defs.questKinds || {}).length);
   });
 
-  // h23 (heroes 23-24, docs/notes/h23-contract.md; plan .tmp/h23/plan.md D1, D2, D5): Deckard and Ra'el load once each,
+  // h23 (heroes 23-24, docs/notes/h23-contract.md; plan .tmp/h23/plan.md D1, D2, D5): Deckard and Rai'el load once each,
   // right after Master Dorkhai (before Benedick in the UI order, but the manifest order is file order); wave 0 ships them
   // as empty stubs, so only loading is checked here, never what they register
-  T.suite('core: V3 manifests (h23) - Deckard and Ra\'el load once each, in order', function (t) {
+  T.suite('core: V3 manifests (h23) - Deckard and Rai\'el load once each, in order', function (t) {
     const M = window.DD_MANIFEST || [], X = window.DD_EXTRA_SCRIPTS || [], missing = window.DD_MISSING || [];
     function at(list, p) { return list.indexOf(p); }
     function once(list, p) { return list.filter(function (q) { return q === p; }).length === 1; }
@@ -290,6 +290,29 @@
     'the load-error check matches an h23 file\'s path, not a word like "Israel" or "deckard"');
     t.ok(!(DD.errors || []).some(function (e) { return H23_FILE.test(e); }), 'no load error from an h23 file');
     t.log('h23 heroes registered so far: ' + (['deckard', 'rael'].filter(function (id) { return !!DD.getHero(id); }).join(', ') || 'none (the stubs)'));
+  });
+
+  // h25 (hero 25, docs/notes/h25-contract.md; plan .tmp/h25/plan.md D1, D2, D5): Dave Prime loads once, right after Rai'el
+  // (before Benedick in the UI order, but the manifest order is file order); wave 0 ships an empty stub, so only loading is
+  // checked here, never what he registers
+  T.suite('core: V3 manifests (h25) - Dave Prime loads once, in order', function (t) {
+    const M = window.DD_MANIFEST || [], X = window.DD_EXTRA_SCRIPTS || [], missing = window.DD_MISSING || [];
+    function at(list, p) { return list.indexOf(p); }
+    function once(list, p) { return list.filter(function (q) { return q === p; }).length === 1; }
+    [[M, 'js/data/heroes/rael.js', 'js/data/heroes/daveprime.js', 'js/data/enemies/act1.js'],
+      [X, 'tests/content/hero_rael.js', 'tests/content/hero_daveprime.js', 'tests/content/shared.js']].forEach(function (c) {
+      const list = c[0];
+      t.ok(once(list, c[2]) && at(list, c[2]) === at(list, c[1]) + 1, c[2] + ' once, right after ' + c[1]);
+      t.ok(at(list, c[2]) < at(list, c[3]), c[2] + ' before ' + c[3] + ' (the hero block)');
+      t.ok(missing.indexOf(c[2]) < 0, c[2] + ' exists (a stub until its owner lands it)');
+    });
+    // by file path, not a bare word ("dave" or "prime" could sit inside any other word or message)
+    const H25_FILE = /(?:heroes\/|hero_)daveprime\.js/;
+    t.ok(H25_FILE.test('SyntaxError @ file:///x/js/data/heroes/daveprime.js:3') && H25_FILE.test('x @ file:///x/tests/content/hero_daveprime.js:1') &&
+      !H25_FILE.test('daveprime is not defined @ file:///x/js/data/enemies/act1.js:9') && !H25_FILE.test('a prime number @ file:///x/tests/engine_tests.js:9'),
+    'the load-error check matches the h25 files\' paths, not a word like "daveprime" or "prime"');
+    t.ok(!(DD.errors || []).some(function (e) { return H25_FILE.test(e); }), 'no load error from an h25 file');
+    t.log('h25 hero registered so far: ' + (DD.getHero('daveprime') ? 'daveprime' : 'none (the stub)'));
   });
 
   // h21 (addendum-quests §3, §5, §16 Q0): the quest-kind registry and the DD.Quests stand-in. The stand-in answers every

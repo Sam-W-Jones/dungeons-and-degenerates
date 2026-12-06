@@ -1,6 +1,6 @@
 READY: h23 simkit
 
-# h23 simkit: the sim's window onto Deckard's and Ra'el's kits (plan D18, 1.4)
+# h23 simkit: the sim's window onto Deckard's and Rai'el's kits (plan D18, 1.4)
 
 Owner: `h23:simkit`. Code: `tests/sim/sim.js` (the `KIT_STATS` table, `recordKit`, `readKits`, `kitDerived` / `kitLines`, `kitRaw`,
 one call line each in `fight()`, `reportLines`, `rawLines`, three names on `window.DD_SIM`). Suites: `tests/docs_tests.js`, at the end
@@ -22,11 +22,11 @@ Deckard (D18 order): `turns` (his own turns started), `formEntries`, `formTurns`
 `fearApplied` (Frightened applications by his skill hits), `flinches` (foe back-offs), `halvedHits` / `halvedSaved` (hits on him
 that fear halved, HP saved), `formDmg` (extra damage the form added), `takenSaved`, `charms`, `trades`, `examples`,
 `exampleBonusHits`, `divFires` / `divHp` (Dread Dividend fires, HP), `allyHarm`.
-Ra'el (D18 order): `turns`, `conjures` (orbs summoned), `orbTurns`, `orbDeaths`, `orbRoundsAlive` (summed over orbs: rounds from
+Rai'el (D18 order): `turns`, `conjures` (orbs summoned), `orbTurns`, `orbDeaths`, `orbRoundsAlive` (summed over orbs: rounds from
 conjure to death or fight end), `scorchUses` / `scorchHits` / `scorchDmg` (the orb's Scorch: casts, targets hit, damage),
 `raelDmg` (his own damage, not the orb's), `burnJumps` / `jumpBurn`, `marshFires` / `marshHp`, `wildfireTiles`, `wildfireBurns`,
 `allyHarm`, `pebExchanges`.
-One optional extra: `firstConjureRound` (Ra'el; the round of his first orb, 0 or absent when none). It is NOT summed; the sim counts
+One optional extra: `firstConjureRound` (Rai'el; the round of his first orb, 0 or absent when none). It is NOT summed; the sim counts
 the fights where it is 1..2 as "conjured by round 2" (reported only for fights that returned the field; else the section shows
 orbs conjured a fight).
 
@@ -41,7 +41,7 @@ no hero registered or no fight started by one it reads `...: none`. Per hero:
                regular (n 300)    <the same rates>      (rows for regular / elite / mini / boss with n >= 20, like "== quests")
 
 Derived: Deckard: form entry rate = fights with formEntries >= 1 / fights; form uptime = formTurns / turns; fear per form =
-fearApplied / formEntries; flinches a fight; fights with allyHarm > 0. Ra'el: fights with an orb (conjures >= 1); conjured by round 2
+fearApplied / formEntries; flinches a fight; fights with allyHarm > 0. Rai'el: fights with an orb (conjures >= 1); conjured by round 2
 (or conjures a fight); orb survival rounds = orbRoundsAlive / conjures; Scorch hits per use = scorchHits / scorchUses; orb share =
 scorchDmg / (scorchDmg + raelDmg); burn jumps and Marshmallow fires a fight; fights with allyHarm > 0. A zero denominator prints `-`.
 
@@ -65,6 +65,6 @@ New reader (not a patched copy): `.tmp/h23/bal/scripts/kit.awk` (`awk -f kit.awk
 ## Review (h23)
 
 Forced page (from=161700 seeds=100 party=deckard,rael,pebbles,josiah) and the default page both print the "== hero kit counters"
-section with both heroes; default page 0 errors, 0 DD.warn. The forced page showed Ra'el allyHarm 0.08 a fight (13 fights, MUST BE 0)
+section with both heroes; default page 0 errors, 0 DD.warn. The forced page showed Rai'el allyHarm 0.08 a fight (13 fights, MUST BE 0)
 and 14 "REVDBG" DD.warn lines: debug probe code (__rdbg / REVDBG) is still inside js/data/heroes/rael.js (lines ~153-157, ~701), which
 another reviewer was editing at the time. Not my file: it must be removed and the unit-blocked Backdraft push (allytrue blkunit) fixed.

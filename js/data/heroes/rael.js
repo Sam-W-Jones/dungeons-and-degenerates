@@ -1,5 +1,5 @@
 /* Dungeons and Degenerates — js/data/heroes/rael.js
- * Ra'el the Controlled, Elf Wildfire Druid (he/him; h23, the 24th hero; available from the start). Spec:
+ * Rai'el the Controlled, Elf Wildfire Druid (he/him; h23, the 24th hero; available from the start). Spec:
  * .tmp/h23/addendum-rael.md. An elf who has watched forests burn and grow back for centuries and calls fire gardening.
  * Pebbles's master (how that began is never said). Ranged fire spells, a Flaming Orb he steers, a fire that spreads.
  *   The orb: a flying hero-side summon (rae_orb_summon, one at a time, 10 / 12 / 14 HP by the level of Flaming Orb) that
@@ -28,7 +28,7 @@
 
   const HERO = 'rael', ORB = 'rae_orb_summon', WILD = 'rae_wildfire', KINDLED = 'rae_kindled';
   const PILOT = 'rae_pilot_light', ROBE = 'rae_robe', MARSH = 'rae_marshmallow';
-  const NAME = 'Ra\'el';
+  const NAME = 'Rai\'el';
   // rae_scorch.aiScore per foe in its ring, plus per extra foe (AI only, no power). h23 it1: 2 -> 4; Dec 2 tune: 4 / 1.5 -> 14 / 4
   // (the orb burns out anyway: it dives on one foe and much more on two)
   const SCORCH_BASE = 14, SCORCH_EXTRA = 4;
@@ -115,7 +115,7 @@
     return out;
   }
 
-  // ---- bookkeeping (unit.data.rae lives on Ra'el; dry runs deep-copy it; the orb holds nothing) ---------------------
+  // ---- bookkeeping (unit.data.rae lives on Rai'el; dry runs deep-copy it; the orb holds nothing) ---------------------
   function fresh() {
     return { healRound: -1, moments: {}, refund: false, hello: false, orbs: [], oil: 0,
       st: { turns: 0, conjures: 0, orbTurns: 0, orbDeaths: 0, orbBurnouts: 0, scorchUses: 0, scorchHits: 0, scorchDmg: 0, raelDmg: 0, burnJumps: 0, jumpBurn: 0,
@@ -135,7 +135,7 @@
   }
 
   // ---- the one Burn door -----------------------------------------------------------------------------------------
-  /** Burn + Kindled on a foe. `hero` is Ra'el even when the orb acts (so Burn kills credit him). Returns the Burn status or null. */
+  /** Burn + Kindled on a foe. `hero` is Rai'el even when the orb acts (so Burn kills credit him). Returns the Burn status or null. */
   function kindle(foe, stacks, hero) {
     if (!active(foe) || !(stacks > 0)) return null;
     const inst = A().addStatus(foe, 'burn', { stacks: stacks }, hero || null);
@@ -243,45 +243,45 @@
   }
 
   // ---- the Pebbles pair (no gameplay bonus: lines only) ----------------------------------------------------------
-  // Each entry: [['R', line], ['P', line]] with 'R' = Ra'el and 'P' = Pebbles (any order, one to three entries); an
+  // Each entry: [['R', line], ['P', line]] with 'R' = Rai'el and 'P' = Pebbles (any order, one to three entries); an
   // optional ['log', text] is a log line after the pair. How the two met is never said: no number, year, place, debt,
-  // war or origin (the vagueness lint in his suite). Ra'el's only word for himself is the lower-case "master", in hello.
+  // war or origin (the vagueness lint in his suite). Rai'el's only word for himself is the lower-case "master", in hello.
   const PEB = {
     hello: [
-      [['R', 'Pebbles. Sit. Don\'t light the carpet.'], ['P', 'BORK! Too late! It was already on fire!'], ['log', 'Pebbles drops a flaming stick at Ra\'el\'s feet. Ra\'el pretends not to see it.']],
-      [['R', 'Good morning, Pebbles. Have you eaten?'], ['P', 'Ra\'el! I ate a candle! Is that okay? I\'m fine!']],
-      [['R', 'Stay close, Pebbles. Closer. Not that close.'], ['P', 'Closer! Closer! Ra\'el is the BEST!'], ['log', 'Ra\'el scratches Pebbles behind the ears. Nobody has ever seen who is walking whom.']],
+      [['R', 'Pebbles. Sit. Don\'t light the carpet.'], ['P', 'BORK! Too late! It was already on fire!'], ['log', 'Pebbles drops a flaming stick at Rai\'el\'s feet. Rai\'el pretends not to see it.']],
+      [['R', 'Good morning, Pebbles. Have you eaten?'], ['P', 'Rai\'el! I ate a candle! Is that okay? I\'m fine!']],
+      [['R', 'Stay close, Pebbles. Closer. Not that close.'], ['P', 'Closer! Closer! Rai\'el is the BEST!'], ['log', 'Rai\'el scratches Pebbles behind the ears. Nobody has ever seen who is walking whom.']],
       [['R', 'For the record, I am his master.'], ['P', 'He\'s my PERSON! I just let him come along!']],
       [['R', 'Heel, Pebbles.'], ['P', 'I AM heeling! I\'m heeling SO hard!']],
-      [['P', 'Ra\'el! Look! A monster! Can I keep it?'], ['R', 'No. Not that one. Not any of them.']],
+      [['P', 'Rai\'el! Look! A monster! Can I keep it?'], ['R', 'No. Not that one. Not any of them.']],
     ],
     orb: [
       [['R', 'Meet the orb. Be nice to it.'], ['P', 'A BALL! IS IT MY BALL?! BORK!']],
       [['R', 'That is not a ball, Pebbles.'], ['P', 'It\'s warm! It\'s round! It\'s a ball! Fetch!']],
       [['R', 'Pebbles. Do not fetch the orb.'], ['P', '...Okay. Can I fetch it a little?'], ['log', 'Pebbles fetches the orb. The orb allows it, once.']],
-      [['P', 'Ra\'el made a little sun! A tiny sun!'], ['R', 'Small sun. Please don\'t lick it.']],
-      [['R', 'It\'s warming up. Give it a turn.'], ['P', 'I\'ll keep it warm! I\'m very warm!'], ['log', 'Pebbles stares at the orb. The orb stares back. Ra\'el sighs.']],
+      [['P', 'Rai\'el made a little sun! A tiny sun!'], ['R', 'Small sun. Please don\'t lick it.']],
+      [['R', 'It\'s warming up. Give it a turn.'], ['P', 'I\'ll keep it warm! I\'m very warm!'], ['log', 'Pebbles stares at the orb. The orb stares back. Rai\'el sighs.']],
     ],
     fire: [
       [['R', 'Let it spread. Nature will do the rest.'], ['P', 'Spread! Spread! I love it when it spreads!']],
-      [['R', 'Controlled burn. Everyone stay calm.'], ['P', 'I\'m calm! I\'m on fire, but calm! Like Ra\'el does!']],
-      [['P', 'Ra\'el! The floor is hot! GOOD hot!'], ['R', 'I know. I did that. On purpose. Mostly.']],
+      [['R', 'Controlled burn. Everyone stay calm.'], ['P', 'I\'m calm! I\'m on fire, but calm! Like Rai\'el does!']],
+      [['P', 'Rai\'el! The floor is hot! GOOD hot!'], ['R', 'I know. I did that. On purpose. Mostly.']],
       [['R', 'A small fire. Tidy. Responsible.'], ['P', 'Can I make it bigger? Bigger is better! Please?']],
     ],
     kill: [
       [['R', 'Ashes to ashes. Pebbles, don\'t eat that.'], ['P', 'Too late! It tastes like Tuesday!']],
-      [['P', 'I did that! Ra\'el, did you see?'], ['R', 'Good boy. Whoever did it.']],
+      [['P', 'I did that! Rai\'el, did you see?'], ['R', 'Good boy. Whoever did it.']],
       [['R', 'Another one for the compost.'], ['P', 'Compost! I\'ll dig the hole! Where\'s the hole?']],
       [['R', 'See how it jumped? That\'s wildfire, boy.'], ['P', 'It JUMPED! Can I jump too?! I\'ll jump!']],
     ],
     hurt: [
-      [['P', 'Ra\'el! No hitting my person!'], ['R', 'I\'m fine, Pebbles. Singed. It\'s character.']],
+      [['P', 'Rai\'el! No hitting my person!'], ['R', 'I\'m fine, Pebbles. Singed. It\'s character.']],
       [['R', 'Stay back, Pebbles. I have this.'], ['P', 'You do NOT have this! I\'m coming!']],
-      [['P', 'BAD monster! Nobody hurts Ra\'el!'], ['R', 'Thank you. Still, stay behind me.']],
+      [['P', 'BAD monster! Nobody hurts Rai\'el!'], ['R', 'Thank you. Still, stay behind me.']],
     ],
     down: [
       [['P', 'RA\'EL! No no no. Wake up! I\'ll lick you till you do!']],
-      [['P', 'Ra\'el? This isn\'t a nap! Is it a nap?']],
+      [['P', 'Rai\'el? This isn\'t a nap! Is it a nap?']],
       [['P', 'Get up, get UP! I\'ll be so good!']],
       [['P', 'Who hurt my person? WHO?!']],
     ],
@@ -293,11 +293,11 @@
     ],
     sig: [
       [['R', 'Pebbles. Cover your ears.'], ['P', 'My ears are on fire! They always are! BORK!']],
-      [['P', 'Ra\'el made the BIG fire! The biggest!'], ['R', 'Please call it a controlled burn.']],
+      [['P', 'Rai\'el made the BIG fire! The biggest!'], ['R', 'Please call it a controlled burn.']],
     ],
     victory: [
       [['R', 'Enough. Let it cool. Everyone, cool.'], ['P', 'Can we light another? A small one?']],
-      [['P', 'We won! Ra\'el, we WON!'], ['R', 'We did. Now sit. Don\'t light anything.'], ['P', '...Too late.'], ['log', 'Pebbles and Ra\'el agree, loudly, on who is walking whom.']],
+      [['P', 'We won! Rai\'el, we WON!'], ['R', 'We did. Now sit. Don\'t light anything.'], ['P', '...Too late.'], ['log', 'Pebbles and Rai\'el agree, loudly, on who is walking whom.']],
       [['R', 'Good dog. Good boy. Good fire.'], ['P', 'I\'m all three! Triple good boy!']],
     ],
   };
@@ -331,7 +331,7 @@
   // ---- passive: Controlled Burn + Marshmallow Break ---------------------------------------------------------------
   function marshHeal(r) { return hasItem(r, MARSH) ? MARSH_HEAL_ITEM : MARSH_HEAL; }
   function passiveDesc(user) {
-    return 'When a foe his fire set Burning dies while still Burning, the fire jumps: foes next to it gain Burn ' + JUMP_BURN + '. Marshmallow Break: that also heals Ra\'el ' +
+    return 'When a foe his fire set Burning dies while still Burning, the fire jumps: foes next to it gain Burn ' + JUMP_BURN + '. Marshmallow Break: that also heals Rai\'el ' +
       marshHeal(user) + ' HP, once a round.';
   }
   function start(u) {
@@ -360,7 +360,7 @@
     tally(d.source, 'raelDmg', Math.max(0, d.dealt || 0));
   }
   function down(u) { if (isRael(u)) { if (!A().simulating) downMoment(u); } }
-  /** Pebbles speaks when Ra'el goes down (one line, only Pebbles). */
+  /** Pebbles speaks when Rai'el goes down (one line, only Pebbles). */
   function downMoment(r) {
     const s = S(), d = peek(r), p = pebblesOf(s);
     if (A().simulating || !cosmeticOn || !s || !d || !p || d.moments.down) return false;
@@ -467,7 +467,7 @@
   DD.registerStatus({
     id: KINDLED, name: 'Kindled', icon: '🔥', color: FLAME, type: 'debuff', stacking: 'refresh', maxStacks: 1, decay: 'turnEnd',
     defaultTurns: KINDLE_TURNS, showTurns: true,
-    desc: function () { return 'Ra\'el\'s fire is on it. If it dies Burning, the fire jumps to the foes next to it.'; },
+    desc: function () { return 'Rai\'el\'s fire is on it. If it dies Burning, the fire jumps to the foes next to it.'; },
   });
   // display only (decay never: the orb's own count turns it down at the end of each of his turns, see orbTick)
   DD.registerStatus({
@@ -475,7 +475,7 @@
     defaultTurns: ORB_LIFE, showTurns: true,
     desc: function (st) {
       const n = Math.max(1, (st && st.turns) || 1);
-      return 'Ra\'el\'s turns left: ' + n + '. It burns out at the end of the last one.';
+      return 'Rai\'el\'s turns left: ' + n + '. It burns out at the end of the last one.';
     },
   });
 
@@ -490,7 +490,7 @@
   DD.registerSurface({
     id: WILD, name: 'Wildfire', color: 'rgba(255,120,30,0.55)', turns: 2,
     hazard: function (unit) { return wildFoe(unit); }, hazardStatus: 'burn', hazardElement: 'fire', hazardDmg: 0,
-    desc: 'Foes that enter it catch Burn (Wildfire), and Burn 1 for ending a turn there. Ra\'el\'s side walks through. Water or frost puts it out. Flyers float over it.',
+    desc: 'Foes that enter it catch Burn (Wildfire), and Burn 1 for ending a turn there. Rai\'el\'s side walks through. Water or frost puts it out. Flyers float over it.',
     react: { water: { surface: null }, frost: { surface: null } },
     onEnter: function (unit, tile) { wildBurn(unit, tile); },
     onTurnEnd: function (unit, tile) { wildBurn(unit, tile, 1); },
@@ -640,7 +640,7 @@
         reach(user, 'rae_orb', 4) + '. It flies, acts on your turn from the next one, burns out after ' + ORB_LIFE + ' of your turns, and only one can be out. Click it or press Tab to steer it.';
     },
     flavor: 'A small sun, on loan from the part of the forest that was on fire anyway.',
-    forgetWarning: 'The little sun lives in here. Without it Ra\'el is a druid with a match.',
+    forgetWarning: 'The little sun lives in here. Without it Rai\'el is a druid with a match.',
     execute: function (ctx) {
       const u = ctx.user;
       if (!u || !ctx.target || orbOf(u)) return;
@@ -729,7 +729,7 @@
       return 'Detonate a Burning foe within ' + reach(user, 'rae_flashover', 4) + ': ' + L.per + ' fire damage per Burn stack (at most ' + L.cap +
         '), its Burn ends, and foes next to it gain Burn ' + L.adj + '.';
     },
-    flavor: 'In fire safety, "flashover" is when everything flammable in a room ignites at once. In Ra\'el\'s, it is Thursday.',
+    flavor: 'In fire safety, "flashover" is when everything flammable in a room ignites at once. In Rai\'el\'s, it is Thursday.',
     execute: function (ctx) {
       const u = ctx.user, f = ctx.targetUnit;
       if (!u || !active(f)) return;
@@ -985,8 +985,8 @@
       hurt: ['*sputter*', '*flicker*'],
       death: ['*pff*', '*goes out, a little embarrassed*'],
     },
-    desc: 'Ra\'el\'s Flaming Orb: a small sun on a leash made of etiquette. Flies 3, acts on Ra\'el\'s turn from the turn after it is conjured, never provokes, ' +
-      'fire-proof. ' + ORB_HP[0] + ', ' + ORB_HP[1] + ' or ' + ORB_HP[2] + ' HP by the level of Flaming Orb. Burns out after ' + ORB_LIFE + ' of Ra\'el\'s turns (Short Wick counts them down).',
+    desc: 'Rai\'el\'s Flaming Orb: a small sun on a leash made of etiquette. Flies 3, acts on Rai\'el\'s turn from the turn after it is conjured, never provokes, ' +
+      'fire-proof. ' + ORB_HP[0] + ', ' + ORB_HP[1] + ' or ' + ORB_HP[2] + ' HP by the level of Flaming Orb. Burns out after ' + ORB_LIFE + ' of Rai\'el\'s turns (Short Wick counts them down).',
   });
 
   // ---- items ------------------------------------------------------------------------------------------------------
@@ -1024,7 +1024,7 @@
     skillPool: ['rae_orb', 'rae_stick', 'rae_wildfire', 'rae_flashover', 'rae_fan', 'rae_backdraft', 'rae_cinder_step', 'rae_potato', 'rae_haze'],
     summons: [ORB],
     barks: {
-      select: ['Ra\'el. Druid. Yes, I know. It\'s a controlled burn.', 'Where is the fire? Ah. Good. There it is.', 'Nature has asked me to help. Again.',
+      select: ['Rai\'el. Druid. Yes, I know. It\'s a controlled burn.', 'Where is the fire? Ah. Good. There it is.', 'Nature has asked me to help. Again.',
         'I brought matches. And a bucket. Mostly matches.', 'Fire is only a forest, finished early.'],
       start: ['Everyone stay calm. This is a controlled burn.', 'Stand back. Further. That\'s fine. Probably.', 'The forest renews itself. So can this room.',
         'I have a permit. It\'s in the fire. Sorry.', 'Stay on the stone. Everything else is fuel.'],
@@ -1062,8 +1062,8 @@
 
   // ---- loading-screen tips ----------------------------------------------------------------------------------------
   DD.registerNarration('tips', [
-    'Ra\'el\'s Flaming Orb acts on his turn: move it up to 3 tiles, then Scorch every foe beside it.',
-    'Wildfire burns only foes. Allies, the orb and Ra\'el walk straight through it.',
+    'Rai\'el\'s Flaming Orb acts on his turn: move it up to 3 tiles, then Scorch every foe beside it.',
+    'Wildfire burns only foes. Allies, the orb and Rai\'el walk straight through it.',
     'The Flaming Orb is fire-proof, not foe-proof. Keep it moving, or conjure another.',
   ]);
 

@@ -16,13 +16,13 @@
   if (!T || !DD) return;
 
   const HERO = 'rael';
-  const NAME = 'Ra\'el';
+  const NAME = 'Rai\'el';
   const POOL = ['rae_orb', 'rae_stick', 'rae_wildfire', 'rae_flashover', 'rae_fan', 'rae_backdraft', 'rae_cinder_step', 'rae_potato', 'rae_haze'];
   const ALL = ['rae_basic', 'rae_signature'].concat(POOL);
   const ITEMS = ['rae_pilot_light', 'rae_robe', 'rae_marshmallow'];
   const BARK_KEYS = ['select', 'start', 'move', 'kill', 'hurt', 'lowhp', 'downed', 'revive', 'ally_down', 'levelup', 'victory', 'idle', 'signature'];
   const CUSTOM_BARKS = ['orb', 'orb_down', 'wildfire', 'spread', 'marshmallow', 'quest_given', 'quest_done'];
-  const RESERVED = ['Ra\'el', 'Strike a Match', 'Flaming Orb', 'Flaming Stick', 'Wildfire', 'Flashover', 'Fan the Flames', 'Backdraft', 'Cinder Step', 'Hot Potato',
+  const RESERVED = ['Rai\'el', 'Strike a Match', 'Flaming Orb', 'Flaming Stick', 'Wildfire', 'Flashover', 'Fan the Flames', 'Backdraft', 'Cinder Step', 'Hot Potato',
     'Heat Haze', 'Nature\'s Reset Button', 'Scorch', 'The Eternal Pilot Light', 'Flame-Retardant Robe (Allegedly)', 'Marshmallow on a Stick'];
   const CONTEMPT = /\b(traitor|dropout|freak|ugly|stupid|filthy|vermin|runt)s?\b/i;
   const VAGUE = /\d|\byears?\b|\bowes?\b|\bowed\b|\bdebts?\b|\bwars?\b|remember when|back when we|when we were|used to|\bpartners?\b|apprentice|\bboss(es)?\b|job at/i;
@@ -36,7 +36,7 @@
     if (!DD.getHero(HERO) || !Rz()) { t.skip('rael.js not loaded'); return false; }
     return true;
   }
-  /** Sandbox that never ends on its own, 12x10 stone; heroes act in cfg.order (Ra'el first by default); enemies pass. */
+  /** Sandbox that never ends on its own, 12x10 stone; heroes act in cfg.order (Rai'el first by default); enemies pass. */
   function fight(cfg) {
     cfg = cfg || {};
     const heroes = (cfg.heroes || [{ x: 2, y: 4 }]).map(function (h) { const o = Object.assign({ id: HERO, level: 1 }, h); if (o.id === HERO && !o.skills) o.skills = []; return o; });
@@ -160,7 +160,7 @@
     Object.keys(Rz().PEB).forEach(function (k) { Rz().PEB[k].forEach(function (pair) { pair.forEach(function (l) { if (logs || l[0] !== 'log') out.push(l[1]); }); }); });
     return out;
   }
-  function myTips() { return (DD.defs.narration.tips || []).filter(function (l) { return /Ra'el|Wildfire burns only foes|Flaming Orb is fire-proof/.test(l); }); }
+  function myTips() { return (DD.defs.narration.tips || []).filter(function (l) { return /Rai'el|Wildfire burns only foes|Flaming Orb is fire-proof/.test(l); }); }
   /** Every function a content def carries, by a label (for the source scans). */
   function fnSources() {
     const out = {};
@@ -184,8 +184,8 @@
   T.suite('hero_rael: definition, pool, kinds, barks, items, names, pronouns (he/him; the orb "it"), the apostrophe, "master", text rules', function (t) {
     if (!ready(t)) return;
     const h = DD.getHero(HERO);
-    t.ok(h.name === NAME && h.epithet === 'the Controlled' && h.race === 'Elf' && h.cls === 'Wildfire Druid', 'Ra\'el the Controlled, Elf Wildfire Druid');
-    t.eq(h.name.charCodeAt(2), 39, 'the name has a straight apostrophe (U+0027)');
+    t.ok(h.name === NAME && h.epithet === 'the Controlled' && h.race === 'Elf' && h.cls === 'Wildfire Druid', 'Rai\'el the Controlled, Elf Wildfire Druid');
+    t.eq(h.name.charCodeAt(3), 39, 'the name has a straight apostrophe (U+0027)');
     t.eq(h.role, 'Ranged fire · steers an orb · wildfire', 'role (37 characters)');
     t.ok(h.role.length <= 40, 'role fits the card');
     t.eq(h.complexity, 2, 'complexity 2');
@@ -358,7 +358,7 @@
     if (!ready(t)) return;
     t.eq(Rz().ORB_LIFE, 3, 'lifetime: 3 of his turns');
     [1, 2, 3].forEach(function (lv) { t.ok(desc('rae_orb', lv).indexOf('burns out after 3 of your turns') >= 0, 'Flaming Orb desc ' + lv + ': burns out after 3 of your turns'); });
-    t.ok(DD.getSummon('rae_orb_summon').desc.indexOf('Burns out after 3 of Ra\'el\'s turns') >= 0, 'the orb\'s own desc says it');
+    t.ok(DD.getSummon('rae_orb_summon').desc.indexOf('Burns out after 3 of Rai\'el\'s turns') >= 0, 'the orb\'s own desc says it');
     const wd = DD.getStatus(Rz().WICK);
     t.ok(!!wd && wd.showTurns === true && wd.decay === 'never', 'Short Wick: shows its turns in the HUD, display only (decay never)');
     fight({ heroes: [{ x: 2, y: 4, items: ['rae_pilot_light'] }], enemies: [{ id: 'test_grunt', x: 10, y: 8 }] });
@@ -429,7 +429,7 @@
     t.ok(DD.Combat.useSkill(o, sc, o.x, o.y), 'Scorch used');
     t.eq(f1.hp, b[0] - 5, 'a foe beside it takes 5 fire damage (Dec 2 tune: 3 -> 4 -> 5)');
     t.eq(f2.hp, b[1] - 5, 'the other too (diagonal)');
-    t.eq(hpOf([u, k, f3]), hp0, 'the ally beside the orb, Ra\'el and a foe 3 tiles away are untouched');
+    t.eq(hpOf([u, k, f3]), hp0, 'the ally beside the orb, Rai\'el and a foe 3 tiles away are untouched');
     t.eq(burn(f1), 0, 'no Burn at I');
     t.eq(o.ap, 0, 'a move and a Scorch: no AP left');
     t.ok(f1.statuses.every(function (x) { return x.id !== 'rae_kindled'; }), 'Scorch I applies no Kindled');
@@ -475,7 +475,7 @@
     conjure(t, 1, 3, 4);
     const o2 = orb();
     kill(r2);
-    t.ok(r2.downed, 'Ra\'el is down');
+    t.ok(r2.downed, 'Rai\'el is down');
     DD.Combat.endTurn();
     let guard = 0;
     while (guard++ < 6 && !(DD.Combat.current() && DD.Combat.turnGroup().indexOf(o2) >= 0)) DD.Combat.endTurn();
@@ -546,7 +546,7 @@
       t.ok(a.x === 6 && b.y === 6, 'the foes did not move through them');
       t.ok(d.hp < hd - 3 && e.hp < he, 'a foe pushed into a foe still takes the bump (' + d.hp + ', ' + e.hp + ')');
     });
-    // the surface never burns the orb, heroes, Ra'el himself or a summon of his side when they stand in it
+    // the surface never burns the orb, heroes, Rai'el himself or a summon of his side when they stand in it
     const sc = scene(false);
     [[4, 5], [4, 6], [5, 4]].forEach(function (p) { A().setSurface(p[0], p[1], 'rae_wildfire', 3); DD.Grid.tile(p[0], p[1]).surface.data = { owner: sc.u.id, burn: 2 }; });
     const sf = DD.getSurface('rae_wildfire');
@@ -824,7 +824,7 @@
     if (!ready(t)) return;
     dying();
     const u = R(), k = hero('test_knight'), g1 = foe(0), g2 = foe(1), g3 = foe(2), g4 = foe(3);
-    t.ok(Rz().PASSIVE.desc.indexOf('When a foe his fire set Burning dies while still Burning, the fire jumps: foes next to it gain Burn 2. Marshmallow Break: that also heals Ra\'el 3 HP, once a round.') === 0, 'passive desc, exact');
+    t.ok(Rz().PASSIVE.desc.indexOf('When a foe his fire set Burning dies while still Burning, the fire jumps: foes next to it gain Burn 2. Marshmallow Break: that also heals Rai\'el 3 HP, once a round.') === 0, 'passive desc, exact');
     Rz().kindle(g1, 3, u);
     t.eq(A().getStatus(g1, 'burn').source, u.id, 'the Burn is his');
     const lg = logged(/The fire jumps/, function () { A().damage(u, g1, 99, { element: 'fire' }); });
@@ -864,7 +864,7 @@
     const h = foe(0), i = foe(1);
     Rz().kindle(h, 3, hero('test_knight'));
     A().damage(hero('test_knight'), h, 99, { element: 'fire' });
-    t.eq(burn(i), 0, 'a downed Ra\'el: no jump (the hook needs him active)');
+    t.eq(burn(i), 0, 'a downed Rai\'el: no jump (the hook needs him active)');
   });
 
   T.suite('hero_rael: Marshmallow Break — his ONE heal: lift:rael, self only, once a round, active() first, no HP threshold, a heal of 0 spends nothing, 3 (5 with the item), no combat-start HP or Block', function (t) {
@@ -906,7 +906,7 @@
     R().hp = 10;
     calls = heals(function () { Rz().kindle(foe(0), 2, R()); A().damage(R(), foe(0), 999, { element: 'fire' }); });
     t.eq((lifts(calls)[0] || {}).n + ':' + R().hp, '5:15', 'Marshmallow on a Stick: 5');
-    t.ok(h.passive.liveDesc(R()).indexOf('heals Ra\'el 5 HP') >= 0 && h.passive.desc.indexOf('heals Ra\'el 3 HP') >= 0, 'the live desc prints 5 with the item, the codex 3');
+    t.ok(h.passive.liveDesc(R()).indexOf('heals Rai\'el 5 HP') >= 0 && h.passive.desc.indexOf('heals Rai\'el 3 HP') >= 0, 'the live desc prints 5 with the item, the codex 3');
     // a dry run kills it: the heal lands on the copy only
     dying();
     R().hp = 10;
@@ -918,7 +918,7 @@
     dying();
     kill(R());
     calls = heals(function () { Rz().kindle(foe(0), 3, hero('test_knight')); A().damage(hero('test_knight'), foe(0), 999, { element: 'fire' }); });
-    t.eq(lifts(calls).length, 0, 'a downed Ra\'el gets nothing');
+    t.eq(lifts(calls).length, 0, 'a downed Rai\'el gets nothing');
     // the others never get a lift:rael
     dying();
     hero('test_knight').hp = 5;
@@ -1043,7 +1043,7 @@
           t.ok(!CONTEMPT.test(l[1]), tag + ': no contempt');
           t.ok(!/\bMaster\b/.test(l[1]), tag + ': no capital Master');
           t.ok(!/[‘’“”]/.test(l[1]), tag + ': straight quotes');
-          t.ok(!nameRe.test(l[1].replace(/Ra'el|Pebbles/g, '')), tag + ': names no other hero');
+          t.ok(!nameRe.test(l[1].replace(/Rai'el|Pebbles/g, '')), tag + ': names no other hero');
           if (/\bmaster\b/.test(l[1])) t.eq(k, 'hello', tag + ': lower-case master only in the hello pool');
         });
       });
@@ -1069,7 +1069,7 @@
     Rz().setCosmetic(true);
     let rs = JSON.stringify(s.rng.getState());
     let b = barks(function () { t.ok(Rz().moment(u, 'hello'), 'hello plays (roll 0)'); }, 0);
-    t.eq(b.map(function (x) { return x.who === u ? 'R' : x.who === p ? 'P' : '?'; }).join(''), 'RP', 'Ra\'el speaks, then Pebbles (the pool order)');
+    t.eq(b.map(function (x) { return x.who === u ? 'R' : x.who === p ? 'P' : '?'; }).join(''), 'RP', 'Rai\'el speaks, then Pebbles (the pool order)');
     t.ok(b[0].text === Rz().PEB.hello[0][0][1] && b[1].text === Rz().PEB.hello[0][1][1], 'the literal lines of the pool, barked on the units');
     t.eq(barks(function () { t.ok(!Rz().moment(u, 'hello'), 'a second hello never plays'); }, 0).length, 0, 'once a fight a moment');
     t.eq(JSON.stringify(s.rng.getState()), rs, 'state.rng untouched by the exchange');
@@ -1082,10 +1082,10 @@
     // without Pebbles: nothing
     fight({ heroes: [{ x: 3, y: 4 }, { id: 'test_knight', x: 2, y: 6 }], enemies: [{ id: 'test_grunt', x: 9, y: 4, hpMult: 6 }] });
     t.eq(barks(function () { t.ok(!Rz().moment(R(), 'hello'), 'no Pebbles in the party: no exchange'); }, 0).length, 0, 'no bark');
-    // downed Pebbles: only pdown, from Ra'el; a downed Ra'el: only Pebbles speaks (down)
+    // downed Pebbles: only pdown, from Rai'el; a downed Rai'el: only Pebbles speaks (down)
     mk();
     b = barks(function () { kill(hero('pebbles')); }, 0);
-    t.ok(b.some(function (x) { return x.who === R() && Rz().PEB.pdown.some(function (e) { return e[0][1] === x.text; }); }), 'Pebbles goes down: Ra\'el says his pdown line');
+    t.ok(b.some(function (x) { return x.who === R() && Rz().PEB.pdown.some(function (e) { return e[0][1] === x.text; }); }), 'Pebbles goes down: Rai\'el says his pdown line');
     t.eq(barks(function () { t.ok(!Rz().moment(R(), 'hello'), 'with Pebbles down the other moments stop'); }, 0).length, 0, 'silence');
     const gp = Rz().PEB.pdown[2];
     mk();
@@ -1094,8 +1094,8 @@
     t.ok(b.length === 2 && !!b[1].text, 'the pdown exchange where Pebbles answers from the floor: both barks play on a downed unit');
     mk();
     b = barks(function () { kill(R()); }, 0);
-    t.ok(b.some(function (x) { return x.who === hero('pebbles') && Rz().PEB.down.some(function (e) { return e[0][1] === x.text; }); }), 'Ra\'el goes down: Pebbles says his down line');
-    t.ok(!b.some(function (x) { return x.who === R() && pebLines(false).indexOf(x.text) >= 0; }), 'and Ra\'el says none of the pair\'s lines');
+    t.ok(b.some(function (x) { return x.who === hero('pebbles') && Rz().PEB.down.some(function (e) { return e[0][1] === x.text; }); }), 'Rai\'el goes down: Pebbles says his down line');
+    t.ok(!b.some(function (x) { return x.who === R() && pebLines(false).indexOf(x.text) >= 0; }), 'and Rai\'el says none of the pair\'s lines');
     // never while simulating, never with the switch off (and then DD.rng is not drawn)
     mk();
     let drawn = 0;
@@ -1142,7 +1142,7 @@
     t.ok(!/Pebbles/.test(DD.getSurface('rae_wildfire').desc) && !/Pebbles/.test(DD.getStatus('rae_kindled').desc) && !/Pebbles/.test(DD.getSummon('rae_orb_summon').desc), 'nor the surface, the status or the orb');
     void own;
     if (!hasPeb()) { t.skip('pebbles.js not loaded: the behavioural equalities need him'); return; }
-    // ---- behaviour: previews of Ra'el with Pebbles or a stand-in in the third seat are the same ----
+    // ---- behaviour: previews of Rai'el with Pebbles or a stand-in in the third seat are the same ----
     function board(third) {
       fight({ heroes: [{ x: 3, y: 4 }, { id: 'test_knight', x: 2, y: 6 }, { id: third, x: 1, y: 9 }], order: [HERO, 'test_knight', third],
         enemies: [{ id: 'test_grunt', x: 6, y: 4, hpMult: 6 }, { id: 'test_grunt', x: 7, y: 4, hpMult: 6 }, { id: 'test_grunt', x: 6, y: 6, hpMult: 6 }] });
@@ -1162,8 +1162,8 @@
     const ids = function (s) { return s.replace(/\bu[0-9]+\b/g, 'u#'); };   // unit ids count up across fights
     const withP = ids(board('pebbles')), withM = ids(board('test_mage'));
     if (withP !== withM) t.log(firstDiff(withP, withM));
-    t.eq(withP, withM, 'Ra\'el\'s previews, targets and AI estimates are identical with Pebbles or a stand-in beside him');
-    // Pebbles's own previews are identical with Ra'el or a stand-in in the first seat
+    t.eq(withP, withM, 'Rai\'el\'s previews, targets and AI estimates are identical with Pebbles or a stand-in beside him');
+    // Pebbles's own previews are identical with Rai'el or a stand-in in the first seat
     function pebBoard(first) {
       fight({ heroes: [{ id: first, x: 1, y: 9, skills: first === HERO ? [] : undefined }, { id: 'test_knight', x: 2, y: 6 }, { id: 'pebbles', x: 4, y: 5 }], order: [first, 'test_knight', 'pebbles'],
         enemies: [{ id: 'test_grunt', x: 6, y: 4, hpMult: 6 }, { id: 'test_grunt', x: 7, y: 4, hpMult: 6 }, { id: 'test_grunt', x: 6, y: 6, hpMult: 6 }] });
@@ -1177,7 +1177,7 @@
     }
     const pbA = ids(pebBoard(HERO)), pbB = ids(pebBoard('test_mage'));
     if (pbA !== pbB) t.log(firstDiff(pbA, pbB));
-    t.eq(pbA, pbB, 'Pebbles\'s previews and targets are identical with Ra\'el or a stand-in beside him');
+    t.eq(pbA, pbB, 'Pebbles\'s previews and targets are identical with Rai\'el or a stand-in beside him');
     // the cosmetic switch changes lines and nothing else: two seeded AutoPlay fights, the same everything but barks and logs
     function run(cosmetic) {
       Rz().setCosmetic(cosmetic);
@@ -1331,13 +1331,13 @@
     // a summon's work counts for its owner (Dorkhai\'s A Day\'s Work reads this)
     fight({ heroes: [{ x: 3, y: 4 }], enemies: [{ id: 'test_grunt', x: 9, y: 9, hpMult: 10 }] });
     quietConjure(1, 4, 4);
-    if (DD.Quests && typeof DD.Quests.ownerOf === 'function') t.eq(DD.Quests.ownerOf(orb(), DD.Combat.state), R(), 'the quest piece folds the orb\'s work into Ra\'el\'s');
+    if (DD.Quests && typeof DD.Quests.ownerOf === 'function') t.eq(DD.Quests.ownerOf(orb(), DD.Combat.state), R(), 'the quest piece folds the orb\'s work into Rai\'el\'s');
     // Dorkhai's Guild Seal adds to his own hits, never to the orb's: every desc stays true (no desc quotes a total)
     ['rae_scorch', 'rae_stick', 'rae_basic'].forEach(function (id) { t.ok(!/\btotal\b|\bin all\b/.test(desc(id, 1)), id + ': no desc quotes a total'); });
   });
 
   // ---- 12. sprites and painters ----------------------------------------------------------------------------------------------------
-  T.suite('hero_rael: sprite and painters — Ra\'el every pose at five yaws and the portrait, the orb every pose, Wildfire, no Math.random, no DD.safe warning', function (t) {
+  T.suite('hero_rael: sprite and painters — Rai\'el every pose at five yaws and the portrait, the orb every pose, Wildfire, no Math.random, no DD.safe warning', function (t) {
     if (!ready(t)) return;
     if (!DD.Sprites) { t.log('no DD.Sprites'); return; }
     const spec = Rz().RAE_SPRITE, orbSpec = Rz().ORB_SPRITE;
@@ -1356,14 +1356,14 @@
       ['idle', 'attack', 'cast', 'hurt', 'downed'].forEach(function (pose) {
         [1, -1].forEach(function (fc) {
           [{}, { still: true }, { walk: 0.3 }, { lying: 0.5 }, { lying: 1 }, { poseT: 0.7 }, { blink: true }].forEach(function (o) {
-            t.tryRun('Ra\'el pose ' + pose, function () { DD.Sprites.draw(ctx, spy, 80, 120, 2, Object.assign({ pose: pose, t: 1.3, facing: fc, unit: fake }, o)); });
+            t.tryRun('Rai\'el pose ' + pose, function () { DD.Sprites.draw(ctx, spy, 80, 120, 2, Object.assign({ pose: pose, t: 1.3, facing: fc, unit: fake }, o)); });
             t.tryRun('orb pose ' + pose, function () { DD.Sprites.draw(ctx, orbSpy, 80, 120, 2, Object.assign({ pose: pose, t: 1.3, facing: fc }, o)); });
           });
         });
       });
-      t.tryRun('portrait', function () { const q = DD.Sprites.portrait(spy, 64); t.ok(!!q && q.width > 0, 'Ra\'el portrait'); });
+      t.tryRun('portrait', function () { const q = DD.Sprites.portrait(spy, 64); t.ok(!!q && q.width > 0, 'Rai\'el portrait'); });
       t.tryRun('orb portrait', function () { const q = DD.Sprites.portrait(orbSpy, 64); t.ok(!!q && q.width > 0, 'orb portrait'); });
-      // the orb and Ra'el on a board at five yaws; Wildfire under a foe
+      // the orb and Rai'el on a board at five yaws; Wildfire under a foe
       fight({ heroes: [{ x: 3, y: 4 }], enemies: [{ id: 'test_grunt', x: 6, y: 4, hpMult: 6 }] });
       quietConjure(1, 5, 4);
       cast(t, 'rae_wildfire', 1, 6, 4);
@@ -1516,7 +1516,7 @@
     t.ok(n > 20, 'many previews ran (' + n + ')');
   });
 
-  T.suite('hero_rael: review (h23) — Marshmallow Break in one round: two Kindled Burn kills heal once, a plain-Burn kill never, a downed Ra\'el never', function (t) {
+  T.suite('hero_rael: review (h23) — Marshmallow Break in one round: two Kindled Burn kills heal once, a plain-Burn kill never, a downed Rai\'el never', function (t) {
     if (!ready(t)) return;
     fight({ heroes: [{ x: 2, y: 4, level: 3 }], enemies: [{ id: 'test_grunt', x: 8, y: 4, hpMult: 1 }, { id: 'test_grunt', x: 8, y: 6, hpMult: 1 }, { id: 'test_grunt', x: 9, y: 6, hpMult: 1 }, { id: 'test_grunt', x: 9, y: 8, hpMult: 1 }] });
     const u = R(), a = foe(0), b = foe(1), c = foe(2), d = foe(3);

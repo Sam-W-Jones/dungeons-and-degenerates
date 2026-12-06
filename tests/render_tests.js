@@ -2762,6 +2762,56 @@
     }
   }, { tags: ['render'] });
 
+  // [h25 QA DP-QA-2] a one-shot summon's landing (Dave Prime's Davimoto / Stepdave): the HUD sends overlay.moves with a
+  // glyph ('✨'), drawn over the landing mark; a junk glyph is ignored
+  T.suite('render: h25 QA DP-QA-2 — an overlay.moves entry\'s glyph (✨, a one-shot summon\'s tile) is drawn on its landing mark, at every yaw', function (t) {
+    const r = R();
+    const st = makeState(makeGrid(8, 8), [makeUnit('gl_a', 'hero', 2, 3), makeUnit('gl_e', 'enemy', 4, 4)]);
+    const W = 560, H = 380, rand = Math.random;
+    const diffBox = function (a, b) {
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+        }
+      }
+      return x1 < 0 ? null : { x0: x0, y0: y0, x1: x1, y1: y1 };
+    };
+    try {
+      [0, 200].forEach(function (yaw) {
+        const cam = DD.Iso.withYaw(yaw, function () { const w = DD.Iso.toWorld(3.5, 3.5, 0); return { x: w.x, y: w.y - 20, zoom: 1.5 }; });
+        const scr = function (tx, ty) { return DD.Iso.withYaw(yaw, function () { const w = DD.Iso.toWorld(tx, ty, 0); return { x: (w.x - cam.x) * cam.zoom + W / 2, y: (w.y - cam.y) * cam.zoom + H / 2 }; }); };
+        const shot = function (ov) {
+          let s = 7;
+          Math.random = function () { s = (s * 16807) % 2147483647; return s / 2147483647; };
+          try {
+            r.resetOverlay();
+            Object.assign(r.overlay, { selectedId: 'gl_a' }, ov || {});
+            const cv = canvas(W, H);
+            const res = withState(st, function () { return r.renderTo(cv, { state: st, width: W, height: H, camera: cam, yaw: yaw }); });
+            return { px: cv.getContext('2d').getImageData(0, 0, W, H).data, res: res };
+          } finally { Math.random = rand; }
+        };
+        const mv = function (glyph) { const m = { unitId: null, from: { x: 5, y: 4 }, to: { x: 5, y: 4 } }; if (glyph !== undefined) m.glyph = glyph; return { moves: [m] }; };
+        const plain = shot(mv());
+        const marked = shot(mv('✨'));
+        t.ok(plain.res.landings === 1 && marked.res.landings === 1, 'yaw ' + yaw + ': one landing mark either way');
+        const b = diffBox(plain.px, marked.px), land = scr(5, 4);
+        t.ok(!!b && land.x >= b.x0 - 4 && land.x <= b.x1 + 4 && land.y >= b.y0 - 6 && land.y <= b.y1 + 6 && b.x1 - b.x0 < 40,
+          'yaw ' + yaw + ': the ✨ is drawn on the landing tile ' + JSON.stringify(b) + ' vs ' + JSON.stringify(land));
+        [12, 'a long word', null].forEach(function (junk) {
+          t.eq(diffBox(plain.px, shot(mv(junk)).px), null, 'yaw ' + yaw + ': a junk glyph (' + JSON.stringify(junk) + ') draws nothing more');
+        });
+      });
+    } finally {
+      Math.random = rand;
+      r.resetOverlay();
+    }
+  }, { tags: ['render'] });
+
   T.suite('render: playtest bosses-objectives-2 — a wind-up badge\'s "?" follows DD.AI.describe (uncertain), not the bare Dazzled status', function (t) {
     const r = R();
     const AI = DD.AI;
@@ -3079,14 +3129,24 @@
     if (!DD.defs.heroes.benedick) t.log('Benedick is not registered yet (HERO-BENEDICK\'s stub): the seat on the path waits for him');
   }, { tags: ['render'] });
 
+  // h25 (plan D3, D15): the heroes after the h23 pair, in the user's order, each sitting down just before Benedick. The
+  // seat suites read these lists, never a literal hero count: hero 26 adds an `H26_HEROES` line, concatenates it below
+  // and appends his chair to the renderer's TITLE_HAND (Benedick's seat is keyed by id, so nobody else moves)
+  const H25_HEROES = ['daveprime'];
+  const AFTER_H23 = [].concat(H25_HEROES);
+  /** The seat of `id` in a `res.seats` list ([{ id, x, y }]) → 'x,y' | null. */
+  const seatAt = function (seats, id) { const s = seats.filter(function (x) { return x.id === id; })[0]; return s ? s.x + ',' + s.y : null; };
+
   // ---- h19 (H19-SEATS, plan D2 / D3): Rasma, Biz and Phat Gus at the campfire, before Benedick --------------------
   T.suite('render: title campfire (h19) — Rasma [6, 2], Biz [0, 4] and Phat Gus [3, 0] sit down before Benedick, each in his own chair, whoever has registered', function (t) {
     const r = R();
     if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
     const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
     // h21: Priscilla and Master Dorkhai sit down after Phat Gus, before Benedick (their seats: the h21 suite below)
-    t.eq(O.slice(O.indexOf('pebbles')).join(','), 'pebbles,rasma,biz,gus,priscilla,dorkhai,deckard,rael,benedick',
-      'the fallback order: Pebbles, then the user\'s order (Rasma, Biz, Phat Gus; h21: Priscilla, Master Dorkhai; h23: Deckard, Rael), then Benedick, last (obviously)');
+    // h25: relative past the h23 pair (AFTER_H23: the newest heroes sit just before Benedick)
+    t.eq(O.slice(O.indexOf('pebbles'), O.indexOf('rael') + 1).join(','), 'pebbles,rasma,biz,gus,priscilla,dorkhai,deckard,rael',
+      'the fallback order: Pebbles, then the user\'s order (Rasma, Biz, Phat Gus; h21: Priscilla, Master Dorkhai; h23: Deckard, Rai\'el)');
+    t.eq(O.slice(O.indexOf('rael') + 1).join(','), AFTER_H23.concat('benedick').join(','), 'then the newest heroes (h25: ' + AFTER_H23.join(', ') + '), then Benedick, last (obviously)');
     if (DD.UI && Array.isArray(DD.UI.HERO_ORDER)) t.eq(DD.UI.HERO_ORDER.join(','), O.join(','), 'the fallback order is UI.HERO_ORDER, id for id');
     t.ok(S.length >= O.length, 'a seat for every hero of the order (' + S.length + ' seats, ' + O.length + ' heroes)');
     const want = { rasma: [6, 2, 1], biz: [0, 4, 0], gus: [3, 0, 1], benedick: [4, 6, 0] };
@@ -3141,8 +3201,10 @@
     const r = R();
     if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
     const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
-    t.eq(O.slice(O.indexOf('gus')).join(','), 'gus,priscilla,dorkhai,deckard,rael,benedick', 'the fallback order: Phat Gus, Priscilla, Master Dorkhai (h23: Deckard, Rael), then Benedick, last');
-    t.eq(O.length, 24, 'the fallback order lists the 24 heroes');
+    // h25: relative, so a newer hero breaks nothing here (AFTER_H23, and the order's length is UI.HERO_ORDER's)
+    t.eq(O.slice(O.indexOf('gus')).join(','), ['gus', 'priscilla', 'dorkhai', 'deckard', 'rael'].concat(AFTER_H23, 'benedick').join(','),
+      'the fallback order: Phat Gus, Priscilla, Master Dorkhai (h23: Deckard, Rai\'el; h25 on: the newest), then Benedick, last');
+    if (DD.UI && Array.isArray(DD.UI.HERO_ORDER)) t.eq(O.length, DD.UI.HERO_ORDER.length, 'the fallback order lists UI.HERO_ORDER\'s ' + O.length + ' heroes');
     t.ok(S.length >= O.length, 'a seat for every hero of the order (' + S.length + ' seats, ' + O.length + ' heroes)');
     const want = { priscilla: [4, 0, 1], dorkhai: [0, 2, 1] };
     Object.keys(want).forEach(function (id) {
@@ -3192,13 +3254,14 @@
     ids.forEach(function (id) { if (kept[id]) t.eq(back[id], want[id][0] + ',' + want[id][1], id + ' back in the chair'); });
   }, { tags: ['render'] });
 
-  // ---- h23 (H23-SEATS, plan D3): Deckard and Ra'el at the campfire, before Benedick -----------------------------------
-  T.suite('render: title campfire (h23) — Deckard [0, 1] alone at the edge of the light, Ra\'el [5, 6] a step behind Pebbles, Benedick still on the path; nobody moves while they register', function (t) {
+  // ---- h23 (H23-SEATS, plan D3): Deckard and Rai'el at the campfire, before Benedick ----------------------------------
+  T.suite('render: title campfire (h23) — Deckard [0, 1] alone at the edge of the light, Rai\'el [5, 6] a step behind Pebbles, Benedick still on the path; nobody moves while they register', function (t) {
     const r = R();
     if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
     const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
-    t.eq(O.slice(O.indexOf('dorkhai')).join(','), 'dorkhai,deckard,rael,benedick', 'the fallback order: Master Dorkhai, Deckard, Ra\'el, then Benedick, last');
-    t.eq(O.length, 24, 'the fallback order lists the 24 heroes');
+    // h25: relative past the pair (AFTER_H23), the order's length is UI.HERO_ORDER's
+    t.eq(O.slice(O.indexOf('dorkhai')).join(','), ['dorkhai', 'deckard', 'rael'].concat(AFTER_H23, 'benedick').join(','), 'the fallback order: Master Dorkhai, Deckard, Rai\'el (h25 on: the newest), then Benedick, last');
+    if (DD.UI && Array.isArray(DD.UI.HERO_ORDER)) t.eq(O.length, DD.UI.HERO_ORDER.length, 'the fallback order lists UI.HERO_ORDER\'s ' + O.length + ' heroes');
     if (DD.UI && Array.isArray(DD.UI.HERO_ORDER)) t.eq(DD.UI.HERO_ORDER.join(','), O.join(','), 'the fallback order is UI.HERO_ORDER, id for id');
     t.ok(S.length >= O.length, 'a seat for every hero of the order (' + S.length + ' seats, ' + O.length + ' heroes)');
     const want = { deckard: [0, 1, 1], rael: [5, 6, 0] };
@@ -3211,11 +3274,11 @@
     });
     const dec = S[O.indexOf('deckard')], rae = S[O.indexOf('rael')], peb = S[O.indexOf('pebbles')];
     t.ok(dec && dec[0] + dec[1] < 3, 'Deckard sits in the dark back corner, the farthest from the fire on screen (' + (dec && dec[0] + dec[1]) + ' < 3)');
-    t.ok(peb && rae && rae[0] === peb[0] && rae[1] === peb[1] + 1, 'Ra\'el sits directly south of Pebbles, his dog (' + (rae && rae.join(',')) + ' behind ' + (peb && peb.join(',')) + ')');
+    t.ok(peb && rae && rae[0] === peb[0] && rae[1] === peb[1] + 1, 'Rai\'el sits directly south of Pebbles, his dog (' + (rae && rae.join(',')) + ' behind ' + (peb && peb.join(',')) + ')');
     const keys = S.map(function (s) { return s.join(','); });
     t.eq(keys.filter(function (k, i) { return keys.indexOf(k) !== i; }).length, 0, 'every seat is unique');
     t.eq(O.indexOf('benedick'), O.length - 1, 'Benedick is still last');
-    t.eq(O.indexOf('benedick'), 23, 'Benedick is seat 23');
+    t.eq(O.indexOf('benedick'), O.indexOf('rael') + 1 + AFTER_H23.length, 'h25: only the newest heroes (' + AFTER_H23.join(', ') + ') sit between Rai\'el and Benedick (index ' + O.indexOf('benedick') + ')');
     t.eq(S[O.indexOf('benedick')] && S[O.indexOf('benedick')].join(','), '4,6', 'Benedick\'s seat is still [4, 6] on the path');
     // seats are keyed to the order index: the two registering (or not) moves nobody else. Without the real heroes the
     // suite seats stand-ins under their ids (a copy of Hjalmar's def) and takes them away again
@@ -3240,7 +3303,7 @@
     }
     if (base) {
       t.eq(withTwo.deckard, '0,1', 'Deckard sits at [0, 1]');
-      t.eq(withTwo.rael, '5,6', 'Ra\'el sits at [5, 6]');
+      t.eq(withTwo.rael, '5,6', 'Rai\'el sits at [5, 6]');
       t.ok(!('deckard' in withoutTwo) && !('rael' in withoutTwo), 'without them their chairs stay out of the picture');
       const listed = Object.keys(withoutTwo).filter(function (id) { return order.indexOf(id) >= 0; });
       const moved = listed.filter(function (id) { return withTwo[id] !== withoutTwo[id]; });
@@ -3257,6 +3320,126 @@
     const at = all.map(function (s) { return s.x + ',' + s.y; });
     t.eq(at.filter(function (k, i) { return at.indexOf(k) !== i; }).length, 0, 'no two heroes share a chair');
     t.ok(all.every(function (s) { const tl = r.titleTile(s.x, s.y); return tl && tl.t !== 'water' && !tl.obj && !(s.x === 3 && s.y === 3); }), 'every seated hero is on open ground, not water, not the fire');
+  }, { tags: ['render'] });
+
+  // ---- h25 (H25-LAYOUT, plan D3): Dave Prime at the campfire, before Benedick; Benedick's seat keyed by id ------------
+  T.suite('render: title campfire (h25) — Dave Prime [2, 6] in the front row beside the path, Benedick last at [4, 6]; nobody moves while he registers', function (t) {
+    const r = R();
+    if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
+    const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
+    t.eq(O.slice(O.indexOf('rael') + 1).join(','), AFTER_H23.concat('benedick').join(','), 'the fallback order: Rai\'el, then ' + H25_HEROES.join(', ') + ' (the user\'s order), then Benedick, last');
+    t.ok(H25_HEROES.every(function (id) { return O.indexOf(id) > O.indexOf('rael') && O.indexOf(id) < O.indexOf('benedick'); }), 'h25: Dave Prime sits down after Rai\'el and before Benedick');
+    if (DD.UI && Array.isArray(DD.UI.HERO_ORDER)) t.eq(DD.UI.HERO_ORDER.join(','), O.join(','), 'the fallback order is UI.HERO_ORDER, id for id');
+    t.ok(S.length >= O.length, 'a seat for every hero of the order (' + S.length + ' seats, ' + O.length + ' heroes)');
+    const s = S[O.indexOf('daveprime')];
+    t.eq(s && s.join(','), '2,6', 'Dave Prime: seat ' + O.indexOf('daveprime') + ' is [2, 6]');
+    const tile = s && r.titleTile(s[0], s[1]);
+    t.ok(tile && tile.t === 'grass' && tile.h === 0 && !tile.obj, 'Dave Prime: grass, height 0, nothing on it, not water (' + JSON.stringify(tile) + ')');
+    t.ok(s && Math.max(Math.abs(s[0] - 3), Math.abs(s[1] - 3)) >= 2 && !(s[0] === 3 && s[1] === 3), 'Dave Prime: out of the fire and its inner ring');
+    t.ok(s && s[1] === 6 && r.titleTile(3, 6) && r.titleTile(3, 6).t === 'cobble', 'Dave Prime: the front row (y = 6), beside the path ([3, 6] is cobble)');
+    t.ok(s && s[0] - s[1] < 0, 'Dave Prime: the facing rule turns him toward the fire (x - y < 0)');
+    const keys = S.map(function (c) { return c.join(','); });
+    t.eq(keys.filter(function (k, i) { return keys.indexOf(k) !== i; }).length, 0, 'every seat is unique (' + keys.length + ')');
+    t.ok(S.every(function (c) { const tl = r.titleTile(c[0], c[1]); return tl && tl.t !== 'water' && !tl.obj && !(c[0] === 3 && c[1] === 3); }), 'every seat on the island, on open ground, not water, not the fire');
+    t.eq(O.indexOf('benedick'), O.length - 1, 'Benedick is still last');
+    t.eq(S[O.indexOf('benedick')] && S[O.indexOf('benedick')].join(','), '4,6', 'Benedick\'s seat (keyed by id) is still [4, 6] on the path');
+    // seats are keyed (Benedick by id, the rest by the order): Dave Prime registering (or not) moves nobody else. Without
+    // the real hero the suite seats a stand-in under his id (a copy of Hjalmar's def) and takes it away again
+    const UI = DD.UI;
+    const order = UI && Array.isArray(UI.HERO_ORDER) && UI.HERO_ORDER.length ? UI.HERO_ORDER : O;
+    const ids = H25_HEROES.slice();
+    const shot = function () { r.invalidate(); const res = r.renderTo(canvas(640, 360), { scene: 'title', width: 640, height: 360 }); return (res && res.seats) || []; };
+    const seatMap = function (seats) { const m = {}; seats.forEach(function (x) { m[x.id] = x.x + ',' + x.y; }); return m; };
+    const kept = {};
+    ids.forEach(function (id) { kept[id] = DD.defs.heroes[id]; });
+    const base = DD.defs.heroes.hjalmar || DD.defs.heroes[Object.keys(DD.defs.heroes)[0]];
+    let withHim, withoutHim;
+    const before = DD.problems.length;
+    try {
+      ids.forEach(function (id) { if (!kept[id] && base) DD.defs.heroes[id] = Object.assign({}, base, { id: id }); });
+      withHim = seatMap(shot());
+      ids.forEach(function (id) { delete DD.defs.heroes[id]; });
+      withoutHim = seatMap(shot());
+    } finally {
+      ids.forEach(function (id) { if (kept[id]) DD.defs.heroes[id] = kept[id]; else delete DD.defs.heroes[id]; });
+      r.invalidate();
+    }
+    if (base) {
+      t.eq(withHim.daveprime, '2,6', 'Dave Prime sits at [2, 6]');
+      t.ok(!('daveprime' in withoutHim), 'without him his chair is out of the picture');
+      const listed = Object.keys(withoutHim).filter(function (id) { return order.indexOf(id) >= 0; });
+      const moved = listed.filter(function (id) { return withHim[id] !== withoutHim[id]; });
+      t.eq(moved.length, 0, 'every other hero of the order keeps the same seat whether or not he has registered (' + listed.length + ' checked)' + (moved.length ? ': ' + moved.join(', ') : ''));
+      if (DD.defs.heroes.benedick) t.ok(withHim.benedick === '4,6' && withoutHim.benedick === '4,6', 'Benedick on the path either way');
+    }
+    t.eq(DD.problems.length, before, 'no problems logged while seating him');
+    const all = shot();
+    const reg = Object.keys(DD.defs.heroes).filter(function (id) { return id.indexOf('test_') !== 0 && order.indexOf(id) >= 0; });
+    const missing = reg.filter(function (id) { return !seatAt(all, id); });
+    t.eq(missing.length, 0, 'every registered hero of the order is seated (' + reg.length + ')' + (missing.length ? ': missing ' + missing.join(', ') : ''));
+    if (kept.daveprime) t.eq(seatAt(all, 'daveprime'), '2,6', 'Dave Prime (registered) back in his chair');
+    const at = all.map(function (x) { return x.x + ',' + x.y; });
+    t.eq(at.filter(function (k, i) { return at.indexOf(k) !== i; }).length, 0, 'no two heroes share a chair');
+  }, { tags: ['render'] });
+
+  // ---- h25 (plan D3, C2-lite): heroes past the hand-placed chairs take the spare tiles; room to 29, the 30th not drawn --
+  T.suite('render: title campfire (h25) — heroes past the hand-placed chairs take the spare tiles (room to 29, Benedick unchanged); a 30th is not drawn, quietly', function (t) {
+    const r = R();
+    const UI = DD.UI;
+    if (!Array.isArray(r.TITLE_SLOTS) || !Array.isArray(r.HERO_ORDER) || typeof r.titleTile !== 'function') { t.skip('renderer without the h19 seats'); return; }
+    if (!UI || !Array.isArray(UI.HERO_ORDER) || !UI.HERO_ORDER.length) { t.skip('DD.UI not loaded: the padded order needs UI.HERO_ORDER'); return; }
+    const S = r.TITLE_SLOTS, O = r.HERO_ORDER;
+    const ROOM = 29;
+    t.eq(S.length, ROOM, 'the island holds ' + ROOM + ' chairs: the hand-placed ones, Benedick\'s and the spare tiles (' + S.length + ')');
+    const base = DD.defs.heroes.hjalmar || DD.defs.heroes[Object.keys(DD.defs.heroes)[0]];
+    if (!base) { t.skip('no hero def to copy'); return; }
+    const keep = UI.HERO_ORDER;
+    const added = [];
+    const shot = function () { r.invalidate(); const res = r.renderTo(canvas(640, 360), { scene: 'title', width: 640, height: 360 }); return (res && res.seats) || []; };
+    const stand = function (id) { if (!DD.defs.heroes[id]) { DD.defs.heroes[id] = Object.assign({}, base, { id: id }); added.push(id); } };
+    const before = DD.problems.length;
+    const warn = DD.warn;
+    let warned = 0;
+    try {
+      DD.warn = function (m) { warned++; return warn.apply(this, arguments); };
+      const baseSeats = shot();
+      // the order padded with fake heroes just before Benedick (where a new hero sits down) to ROOM; every id registered
+      const fakes = [];
+      for (let k = 0; keep.length + fakes.length < ROOM; k++) fakes.push('test_render_spare' + k);
+      const padded = keep.slice(0, -1).concat(fakes, keep.slice(-1));
+      UI.HERO_ORDER = padded;
+      padded.forEach(stand);
+      const seats = shot();
+      t.eq(padded.length, ROOM, 'the padded order lists ' + ROOM + ' heroes');
+      const miss = padded.filter(function (id) { return !seatAt(seats, id); });
+      t.eq(miss.length, 0, 'all ' + ROOM + ' heroes of the padded order sit at the fire' + (miss.length ? ': missing ' + miss.join(', ') : ''));
+      const mine = seats.filter(function (x) { return padded.indexOf(x.id) >= 0; });
+      const at = mine.map(function (x) { return x.x + ',' + x.y; });
+      t.eq(at.filter(function (k, i) { return at.indexOf(k) !== i; }).length, 0, 'no two of them share a chair');
+      t.ok(mine.every(function (x) { const tl = r.titleTile(x.x, x.y); return tl && tl.t !== 'water' && !tl.obj && Math.max(Math.abs(x.x - 3), Math.abs(x.y - 3)) >= 2; }),
+        'every chair on the island, on open ground, never water, never the fire or its inner ring');
+      t.eq(fakes.map(function (id) { return seatAt(seats, id); }).join(' '), S.slice(O.length).map(function (c) { return c.join(','); }).join(' '),
+        'the ' + fakes.length + ' newcomers take the spare tiles in order (' + fakes.map(function (id) { return seatAt(seats, id); }).join(' ') + ')');
+      t.eq(seatAt(seats, 'benedick'), '4,6', 'Benedick still on the path at [4, 6] (keyed by id), still last in the order');
+      const moved = keep.filter(function (id) { return seatAt(baseSeats, id) && seatAt(baseSeats, id) !== seatAt(seats, id); });
+      t.eq(moved.length, 0, 'nobody of the real order moves when the newcomers sit down' + (moved.length ? ': ' + moved.join(', ') : ''));
+      // one more: no chair left, so he is not drawn (a quiet console line, never DD.warn), and nobody else moves
+      const extra = 'test_render_spare' + fakes.length;
+      UI.HERO_ORDER = padded.slice(0, -1).concat(extra, padded.slice(-1));
+      stand(extra);
+      const over = shot();
+      t.ok(!seatAt(over, extra), 'the ' + (ROOM + 1) + 'th hero has no chair and is not drawn');
+      t.ok(padded.every(function (id) { return seatAt(over, id) === seatAt(seats, id); }), 'the other ' + ROOM + ' keep their chairs');
+    } finally {
+      DD.warn = warn;
+      UI.HERO_ORDER = keep;
+      added.forEach(function (id) { delete DD.defs.heroes[id]; });
+      r.invalidate();
+    }
+    t.eq(warned, 0, 'no DD.warn while seating them');
+    t.eq(DD.problems.length, before, 'no problems logged');
+    const back = shot();
+    t.ok(back.every(function (x) { return x.id.indexOf('test_render_spare') !== 0; }), 'the stand-ins are gone again');
   }, { tags: ['render'] });
 
   // ---- V3 QA fixes (render-ui cluster) -------------------------------------------------------------------------------

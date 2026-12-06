@@ -711,7 +711,8 @@
     t.ok(checked >= 10, checked + ' sentences name Galbraith');
     // named lines: each names its hero exactly (registered heroes), Benedick's verbatim, never without the hero
     const NAMES = { zarathor: 'Zarathor', kiri: 'Kiri', corelos: 'Corelos', syllamin: 'Syllamin', marbles: 'Professor Marbles', valdris: 'Valdris', benedick: 'Benedick',
-      rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus', priscilla: 'Priscilla', dorkhai: 'Master Dorkhai', deckard: 'Deckard', rael: 'Ra\'el' };
+      rasma: 'Rasma', biz: 'Biz', gus: 'Phat Gus', priscilla: 'Priscilla', dorkhai: 'Master Dorkhai', deckard: 'Deckard', rael: 'Rai\'el',
+      daveprime: 'Dave Prime' };   // h25
     B().NAMED.forEach(function (p) {
       const h = DD.getHero(p[0]);
       t.ok(!!NAMES[p[0]] && p[1].indexOf(NAMES[p[0]]) >= 0 && p[1].length <= 70, p[0] + ': names ' + NAMES[p[0]] + ' exactly: "' + p[1] + '"');
