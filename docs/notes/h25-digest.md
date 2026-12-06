@@ -155,7 +155,7 @@ The full table is `docs/notes/balance.md` "h25 final-gate audit".
   fights, each with Dave down (a lone Hjalmar vs the goats, a lone Josiah / Zarathor vs Galbraith).
 - **Misses (gates)**: doubles 0.30 a fight (gate 0.6) and Bring It In 0.24 fires / 0.95 HP a fight (gate 0.4 / 1.5). Nothing inside the
   knob list reaches them; the levers are Stepdave's reach 3 -> 4 (a design call) or bands that fit the 2 + 1 AP, cooldown 2 kit.
-- **Reports**: Rasma 12.2% (23/189) against her v3.5.1 19.1%, not Dave-driven (13.2% without him); the league door 99.2% (over 98.5);
+- **Reports**: Rasma 12.2% (23/189) against his v3.5.1 19.1%, not Dave-driven (13.2% without him); the league door 99.2% (over 98.5);
   the acts=3 drift page 22/100 (an act-1-heavy seed block); page E with Dave 72 vs 77 with Kiri in his seat.
 
 ## 6. Deferred requests (plan D14; each ships without it)
@@ -266,3 +266,9 @@ Rai'el rename. Scratch: `.tmp/h25/gate/`.
 - **Still open (requests, not blockers)**: `tests/content/integration.js:1082` says "spawn / strike / leave barks" (the keys are now
   `arrive / strike / leave`; wording only); ARCHITECTURE section 7.2 (`overlay.moves[].glyph`) and section 8.3 (the "✨ Davimoto appears
   behind X, then is gone" hint) from qa-fix:render-ui; the one-beat Dave's 1-HP bar (render-ui); the eye hue `#58a8ff` to confirm.
+
+## 12. The user's call after release (Dec 6)
+- The user accepted Dave Prime as shipped ("Accept for Dave Prime"). The T7 doubles miss (0.30 a fight against 0.6) and
+  the T8 Bring It In miss (0.24 fires / 0.95 HP against 0.4 / 1.5) are accepted. Stepdave, No! keeps reach 3; no re-band.
+- Rasma is he/him (the user, Dec 6). His 12.2% pooled reading (against his 19.1% at v3.5.1, not Dave-driven) goes to
+  the queued balance pass.

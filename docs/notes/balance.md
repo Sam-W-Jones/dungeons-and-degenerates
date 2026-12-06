@@ -3198,7 +3198,7 @@ DESIGN §5 (his HP note) and his §6 brief quote the code (the brief now also sa
 and self-heal cycle; 323245 (C1) and 323356 (C2) vs Galbraith: a lone Josiah / Zarathor against the "Lost track of them" / Intermission
 cycle. Dave Prime is DOWN in all three: none is a call, a Huddle or a Boop loop. Two of three are a lone survivor against Galbraith (report).
 
-**Rasma (T5h).** 12.2% pooled against her v3.5.1 19.1%: 6.9 points down; outside her own interval, within noise against the v3.5.1
+**Rasma (T5h).** 12.2% pooled against his v3.5.1 19.1%: 6.9 points down; outside his own interval, within noise against the v3.5.1
 reading's (two-sample z about 1.5). Not Dave: without him 21/159 (13.2%); with him 2/30. No Dave lever; reported to the lead.
 
 **Verdict: two gates miss (T7 doubles, T8 Bring It In), beyond noise, the same as the pass found.** The pass's structural reading holds:

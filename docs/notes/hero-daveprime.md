@@ -280,3 +280,7 @@ or his down, on the same seeds:
 
 Full run after the QA fixes (`.tmp/h25/qa-fix-content/full.txt`, `DD_CHROME_SLOTS=2 bash tools/test.sh`): PASS, 1627
 suites, 206,604 asserts, 0 failures, 0 "Error in". hero_daveprime: 26 suites PASS and the zz probe SKIP (sim=1 only).
+
+## Accepted (Dec 6)
+The user accepted the shipped numbers: about one double call every three fights (T7 0.30 a fight, T8 Bring It In 0.24
+fires) stands. Stepdave, No! stays at reach 3.
