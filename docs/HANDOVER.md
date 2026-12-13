@@ -71,13 +71,15 @@ the work stands, what comes next, and the standing decisions the user has made. 
   - the Coven's threads can be dodged;
   - the Goats' Bar None can be escaped;
   - the League's Theme Song always leaves a safe tile within one move.
+- **Hero lifts** for the 23 non-healer heroes: built and reviewed. Every lift is upward: more max HP, armor, a hero's own
+  conditional heal made bigger or more frequent, or damage reduction. The per-hero plan is
+  [plans/v37-lifts-plan.md](plans/v37-lifts-plan.md).
 
 **v3.7 still to do:**
-1. **Hero lifts** for the 23 non-healer heroes. Being built now; the per-hero plan is
-   [plans/v37-lifts-plan.md](plans/v37-lifts-plan.md).
-2. **Tuning:** enemy rows hardened back toward a 40% win rate on normal.
-3. **Then:** QA, an independent audit, and the release gate.
-4. **Release:** a version note in the README, then commit and push to `main`.
+1. **Tuning** (running now, with two read-only QA passes beside it): enemy rows hardened back toward a 40% win rate on
+   normal.
+2. **Then:** QA fixes, an independent audit, and the release gate.
+3. **Release:** a version note in the README, then commit and push to `main`.
 
 **Numbers so far (normal, 100-run sim pages):**
 

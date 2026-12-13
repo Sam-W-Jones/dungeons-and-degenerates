@@ -26,6 +26,14 @@ the user's decisions. Start with [HANDOVER.md](HANDOVER.md).
   - For v3.7, the healer floor (their parties held at v3.6 rates) is dropped.
 - **Handover docs:** this log and [HANDOVER.md](HANDOVER.md) were added, the plans copied into [plans/](plans/), and
   the v3.7 work in progress snapshotted to the branch `wip/v3.7`.
+- **The hero lifts were built and reviewed.** The reviews found two edge cases where a hero healed less than in v3.6:
+  - Benedick: a foe stopped twice in one round healed him once, where v3.6 healed him twice.
+  - Dave Prime: one rare turn's hugs healed 3, where v3.6 healed 4.
+  
+  Lead ruling: no hero heals less than in v3.6, even in edge cases; the QA fixer restores both. The lifts' measured
+  effect is checked first thing in tuning.
+- **Tuning started** with the healer floor dropped. The build was briefly stopped and resumed so the tuner got the
+  new rule.
 
 ## 2026-12-09
 
