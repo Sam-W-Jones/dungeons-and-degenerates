@@ -94,6 +94,8 @@ collectors, overdue liches, a beholder optometrist and, finally, the Dungeon Mas
 
 ## Development
 
+- **Working on it from another computer?** Start with `docs/HANDOVER.md` (setup, where the work stands, the roadmap)
+  and `docs/DEVLOG.md` (dated log).
 - Vanilla JavaScript and canvas, no dependencies and no build step. `js/loader.js` loads the classic scripts listed
   in `js/manifest.js`, so the game runs straight from `file://`.
 - `docs/DESIGN.md` is the game design, `docs/ARCHITECTURE.md` the technical contract (APIs, data schemas, rules),

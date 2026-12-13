@@ -3,6 +3,9 @@
 Isometric turn-based tactical roguelike (comedic fake-D&D party) in **vanilla JS + canvas**, no build step.
 Open `index.html` directly (file://). No Node/Python on this machine — Chrome is the only JS runtime.
 
+- **Handover**: `docs/HANDOVER.md` is the start-here doc for a new machine or session: setup, where the work stands,
+  the roadmap and the user's standing decisions. Claude's memory doesn't travel with the repo, so those decisions live there.
+  `docs/DEVLOG.md` is the dated log. The lead session keeps both current at each milestone and pushes them.
 - **Contract**: `docs/ARCHITECTURE.md` (APIs, data schemas, rules). **Design**: `docs/DESIGN.md` (tone, numbers,
   heroes, enemies, bosses). Read the sections relevant to your task before coding; follow them exactly.
 - **File ownership**: ARCHITECTURE §1. Only edit files your task owns. Need a change elsewhere? Write it under
