@@ -17,8 +17,8 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
 
 ## 1. Pillars
 1. **Initiative and improvisation (v2).** Everyone rolls initiative and acts in turn order, heroes and monsters
-   alike. Enemies act without warning (only bosses and a few elites wind up their biggest attacks), so you read the
-   board — threat ranges, positioning, terrain — not a script. Fights are hard: no free Block, no Guard. Losing a hero
+   alike. Enemies act without warning (only bosses and a few other enemies wind up their biggest attacks), so you
+   read the board — threat ranges, positioning, terrain — not a script. Fights are hard: no free Block, no Guard. Losing a hero
    should feel like *your* mistake. Bosses are puzzles with patterns, not damage sponges.
 2. **Build your degenerates.** Slow, shared levels, 4 socketed skills (I → II → III upgrades, replacing to learn new
    ones), items, scars, random Blessings, Hype-powered signature moves. **Skills are simple; combinations are strong**
@@ -150,8 +150,8 @@ Technical contract: `docs/ARCHITECTURE.md`. This doc is the design intent + cont
    - **Enemy turn**: the enemy decides and acts at once (move + attack). **No telegraphs** — read the board: the
      inspect panel shows each enemy's move, reach and abilities, and a hold-to-show **threat shading** marks every
      tile enemies could hit before your hero's next turn.
-   - **Wind-ups (bosses and a few elites)**: a boss's few biggest attacks, and at most one signature move per elite
-     (§8), announce themselves when it begins them (banner, marked tiles, ⏳) and land at the start of its next turn —
+   - **Wind-ups (bosses and a few other enemies)**: a boss's few biggest attacks, at most one signature move per elite
+     and (v3.7) one move of a few act 2-3 normal enemies (§8), announce themselves when it begins them (banner, marked tiles, ⏳) and land at the start of its next turn —
      your window to dodge, shove, stun or work the puzzle. The marked tiles always show where it will really land.
      Dazzle or Confuse its owner and the wind-up goes off course (1 tile off, or a quarter turn, rolled once when the
      status lands): the marked tiles move only if the Dazzle or Confuse lasts until the wind-up lands; one that wears
@@ -259,7 +259,8 @@ to the wizard.
 
 ### 4.3 Battlefield
 - **Elevation** 0–4. Climbing costs +1 per level, max +1 per step (Professor Marbles hops +2; flyers ignore).
-  Attacking from higher ground: **+25% damage**. Tall terrain blocks line of sight.
+  Attacking from higher ground: **+25% damage**. Tall terrain blocks line of sight. (v3.7) An enemy wind-up lands the
+  number its marked tiles show, from high ground too: no +25% on a landing.
 - **Terrain**: floors per theme · walls · water (cost 2, makes Wet, puts out Burn) · deep water · mud (cost 2) ·
   ice (pushed units slide 1 extra) · lava (8 fire damage + Burn on entry) · pits (pushed non-boss enemies die
   instantly — "YEET"; heroes/bosses take 25% max HP and climb out) · rubble.
@@ -324,7 +325,7 @@ v2 (initiative, no telegraphs): durations count the **owner's own turns** — `t
 owner's turn, so a debuff with `turns: 1` applied to an enemy covers that enemy's next turn, and a hero buff with
 `turns: 1` lasts until the end of that hero's next turn. So stun / sleep / frozen = it skips its next turn; taunt,
 dazzled, confused, charmed and silenced cover its next turn; sheep = it can only move. Enemies keep no plans between
-turns (no telegraphs): only wind-ups (bosses and a few elites) wait, and a stun, sleep, freeze or sheep interrupts them.
+turns (no telegraphs): only wind-ups (bosses and a few other enemies) wait, and a stun, sleep, freeze or sheep interrupts them.
 
 ### 4.5 Hype & signatures
 Party Hype 0–100 (starts at 0 + items). +8 per kill, +20 per environmental kill, +4 when one hero skill hits 2+
@@ -364,10 +365,10 @@ enemies never telegraph.
 | | Act 4 |
 |---|---|
 | Minion HP / hit (vines, imps) | 18–20 / 6–7 |
-| Squad member HP / hit (the League, the Coven, the Rapping Goats: elites) | 60–115 / 7–11, at most one wind-up each (the goats' WHAT?! at 6 is a deliberate under-band poke: it ignores line of sight) |
-| Squad total HP | 320–365 (the Coven 320; the League 365 + two revivals; the goats 255 + the bear 110) |
-| Solo mini-boss HP / hit / big wind-up (the Gardener, Galbraith) | 300–340 (+ a puzzle) / 10–14 / 20–26 |
-| Final boss HP / hit / wind-up (Svammiel) | 480 (3 phases) / 14–18 / 22, plus floor drops |
+| Squad member HP / hit (the League, the Coven, the Rapping Goats: elites) | 60–115 / 7–11, at most one wind-up each (v3.7 *Fair Fights*: the squads' at-once hits sit under the band on purpose, 3–7, and their wind-ups and rules carry them; the Coven's Hex Thread 14 is a positional rule above it, snapping only on lines the party saw a turn ahead. v3.7 doors fix: no squad wind-up takes a full-HP act-4 hero to 0 on its own, and Bar None and a full Theme Song stay under ~60% of one at a ×1.2 row) |
+| Squad total HP | 320–365 (the Coven 320; the League 365 + two revivals; the goats 285 + the bear 110) |
+| Solo mini-boss HP / hit / big wind-up (the Gardener, Galbraith) | 300–340 (+ a puzzle) / 10–14 (v3.7: Galbraith's ray a 9 cantrip) / 20–26 (v3.7: Galbraith's Chain Lightning an 18 wind-up) |
+| Final boss HP / hit / wind-up (Svammiel) | 360 (3 phases) / 3–10 (v3.7: Pitchfork 6, Wing Buffet 3, Natural Twenty 10 as a snap cheat) / the honest d20 (half a d20, 0–10, announced a turn ahead), Hellfire Rain 26, plus floor drops (a fall costs a hero 30% of max HP) |
 | Party level at the fight | about 4.7 at the first door, +0.25 a door; about 6 at Svammiel (one level-up per won fight) |
 | Targets (normal, campaign sims) | the plan's bands: each door 91–95%, Svammiel 80–85%, a four-act campaign about 25% (the user's answer); against the shipped 3-act rate the last one asks for easier doors (`docs/notes/v3-contract.md` P6: open for the lead) |
 
@@ -375,20 +376,23 @@ enemies never telegraph.
   leveling; the v2 balance passes kept the content numbers and tuned whole fights with the balance rows below (the
   user's ask: "hard but fair", a well-played party beats the first boss about 60-70% of the time).
 - The bosses' content numbers as shipped in v2 (§9; their notes list the knobs; the balance rows below scale them in
-  a campaign): **Grimble** 160 HP, two turns a round, hits of 3–13, the Audit wind-up 18 · **the Rat King** 150 HP,
-  two turns a round, hits of 6–10 plus his growing swarm, wind-ups 8 (they also collapse the floor or flush the
-  channel) · **Lich-tenstein** 320 HP, a 12 notice a turn plus Late Fees (+1 damage each, at most 12), wind-ups 9–20 ·
-  **Dr. Iris** 220 HP, hits of 6–9 (her cone, her gaze), wind-ups 12 (Disintegrate 26) · **the Dungeon Master**
-  **400 HP**, **20-damage rolls**, wind-ups 24–26 and the phase-3 doom (60); one action and one wind-up a turn, two
+  a campaign; acts 1-2 as v3.7 "Fair Fights" re-cut them, most of their damage moved into wind-ups): **Grimble** 160
+  HP, two turns a round, hits of 2–7 (Garnish Wages takes 20 gold for its 4), wind-ups: the Audit 29 (+ Ill-Gotten
+  Gains, up to +8) and the Rubber Stamp 16 · **the Rat King** 200 HP, two turns a round, hits of 1–3, wind-ups 16–20
+  plus his swarm (up to +6; they also collapse the floor, flush the channel or bring the gavel down on a 3x3) ·
+  **Lich-tenstein** 380 HP, a 4 notice every other turn, wind-ups 17–35 plus Late Fees (+1 damage each, at most 12) ·
+  **Dr. Iris** 220 HP, hits of 5–9 (her gaze, her cone), wind-ups 14 (Disintegrate 32) · **the Dungeon Master**
+  **400 HP**, Fudged Rolls of 7 (v3.7; behind the screen his roll is a 20-damage wind-up a falling panel spoils), a
+  Plot Hook 4, Get Off My Table 4, wind-ups 33–36 and the phase-3 doom (75); one action and one wind-up a turn, two
   actions a turn in phase 3.
 - **Balance rows** (`js/data/balance.js`, `DD.Balance`; measured with the whole-campaign sims, `docs/notes/balance.md`).
   Each multiplies the content numbers on top of the others:
   - Act 1 (`act[1]`): regular fights ×1.15 HP / ×1.3 damage, elites ×1.05 HP / ×1.2 damage, bosses ×0.9 HP / ×1.35
     damage. Acts 2 and 3 have no act rows.
   - Single encounters (`encounters`): the Rat King ×0.9 HP, damage unchanged (balance audit, Nov 14: with act 1's boss
-    row he has 122 HP in a campaign; Grimble 144); Lich-tenstein ×1.3 HP / ×1.5 damage, Dr. Iris ×1.1 HP / ×1.45
+    row he has 162 HP in a campaign (v3.7: 200 content HP, was 150 → 122); Grimble 144); Lich-tenstein ×1.3 HP / ×1.5 damage, Dr. Iris ×1.1 HP / ×1.45
     damage, the Dungeon Master ×1.35 HP / ×1.6 damage (damage-heavy rows: at ×1 a campaign party won them 95-100%;
-    the Lich's row scales his notices, his Late Fees stay flat; finish run, Nov 14: his fees stop at 12 and his row
+    the Lich's row scales his notices and wind-ups, his Late Fees stay flat; finish run, Nov 14: his fees stop at 12 and his row
     went from ×1.25 to ×1.3 HP to keep him where he was; Dr. Iris went from ×1.2 to ×1.1 HP with her closing time
     moved from round 14 to round 10, so her fights stop being 13-round dodge-slogs at the same win rate).
   - Act 4 (V3, as landed after the balance audit, Nov 17; Svammiel re-fit by the conditional-healing pass, Nov 18):
@@ -511,16 +515,17 @@ SpriteSpec, and 3–6 barks per key. Requirements for every kit:
   Juice Box shared with a hurt friend when the foe was Bleeding). Every other hero heals on a condition that grows out
   of his or her own verbs, one source each, spread across delivery types: starting skills (Basanos' Transform, +2 per
   adjacent foe; Slate's Hold Still, at each turn end while he holds a foe; Marbles' Walking Stick Whack, when the push
-  slams into something; Kiri's Ethereal Step, out of melee; Corelos' Glyph of Warding, when a burst hits two foes;
+  slams into something; Kiri's Ethereal Step, out of melee; Corelos' Glyph of Warding, when a burst hits two foes or a boss;
   h19: Biz's Overclock, when he ends that turn next to the robot he overclocked), passives (Buga's applause when an
   ally kills; Betty's leftovers; Pebbles' Hot Dog, also next to a Burning foe; Hjalmar's pratfall laughs, with Canned
-  Laughter adding 4; Benedick's stuck foes, with the Snail Mucin Serum adding 3; h19: Rasma's afterglow, when a sword
-  strike spends his enchantment's last charge; Phat Gus's stress eating (the first Eat skill each turn with a foe next to
+  Laughter adding 4; Benedick's slime, each foe that enters it once a round (v3.7: not only the stuck ones), with the
+  Snail Mucin Serum adding 3; h19: Rasma's afterglow, when a sword
+  strike spends his enchantment's last charge; Phat Gus's stress eating (once a turn, an Eat skill with a foe next to
   him, never on an object hit), with the Winter Coat (Built In) adding 2; h21: Priscilla's Gold Star biscuit (her
-  sidequest done, once a fight: 4 + her level), with the Robe With a Biscuit Pocket adding 3; Master Dorkhai's Admin Fee
-  (once a round, when an ally finishes one of his jobs: 4), with the Moth-Eaten Guild Coat adding 2; h23: Deckard's Dread Dividend (once a round, when a foe he
+  sidequest done, once a fight: 6 + her level), with the Robe With a Biscuit Pocket adding 3; Master Dorkhai's Admin Fee
+  (once a round, when an ally finishes one of his jobs: 4), with the Moth-Eaten Guild Coat adding 3; h23: Deckard's Dread Dividend (once a round, when a foe he
   Frightened is defeated: 5; 7 with the Silk Waistcoat of Unlimited Confidence, which adds 2), and Rai'el's Marshmallow Break (once a
-  round, when a foe his fire set Burning dies: 3), with Marshmallow on a Stick adding 2; h25: Dave Prime's Bring It In (once a turn, on a turn both his Daves strike: 4; 6 with the Big Carton of Milk; self only); Marwyn's surge, +2
+  round, when a foe his fire set Burning dies or his orb's Scorch hits a foe: 3), with Marshmallow on a Stick adding 2; h25: Dave Prime's Bring It In (each Dave that strikes hugs him, once per Dave per turn: 3; 4 with the Big Carton of Milk; self only; v3.7: was 4 on a turn both struck); Marwyn's surge, +2
   per foe he Taunted; Josiah's samples from Poisoned deaths) and hero items (Zarathor's Loyalty Card, Syllamin's Jar of
   Tears). Pool skills and items add more of the same verbs (Stress Ball, Savage Bite, Five-Second Rule, Keg Stand,
   Leeches, the Bib, the Dog Bed). Each of h19's three, Priscilla, Deckard, Rai'el and Dave Prime heals only himself / herself (Biz never restores HP
@@ -551,11 +556,11 @@ Thinks fire looks better with sequins. Role: ranged fire, bling and wild magic. 
 - Combos: Hex and Bedazzle before an ally's big hit; Lasso foes into the Fireball; Burning foes feed Valdris and
   Pebbles. Every coin he throws (Throw Money At It, Gold Plating) is a coin his Drip Check no longer counts.
 - Hero item *Loyalty Card (Platinum Pending)* (common trinket): whenever he pays for one of his skills with gold, he
-  heals 3 HP (once per turn).
+  heals 4 HP (once per turn; v3.7 lift, was 3: item only, the strongest get little).
 
 ### Syllamin the Roastmaster General — Faerie Bard (he/him)
 Tiny, flying, foul-mouthed faerie (Syllamin is male) who **trash-talks** everything, lute in hand. Role: support,
-debuffs, crowd control. 20 HP (+3/level), move 5, init +4, flying.
+debuffs, crowd control. 22 HP (+3/level; v3.7 lift: was 20), move 5, init +4, flying.
 - Passive *Heckler*: his damaging skills Roast each foe they hit. At 3 Roasted the foe suffers *Emotional Damage*:
   the stacks clear, it is Stunned (elites and bosses: Weakened for 2 turns instead) and the party gains 6 Hype.
 - Basic *Your Mom Joke* (5 psychic, range 4). Starters: *Heckle* (psychic damage and Charm: on its next turn the foe
@@ -571,7 +576,7 @@ debuffs, crowd control. 20 HP (+3/level), move 5, init +4, flying.
 
 ### Professor Marbles the Forgetful Fist — Rabbitfolk Monk (he/him)
 Ancient, doddering rabbitfolk monk — forgetful, mumbling, naps mid-fight — and terrifyingly good at kung fu.
-Spectacles, walking cane, one floppy ear. Role: mobile melee skirmisher / control. 28 HP (+4/level), move 4, init +2,
+Spectacles, walking cane, one floppy ear. Role: mobile melee skirmisher / control. 31 HP (+4/level; v3.7 lift, was 28), move 4, init +2,
 `hop` (climbs 2 levels a step).
 - Passive *Absent-Minded Mastery*: at the start of each of his turns he suddenly remembers one random ready socketed
   skill: its first use that turn costs 0 AP.
@@ -589,9 +594,10 @@ Spectacles, walking cane, one floppy ear. Role: mobile melee skirmisher / contro
 Huge ginger barbarian with wild-magic outbursts who refers to himself as **MAGNIFICENT** — often in the third person,
 often in capitals. Enormous beard, furs, greataxe. Role: tank / bruiser / taunts. 35 HP (+5/level), move 3, init 0.
 - Passive *MAGNIFICENCE*: each of his skills that reaches a foe adds 1 MAGNIFICENCE. At 5, his next skill also unleashes
-  a **MAGNIFICENT SURGE** (random good wild magic, +10 party Hype, and he heals 8 HP, +2 for each foe he has Taunted,
-  max +6) and the meter resets.
-- Basic *Ginger Snap* (5, adjacent). Starters: *LOOK AT MARWYN!* (Taunt every foe within 2 and gain Block) and *YEET*
+  a **MAGNIFICENT SURGE** (random good wild magic, +10 party Hype, and he heals 10 HP, +2 for each foe he has Taunted,
+  max +6) and the meter resets. (v3.7 lift: the surge heal 8 -> 10.)
+- Basic *Ginger Snap* (5, adjacent). Starters: *LOOK AT MARWYN!* (Taunt every foe within 2 / 2 / 3 and gain 6 / 8 / 10
+  Block; v3.7 lift, was 4 / 6 / 8) and *YEET*
   (throw an adjacent friend or foe 3 tiles; on a crash it and what it hits take damage).
 - Pool: Glorious Cleave (the 3 tiles in front), Use Your Head (hit and Stun; costs him 2 HP), Hero Landing (leap,
   then Taunt the foes next to him), Gun Show (Root adjacent foes and gain Thorns), Ginger Rage (hits deal less to him;
@@ -637,8 +643,9 @@ re-summoned or not). Long coat, wide hat, smoke from the beak. Role: poison heal
 
 ### Sparrow the Hemogoblin — Goblin Blood Mage (she/her)
 Small, scrappy, edgy goblin who pays for her spells **in blood** — hers, ideally someone else's. Daggers, red runes on
-her skin. Role: high-risk bleed assassin. 22 HP (+3/level), move 5, init +3.
-- Passive *Blood Price*: her skills' HP costs are paid by an adjacent Bleeding foe instead of her, when there is one.
+her skin. Role: high-risk bleed assassin. 25 HP (+4/level; v3.7 lift: was 22, +3), move 5, init +3.
+- Passive *Blood Price*: her skills' HP costs are paid by a Bleeding foe within 2 tiles instead of her, when there is
+  one (v3.7 lift: was adjacent only; the Organ Donor Card still reaches 3).
 - Basic *Shiv Happens* (4 and Bleed 1, adjacent). Starters: *Hemo-Glob* (2 HP: a ranged hit and Bleed) and *Juice
   Box* (drain a foe within 3: more damage per Bleed on it, and she heals the damage dealt; if it was Bleeding, the most
   hurt ally within 2 of her, heroes first, also heals half of that, rounded up).
@@ -647,16 +654,17 @@ her skin. Role: high-risk bleed assassin. 22 HP (+3/level), move 5, init +3.
   Drive (heal an ally and Empower it), Vein Glory (dart in and gut a foe).
 - Signature *Crimson Tide*: costs half her current HP; every foe within 3 takes 16 damage and Bleeds 3.
 - Combos: Bleeding foes take damage every time they move or get pushed, so every shove in the party hurts more;
-  Blood Puppet drags foes into hazards and traps; a Bleeding foe next to her pays her bills.
+  Blood Puppet drags foes into hazards and traps; a Bleeding foe close to her pays her bills.
 
 ### Corelos the Undersigned — Human (Mostly) Runic Sorcerer (he/him)
 Sorcerer whose skin and staff glow with runes, with a terrible habit of **making dark bargains** — he signs anything.
-Role: rune traps and dark bargains. 24 HP (+4/level), move 4, init +1.
+Role: rune traps and dark bargains. 26 HP (+4/level; v3.7 lift: was 24), move 4, init +1.
 - Passive *Collateral Damage*: his bargains cost Debt, paid in HP at the start of his next turn. Every foe that dies
   before then pays off 4 of it.
 - Basic *Rune Bolt* (4; his runes on or next to the target burst). Starters: *Glyph of Warding* (a rune, max 3: when
-  a foe steps on it, foes on and next to it take damage; a burst that hits 2 or more foes is a class action that heals
-  him 3–4 HP by level, once per round) and *Dark Bargain* (0 AP: gain 2 AP, take Debt).
+  a foe steps on it, foes on and next to it take damage; a burst that hits a boss or 2 or more foes is a class action
+  that heals him 3–4 HP by level, once per round; v3.7 lift: suing a boss counts) and *Dark Bargain* (0 AP: gain 2 AP,
+  take Debt).
 - Pool: Runic Detonation (all his runes burst at once), You've Been Served (line pull), Restraining Order (push
   adjacent foes away), Cease & Desist (Stun), Sign Here, Please (Charm a non-boss; Debt), Soul Contract (Block for
   Debt), Infernal Lawyer (a flying imp lawyer: Billable Poke, and Objection! taunts; once per fight), Collect Debt
@@ -672,16 +680,23 @@ getting angry (noise, being touched, being healed "without consent", kids these 
 complaints ("Hmph." "No." "Get off my lawn."). Role: grappler / thrower / bruiser. 32 HP (+4/level), move 4, armor 1,
 init −2, `immovable` (pushes and pulls don't budge him).
 - Passive *Short Fuse*: he gains 1 Rage (max 5) whenever someone else hits him, heals him or gives him a buff status
-  (Block doesn't count). At 3+ Rage his runes flare: his skills deal +2 damage.
+  (Block doesn't count). At 3+ Rage his runes flare: his skills deal +2 damage and he takes 1 less damage from every
+  skill hit (v3.7 lift; attacks of opportunity and wind-ups included, Burn, Bleed and falls not).
 - Basic *Love Tap* (5, adjacent). Starters: *Hold Still* (grab an adjacent foe: it is Grappled until the end of his next
-  turn — it can't move and is dragged along when he walks — and he heals 4–5 HP at the end of each of his turns while he
-  holds it, except a turn he squeezes it with Stress Ball) and *Personal Space* (throw an adjacent foe or object; it and
-  what it hits take damage).
-- Pool: Hard Pass (lob a boulder over walls), Air Mail (throw an ally onto a safe tile; foes next to the landing take
-  damage), Putting My Foot Down (cone stomp and push), Get Off My Lawn (Taunt foes within 2 and gain Block), Rock
-  Bottom (slam an adjacent foe onto the tile behind him), Blow a Gasket (vent all his Rage around him), Get Over Here
-  (rune-chain pull), Stress Ball (squeeze the foe he is holding: damage, and he heals; his own heal never gives him
-  Rage).
+  turn — it can't move or attack and is dragged along when he walks; v3.7: every skill of its that deals damage or moves
+  it is refused, only an elite can still hit him, never anyone else; bosses (boss tier, or a squad the boss fight names)
+  are exempt from the lock (lead, Dec 8): held as in v3.6, they can't walk but still attack — and he heals 5–6 HP (v3.7
+  lift: was 4–5) at the end of each of his turns while he holds it, except a turn he squeezes it with Stress Ball) and
+  *Personal Space*
+  (throw an adjacent foe or object, the one he holds first, onto any tile in sight up to 3–4 tiles away (v3.7 free aim:
+  over units and low clutter); it and what it lands on take damage — a foe there takes it too and the thrown one drops
+  on the nearest free tile, a barrel goes off, a pit swallows, a hazard burns).
+- Pool: Hard Pass (lob a boulder over walls), Air Mail (throw an ally onto any safe empty tile in sight; foes next to the
+  landing take damage), Putting My Foot Down (cone stomp and push), Get Off My Lawn (Taunt foes within 2 and gain
+  Block), Rock Bottom (slam an adjacent foe, the one he holds first, onto any tile next to him — aimed at that foe,
+  behind him, if there's room — it and what it lands on take damage), Blow a Gasket (vent all his Rage around him), Get
+  Over Here (rune-chain pull, still a straight line), Stress Ball (squeeze the foe he is holding: damage, and he heals;
+  his own heal never gives him Rage).
 - Signature *Tectonic Tantrum*: every foe within 2 takes 15 damage and is knocked 2 tiles away; then his Rage maxes out.
 - Combos: throws and slams into pits, lava and allies' traps; Air Mail drops a melee ally into the fight; the party's
   heals and buffs feed his Rage (he hates it); grab, then squeeze, drag or throw it on his next turn.
@@ -693,7 +708,7 @@ buttered toast with tiny arms and legs, a mayor's sash, chain of office, top hat
 politician: shameless, greedy, smiling for the cameras, taking credit for everything. Role: support, manipulator,
 loot. 24 HP (+4/level), move 4, init 0.
 - Passive *Skimming Off the Top*: whenever an ally (or a foe he bribed) defeats an enemy while Buga stands, he takes
-  the credit: +2 gold, and the applause heals him 2 HP.
+  the credit: +2 gold, and the applause heals him 3 HP (v3.7 lift, was 2).
 - Basic *Campaign Pamphlet* (4, range 4). Starters: *Delegate* (point at a foe: the best-placed ally makes a free basic
   attack on it) and *Loitering Fine* (a hit that pockets gold).
 - Pool: Campaign Promise (an ally gains AP on its next turn), Human Shield (swap places with an ally; it gains Block),
@@ -709,8 +724,8 @@ loot. 24 HP (+4/level), move 4, init 0.
 ### Kiri the Half-There — Half-Elf Ranger (she/her)
 User's brief: *Kiri (female) half-elven ranger. Can send her arrows into the ethereal plane and move ethereally.*
 Dry, competent, slightly spooky ranger whose arrows (and occasionally she herself) slip into the ethereal plane; tired
-of being asked whether she's "the elf or the human one". Role: ranged precision and ethereal mobility. 24 HP
-(+4/level), move 4, init +3.
+of being asked whether she's "the elf or the human one". Role: ranged precision and ethereal mobility. 26 HP
+(+4/level; v3.7 lift, was 24), move 4, init +3.
 - Passive *Between Worlds*: her own skills ignore line of sight — walls, pillars, trees and smoke don't stop her.
 - Basic *Ghost Arrow* (5, range 5). Starters: *Phase Shot* (every foe in a straight 5-tile line, through walls and
   units) and *Ethereal Step* (teleport up to 3 tiles in a straight line, through walls and units; if a foe was next
@@ -746,9 +761,11 @@ eats anything (the loot, the map, the DM's notes). Role: frontline charger, knoc
 User's brief: *Basanos, human who can transform into a werewolf.* An apologetic, scruffy monster-hunter who IS the
 monster once things get bad ("I'm not a dog." "Sorry about the sheep."). Role: melee in both forms (user: "in melee
 form should be a melee fighter") — as a man a disciplined swordsman, as a werewolf a savage, fast skirmisher. His
-skills are tagged human or wolf; the other form's skills are greyed out. 28 HP (+4/level), move 4, init +2.
-- Passive *Hair Trigger*: when damage leaves him below half HP, he turns into the werewolf for free (+2 move, the Claw
-  basic attack, wolf skills). Sorry in advance.
+skills are tagged human or wolf; the other form's skills are greyed out. 30 HP (+4/level; v3.7 lift: was 28), move 4,
+init +2. The werewolf's hide (v3.7 lift): in wolf form every skill hit on him deals 1 less (attacks of opportunity and
+wind-ups included; Burn, Bleed and falls not).
+- Passive *Hair Trigger*: when damage leaves him below half HP, he turns into the werewolf for free (+2 move, 1 less
+  damage from every skill hit, the Claw basic attack, wolf skills). Sorry in advance.
 - Basic *Silvered Sword* (5, adjacent) as a man, *Claw* (4–5 and Bleed 1–2, by his Transform level) as the wolf.
   Starters: *Transform* (1 AP: switch forms; his first Transform each turn heals him 2–4 HP, by level, +2 per adjacent
   foe, max +4 — Hair Trigger and Blood Moon never heal) and *Shoulder Check* (human: hit and push).
@@ -765,8 +782,8 @@ skills are tagged human or wolf; the other form's skills are greyed out. 28 HP (
 ### Valdris the Well-Conditioned — Human Forge Cleric (he/him)
 User's brief: *Valdris (male), a human forge cleric with long blonde hair. Focuses on forging weapons and armour.*
 A devout smith-priest of the forge god who tempers steel with prayer and is very, very protective of his long, golden,
-somehow soot-free hair ("Mind the hair."). Role: forge support / frontline buffer. 28 HP (+4/level), move 3, armor 1,
-init 0.
+somehow soot-free hair ("Mind the hair."). Role: forge support / frontline buffer. 31 HP (+4/level; v3.7 lift: was
+28), move 3, armor 1, init 0.
 - Passive *Strike While the Iron's Hot*: Valdris deals +3 damage to Burning foes, attacks of opportunity included.
 - Basic *Percussive Maintenance* (5, adjacent). Starters: *Flame-Forged Edge* (an ally's, or his own, next damaging
   skill sets each foe it hits Burning) and *Forge Armor* (Block for him or an ally; if its Block soaked a foe's hit,
@@ -783,10 +800,10 @@ init 0.
 
 ### Hjalmar the Menace — Monkey Trickster (he/him)
 User's brief: *Hjalmar (male), a monkey. Very mischievous, focuses on comedic traps.* A small, gleeful menace of a monkey
-who steals hats, rigs everything and laughs at his own pranks. Role: trapper and trickster. 22 HP (+3/level), move 5,
-init +4, `hop` (climbs everything).
+who steals hats, rigs everything and laughs at his own pranks. Role: trapper and trickster. 26 HP (+4/level; v3.7 lift,
+was 22 +3/level), move 5, init +4, `hop` (climbs everything).
 - Passive *Monkey Business*: every time a foe springs one of his traps, the party gains 5 Hype and he laughs so hard
-  he heals 5 HP. The crowd loves a pratfall.
+  he heals 7 HP (v3.7 lift, was 5). The crowd loves a pratfall.
 - Basic *Coconut Toss* (4, range 4). Starters: *Banana Peel* (the first foe to step on it slips: it can't act until the
   end of its turn) and *Bear Trap* (damage and Root).
 - Traps, one verb each, set within 3 (the first foe to step on one springs it): Whoopee Cushion (Taunted by Hjalmar),
@@ -796,7 +813,7 @@ init +4, `hop` (climbs everything).
 - Signature *Prank War*: every foe within 2 of a tile within 5 takes 8 damage and slips.
 - Combos: allies' pushes and pulls (and his own Bait and Switch) put foes on his traps; trapped, Rooted foes feed
   Betty's Kick 'Em. Traps lie on the floor, so flyers float over them.
-- Hero item *Canned Laughter* (rare trinket): whenever a foe springs one of his traps, he heals 4 HP more (9 in all).
+- Hero item *Canned Laughter* (rare trinket): whenever a foe springs one of his traps, he heals 4 HP more (11 in all).
 - Sprite: small monkey (brown fur, pale face and belly, long curly tail), a tiny fez or vest, a huge grin, a sack of
   props.
 
@@ -807,7 +824,8 @@ fire control. 26 HP (+4/level), move 5, init +3; fire can't hurt him (fire resis
 - Passive *Hot Dog*: Pebbles is made of fire: fire damage and Burn can't hurt him, and ending his turn on fire, on lava
   or next to a Burning foe heals him 3 HP.
 - Basic *Spicy Nibble* (4 and Burn 1, adjacent). Starters: *Hot Zoomies* (dash up to 4 tiles, leaving fire on every
-  tile he leaves, except under allies) and *Fetch Quest* (a fire hit that pulls the foe toward him).
+  tile his paws touch — v3.7: the tile he stops on too, with This Is Fine's guard (not on ice), so Hot Dog pays there —
+  except under allies) and *Fetch Quest* (a fire hit that pulls the foe toward him).
 - Pool: Chew Toy (hit and Root), Big Wag (adjacent foes take fire damage and are pushed), Bork! (Taunt foes within 2),
   Emotional Support Dog (an adjacent ally heals and is Inspired), This Is Fine (sets the floor around him on fire),
   Bark-B-Q (fire damage to every Burning foe within 3), Puppy Eyes (Charm a non-boss).
@@ -825,9 +843,12 @@ User's brief: *Benedick - a snail, who can transform into a "dragonsnail".* A co
 margins of old manuscripts, where the snail always beats the knight: a tiny bucket helm with holes for his eyestalks, a
 lance strapped to his shell. He always gets there. He fears salt and anyone who says "garlic butter". Give him a turn
 in his shell and he comes out of it (way out) as a fire-breathing, flying, very pompous DRAGONSNAIL who still wants
-lettuce. Role: slow shell tank; a flying fire-breather in bursts. 28 HP (+4/level), move 2, armor 2, init −2.
+lettuce. Role: slow shell tank; a flying fire-breather in bursts. 30 HP (+4/level; v3.7 lift, was 28), move 2, armor 2,
+init −2.
 - Passive *A Sticky Situation*: at the end of his turn the tiles he crawled off become Snail Slime (3 rounds); grounded
-  foes, bosses aside, that walk onto it stop there, and each one that does heals him 5 HP.
+  foes, bosses and spiders aside, that walk onto it stop there. Each grounded foe that enters it (walked, pushed,
+  pulled or swapped in; bosses and spiders too) heals him 5 HP, once per foe per round (v3.7 lift: v3.6 healed only on
+  a stop).
 - Basic *Fourteen Thousand Teeth* (5, adjacent; 10 against a plant) as a snail, *Slow Burn* (4-6 fire + Burn 1, range 3,
   by his shell's level) as the Dragonsnail. Starters: *Coming Out of My Shell* (spend all AP: half damage until his next
   turn, then the Dragonsnail for 2 turns: flying, +3 move, Slow Burn; III bursts out for 6 fire) and *Slime Line* (hit
@@ -837,8 +858,9 @@ lettuce. Role: slow shell tank; a flying fire-breather in bursts. 28 HP (+4/leve
   next turn). Dragonsnail only: Morning Breath (fire cone and Weak), Wing It (push every adjacent foe), Riddle Me This
   (ranged Stun).
 - Signature *The Inevitable*: he appears next to any foe on the battlefield: 18 damage and Stunned.
-- Sustain (D9 and Nov 18): each foe stuck in his slime heals him 5 (his passive); his hero item *Snail Mucin Serum*
-  adds 3 more (8 in all); the transform never heals.
+- Sustain (D9, Nov 18 and the v3.7 lift): each foe that enters his slime heals him 5, once per foe per round (his
+  passive; a party shove, pull or swap into it counts, and its preview shows the heal); his hero item *Snail Mucin
+  Serum* adds 3 more (8 in all); the transform never heals.
 - Combos: I'll Wait drags a foe across his slime (it stops short and loses the attack); Slime Line pulls into cleaves and
   traps; Snail Mail on Rooted, Stunned, Grappled or stuck foes; Slow Burn feeds Valdris and Bark-B-Q; Wing It shoves
   into pits, lava and traps; Riddle Me This sets up Betty's Kick 'Em.
@@ -852,11 +874,13 @@ User's brief: *Rasma, a monocle-wearing monotaur who speaks in formal, polite en
 his sword with magical effects to deal damage).* A seven-foot minotaur with a gold monocle (one lens: hence, he insists,
 a monotaur), a cravat, a mustard waistcoat under a claret tailcoat and the finest manners in the dungeon. He apologises
 for every strike, lets everyone else go first and fights with a sword in one hand and a bone-china teacup in the other;
-he has never spilled a drop. Role: melee spellsword; enchant, then strike. 32 HP (+4/level), move 4, init −1.
+he has never spilled a drop. Role: melee spellsword; enchant, then strike. 32 HP (+4/level), move 4, armor 1 (v3.7: 0 →
+1), init −1.
 - Passive *Enchanté*: his sword holds one enchantment at a time; each sword strike that hits a foe (attacks of
   opportunity and ripostes too) uses one of its charges; the strike that uses the last heals him 5 HP.
 - Basic *Pardon Me* (5, adjacent). Starters: *The Cold Shoulder* (a frost enchantment, 3 charges: +3-4 and Slow; Wet
-  foes freeze) and *With All Due Respect* (9-13, adjacent).
+  foes freeze) and *With All Due Respect* (9-13, a foe within 2: v3.7's lunge steps 1 tile in first when needed, a
+  skill dash, so no attack of opportunity).
 - Pool: Positively Shocking (a lightning enchantment: +3-4, +50% against Wet foes, each strike arcs 2-4 to another foe),
   Most Disarming (a charm enchantment: +3-4 and Weak), Sweeping Bow (every adjacent foe), Sending My Regards (a sword
   strike at range 4), Do Keep the Change (a strike that cashes in every charge left), Touché (until his next turn the
@@ -879,8 +903,8 @@ User's brief: *Biz, a lizard-man artificer who relies on his mechanical summons,
 spider) to fight for him.* A cheerful lizardfolk tinkerer who does not fight: he has people for that, robot people.
 Hjalmarino is a mechanical cymbal monkey in a teal knockoff fez (Hjalmar calls it a knockoff; Biz calls it an homage);
 Spooder is a small blue-steel spider-bot with two big googly eyes and a toy blaster. Biz overclocks them, tapes them up,
-blows them up and reboots them, then basks on their hot engines. Role: robot commander who hides behind his bots. 22 HP
-(+3/level), move 4, init −1, complexity 3.
+blows them up and reboots them, then basks on their hot engines. Role: robot commander who hides behind his bots. 24 HP
+(+3/level; v3.7 lift: was 22), move 4, init −1, complexity 3.
 - Passive *Batteries Included*: he starts each fight with Hjalmarino and Spooder, who act on his turn with their own AP.
   A scrapped one leaves a Scrap Heap and reboots there at the start of his third turn after, with a third of its HP, and
   sits that turn out, booting up (no actions; Overclock can't target a robot that came back this turn).
@@ -917,9 +941,9 @@ the deep woods, which he mostly uses to get snacks. Acorns fall into his cheeks 
 he eats lets the woods whisper, bite and stare through him. He has standards (acorns, not chairs) and does not share
 (usually). Role: eldritch control that runs on acorns. 30 HP (+4/level), move 4, init +2.
 - Passive *The Woods Provide*: an acorn falls into his cheeks at the start of each of his turns (they hold 3; he starts
-  each fight with 1; a full cheek makes it bonk off). Skills that say "Eat" eat them. Stress eating: the first time each
-  turn a foe is next to him after he eats, he heals 3 HP (at full HP that first time heals nothing; an eater aimed at an
-  object still eats, and nothing rides on it).
+  each fight with 1; a full cheek makes it bonk off). Skills that say "Eat" eat them. Stress eating: once per turn, if a
+  foe is next to him after he eats, he heals 4 HP (v3.7 lift, was 3; a meal at full HP heals nothing and leaves the
+  turn's heal unused; an eater aimed at an object still eats, and nothing rides on it).
 - Basic *Incisor Decision* (5, adjacent; 7 against a Confused foe). Starters: *Don't Listen to the Trees* (eat 1: foes
   within 2 take 4 psychic damage and are Confused) and *Root Canal* (eat 1: roots hit a foe within 4, no sight needed:
   5 damage and Weakened).
@@ -930,7 +954,7 @@ he eats lets the woods whisper, bite and stare through him. He has standards (ac
   +1 AP).
 - Signature *The Acorn That Should Not Be*: a colossal acorn with too many eyes lands within 5: 16 damage to every foe
   within 2 of it, Confused; then his cheeks fill up.
-- Sustain (D9 and Nov 18): stress eating (his passive); his hero item *Winter Coat (Built In)* adds 2 (5 in all). Never
+- Sustain (D9 and Nov 18): stress eating (his passive); his hero item *Winter Coat (Built In)* adds 2 (6 in all). Never
   on a kill, an object or a death (Betty's), never on leaving melee (Kiri's), never a button, never a threshold.
 - Combos: Confused crowds swing at each other after a pull-in (Mosh Pit, Center of Attention); the Hollow's Root sets up
   Kick 'Em; Too Many Eyes Marks a crowd for the party's area hits; Root Canal Weakens the brute before it swings; Fine,
@@ -953,7 +977,8 @@ and errand runner. 24 HP (+4/level), move 4, init +2.
   samples, a souvenir off the boss, an acorn from Phat Gus). Wanted specimens appear where qualifying foes die, objects
   break or her master marked the floor; she bags them on or next to her (within 2 when the party wins), or by defeating
   the foe herself; goblins leave their lunchbox. Done: a *Gold Star* (+1 AP now and at the start of each of her later
-  turns, for the rest of the fight) and she heals 4 + her level. Failed: "See me." Nothing else.
+  turns, for the rest of the fight) and she heals 6 + her level (v3.7 lift: was 4 + her level). Failed: "See me."
+  Nothing else.
 - Basic *Magic Missile (Singular)* (5, within 4). Starters: *Mage Hand-Me-Down* (1 AP, no cooldown, no sight: fetch the
   wanted specimens on or next to a tile within 5 and flick a foe there for 3) and *Ray of Frost (Mild Chill)* (7 frost
   within 5 and Slowed; a Wet foe freezes).
@@ -993,7 +1018,7 @@ master. Role: quest-giver support who still swings. 32 HP (+4/level), move 4, ar
 - Signature *PAYDAY!*: every ally hero earns a Guild Seal, and so does he.
 - Combos: a bounty focuses the party (and can be Priscilla's specimen); Phat Gus's Haste on a job holder; Valdris' Forge
   Weapon stacks with seals; Encore! lets him post again; Escort Mission on himself plus Old Habits standing still.
-- Hero items: The Grandfather Clause (seals go to 4: Employee of the Month), Moth-Eaten Guild Coat (the fee heals 2 more),
+- Hero items: The Grandfather Clause (seals go to 4: Employee of the Month), Moth-Eaten Guild Coat (the fee heals 3 more, 7 in all; v3.7 lift: was 2),
   The Good Pen (his first job each fight is free).
 - Sprite: a stocky, grizzled grey-haired human in a sealing-wax red guild coat with a brass badge, an old sword, his
   ledger and a little notice board strapped to his back.
@@ -1006,8 +1031,8 @@ beguiling.* The doubt is barks and logs only: he never betrays (no friendly fire
 His pact is fey (words: deal, terms, favour, gift, glamour), never infernal; his patron has no name and no pronoun.
 Extremely sinister and extremely polite, and it is never clear whose side he is on (he is on yours). Sweet Nothings charms, Fair
 Trade swaps places with a foe and Confuses it, Wicked Glamour Dazzles, Fairy Lights, Darling Marks a circle, Make an Example
-punishes the Frightened. **Drop the Smile** puts him in Dread form for two turns: +2 damage with every skill hit, 1 less damage from
-every skill hit, and every foe his skills damage (Courtesy Bolt included; the user, Dec 2) is Frightened; a Frightened foe FLEES on its turn
+punishes the Frightened. **Drop the Smile** puts him in Dread form for two turns: +2 damage with every skill hit, 2 less damage from
+every skill hit (v3.7 lift: was 1 less), and every foe his skills damage (Courtesy Bolt included; the user, Dec 2) is Frightened; a Frightened foe FLEES on its turn
 (the user's "Flee", Dec 2: its full move away from him over safe ground, then no further walking) and never attacks him that turn (it aims nothing at him: no attack, skill or status; Dec 4); its other
 hits on him deal half. Dread Dividend heals him 5 once a round when a foe he Frightened is defeated. No Strings Attached costs him
 HP to give an ally Empowered. Entirely Without Malice (Hype): the form, then 8 to every foe within 4, all Frightened.
@@ -1019,7 +1044,7 @@ with the straight apostrophe (U+0027) everywhere. User's brief: *a male elven wi
 ranged fire spells, including a flaming orb, an AoE damage orb he can move around; in the same party as Pebbles they
 have lots of interactions (but no gameplay bonus).*
 *An elf who has watched forests burn and grow back for centuries and calls fire gardening. Pebbles's master; the dog disputes the wording.*
-**Role** ranged fire · steers a flaming orb · wildfire. **Stats** 24 HP (+4), AP 3, move 4, armor 0, init 0. **Basic** Strike a Match (3 fire + Burn 1, range 4). **Start** Flaming Orb, Flaming Stick. **Pool** Flaming Orb, Flaming Stick, Wildfire, Flashover, Fan the Flames, Backdraft, Cinder Step, Hot Potato, Heat Haze. **Signature** Nature's Reset Button (10 fire + Burn 2 to every foe within 3 of the orb, the ground burns as Wildfire, plain ground only). **Passive** Controlled Burn (a foe he set Burning dies while still Burning: the fire jumps, foes next to it Burn 2) with **Marshmallow Break** (his one conditional heal: 3 HP once a round, self only). **The orb**: a flying summon (10 / 12 / 14 HP) that rides his turn with 2 AP of its own, moves 3, never provokes, is fire-proof, and Scorches every foe beside it (5 / 6 / 6 + Burn 1) once a turn; it burns out at the end of the third of his turns after the one it is conjured on (the user, Dec 2: a lifetime; the status Short Wick shows the turns left), and can be destroyed sooner; one at a time; foes only are ever hurt, and a foe his Backdraft pushes into an object never breaks it (no brazier splashes real fire on an ally). **Pebbles**: when both are in the party they talk to each other (barks and a log, no numbers). **Sustain**: Rai'el: Marshmallow Break 3 (5 with Marshmallow on a Stick), self only; the healers of others stay Ellaria, Josiah, Valdris. **Items** The Eternal Pilot Light (+10% damage; the first destroyed orb of a fight refunds Flaming Orb's cooldown; an orb that burns out is not destroyed), Flame-Retardant Robe (Allegedly), Marshmallow on a Stick. Scorch once a turn (no cooldown, a gate); Flaming Orb cooldown 3 / 3 / 2 (ready again about when the orb burns out). Dec 2 tune (lead decisions R1-R3): Scorch 3 / 4 / 4 -> 5 / 6 / 6, the orb 8 / 10 / 12 -> 10 / 12 / 14 HP, Strike a Match 4 -> 3, the orb's lifetime, AutoPlay terms; the numbers in docs/notes/hero-rael.md "Tune (Dec 2)".
+**Role** ranged fire · steers a flaming orb · wildfire. **Stats** 26 HP (+4; v3.7 lift: was 24), AP 3, move 4, armor 0, init 0. **Basic** Strike a Match (3 fire + Burn 1, range 4). **Start** Flaming Orb, Flaming Stick. **Pool** Flaming Orb, Flaming Stick, Wildfire, Flashover, Fan the Flames, Backdraft, Cinder Step, Hot Potato, Heat Haze. **Signature** Nature's Reset Button (10 fire + Burn 2 to every foe within 3 of the orb, the ground burns as Wildfire, plain ground only). **Passive** Controlled Burn (a foe he set Burning dies while still Burning: the fire jumps, foes next to it Burn 2) with **Marshmallow Break** (his one conditional heal: 3 HP once a round, self only; v3.7 lift: a Scorch of his orb that hits a foe toasts one too, under the same once-a-round gate). **The orb**: a flying summon (10 / 12 / 14 HP) that rides his turn with 2 AP of its own, moves 3, never provokes, is fire-proof, and Scorches every foe beside it (5 / 6 / 6 + Burn 1) once a turn; it burns out at the end of the third of his turns after the one it is conjured on (the user, Dec 2: a lifetime; the status Short Wick shows the turns left), and can be destroyed sooner; one at a time; foes only are ever hurt, and a foe his Backdraft pushes into an object never breaks it (no brazier splashes real fire on an ally). **Pebbles**: when both are in the party they talk to each other (barks and a log, no numbers). **Sustain**: Rai'el: Marshmallow Break 3 (5 with Marshmallow on a Stick), self only; the healers of others stay Ellaria, Josiah, Valdris. **Items** The Eternal Pilot Light (+10% damage; the first destroyed orb of a fight refunds Flaming Orb's cooldown; an orb that burns out is not destroyed), Flame-Retardant Robe (Allegedly), Marshmallow on a Stick. Scorch once a turn (no cooldown, a gate); Flaming Orb cooldown 3 / 3 / 2 (ready again about when the orb burns out). Dec 2 tune (lead decisions R1-R3): Scorch 3 / 4 / 4 -> 5 / 6 / 6, the orb 8 / 10 / 12 -> 10 / 12 / 14 HP, Strike a Match 4 -> 3, the orb's lifetime, AutoPlay terms; the numbers in docs/notes/hero-rael.md "Tune (Dec 2)".
 **Pebbles** pair lines live in his file only: `DD.Rael.PEB` (9 moments, 35 exchanges), played with both active, never in a sim, no number reads the other.
 
 ### Dave Prime the Original - Skeleton Fighter (he/him)
@@ -1027,7 +1052,7 @@ h25, the 25th hero (the user, Dec 4; normative spec `.tmp/h25/addendum-daveprime
 *A skeleton who is delighted to be here, and "here" in general. Swings a sword, hides behind a smiley-faced shield, and calls in his fellow Daves for one hit each.*
 
 **Role** sword & shield · calls in the Daves.
-**Stats** 32 HP (+4), AP 3, move 4, armor 0, init +1.
+**Stats** 32 HP (+4), AP 3, move 4, armor 1 (v3.7 lift, was 0: the smiley-face shield), init +1.
 **Basic** Up Top! (5, then gain 2 Block).
 **Start** Davimoto, Draw!, Stepdave, No!.
 **Pool** Davimoto, Draw!, Stepdave, No!, Huddle Up!, Shield Boop, Heads Up!, Big Friendly Swing, You Got This!, Dave Group Chat, Pull Yourself Together.
@@ -1038,12 +1063,12 @@ h25, the 25th hero (the user, Dec 4; normative spec `.tmp/h25/addendum-daveprime
 - Each Dave strikes once and vanishes inside the skill. A Dave's hit is Dave Prime's own.
 
 **Signature** Davalanche! (every foe within 2: 10 ignoring Block and armor, then Vulnerable 1 turn).
-**Passive** Proud of My Daves: each Dave arrival makes him Beaming, so his next sword, shield or skull attack deals +2 per Beaming (max 2). **Bring It In** is his one conditional heal: 4 HP on a turn both Daves strike, self only.
+**Passive** Proud of My Daves: each Dave arrival makes him Beaming, so his next sword, shield or skull attack deals +2 per Beaming (max 2). **Bring It In** is his one conditional heal: each Dave that strikes hugs him on the way out for 3 HP, once per Dave per turn (6 on a turn both strike), self only (v3.7 lift: v3.6 healed 4, only on a turn both struck).
 **The shield**: 2 Block on every Up Top!, plus Huddle Up! (he and allies within 1 / 2 / 2 take half damage from single-target hits by foes not next to them, until the start of his next turn or his down; III also gives him 3 Block).
 **No friendly fire**: no skill of his hits an ally at any level. Shield Boop pushes only the foe it hits; a foe pushed
 into an ally stops there with the generic push bump on both (the push rule for every pusher, not a hit of his; the sim
 counts it apart as `boopBump`).
-**Sustain**: Bring It In 4 (6 with the Big Carton of Milk), self only. The healers of others stay Ellaria, Josiah and Valdris.
+**Sustain**: Bring It In 3 a Dave, 6 a double turn (4 / 8 with the Big Carton of Milk), self only. The healers of others stay Ellaria, Josiah and Valdris.
 **6.1 overlaps**: the "Dave Prime (h25)" bullet of 6.1 below (the addendum's section 10). **Reserved names**: the h25
 sentence of this section's reserved names (the addendum's section 11).
 
@@ -1215,8 +1240,8 @@ upsides with hilarious, mechanically real downsides.
 ## 8. Enemies
 Design rules: every enemy has a **readable gimmick** shown in its tooltip/inspect panel and visible in how it
 behaves; 1–3 skills; an AI style; an initiative modifier; a strong silhouette (SpriteSpec); 2–4 barks per key; a
-codex `desc` joke. v2: enemies act on their initiative turn without telegraphs (only bosses and a few elites wind up
-their biggest attacks: "Elite wind-ups" below).
+codex `desc` joke. v2: enemies act on their initiative turn without telegraphs (only bosses and a few other enemies wind
+up their biggest attacks: "Elite wind-ups" below).
 Each act ships ~8 normal/minion enemies + 3 elites + 8–12 encounters (normal + elite) using its themes.
 - **Targeting (v2, user request: "mobs seem to prioritize the lowest health hero irrespective of range, and melee
   characters feel very weak")**: enemies attack what they can actually **reach this turn** (walk cost, line of sight,
@@ -1231,25 +1256,54 @@ Each act ships ~8 normal/minion enemies + 3 elites + 8–12 encounters (normal +
   **Cellar Spider** (act 1), the **Will-o'-the-Wisp** and the **Gargoyle** (act 2), the **Imp Influencer** (act 3).
   Everyone else sticks to whoever is next to them or keeps its distance.
 - **Elite wind-ups**: each elite announces at most one signature move (⏳, lands at the start of its next turn, a stun
-  interrupts it): the Mimic's **Lid Slam** (act 1's only one), Mama Owlbear's **Earth-Shaking Stomp** (act 2's only
-  one), the Young Red Dragon's **Hoard Breath**, the Death Knight's **Villain Monologue** (silence or 20+ damage also
-  stop it) and the Pit Fiend's **Hostile Audit** (act 3). Everything else happens at once.
+  interrupts it): the Mimic's **Lid Slam** (act 1's only one), Mama Owlbear's **Earth-Shaking Stomp** and (v3.7) Flesh
+  Golem Gary's **Gary Throw** (act 2; v3.7 also makes the Will-o'-the-Wisp's **Swamp Gas Zap** a wind-up, act 2's
+  one normal enemy that winds up), the Young Red Dragon's **Hoard Breath**, the Death Knight's **Villain Monologue** (silence or 20+ damage also
+  stop it) and the Pit Fiend's **Hostile Audit** (act 3; v3.7 also makes three act-3 normal enemies wind up: the Floating
+  Eyeball Intern's **Unpaid Overtime Beam**, the Natural 1 Golem's **Throw the Bones** and the Minotaur Middle Manager's
+  **Bull Market**). Everything else happens at once.
 - **Act 1**: Dire-ish Rat (packs, Bleed), Goblin Grunt (a spear that reaches 2 tiles), Goblin Slingshot Kid (line
   shot), Kobold Union Rep (Strike Action!: allies Inspired), Sewer Slime (splits on death), Spore Bro (walks up and
   explodes into poison), Cellar Spider (webs and Root; the diver), Bandit Bard Critic ("Bad Review": Weak). Elites:
   Mimic (Disappointed) (Gold Digger swallows party gold; the Lid Slam), Bugbear Bouncer (throws heroes), Gelatinous
   Cube (engulfs).
+  *v3.7 Fair Fights (move or shoot, plan §2.0-2.1)*: act 1 reaches at most 5 tiles. Rock Toss is 4 tiles in line of
+  sight; Bar Stool Toss and Spit Out Previous Adventurer need line of sight; all three go off only from where the
+  thrower stands (never after a walk). Bad Review and Strongly Worded Memo reach 5 (were 6); the Slingshot is a 5-tile line.
 - **Act 2**: Skeleton Intern (reassembles unless finished properly), Zombie (Unpaid) (yanks a hero in and Roots it),
   Cultist of the Forbidden Brunch (heals with mimosas, serves Hollandaise Horrors), Will-o'-the-Wisp (blinks, chain
   lightning; a diver), Owlbear Cub (charge), Banshee (Wants to Speak to the Manager) (cone Stun), Gargoyle (dives from
   its perch, then Stone Form; a diver), Pixie Swarm (Fairy Dust-Up: Dazzle; single-target hits deal half). Elites:
   Mama Owlbear (leaps and mauls; the Stomp), Necromancer TA (raises dead, bone walls), Flesh Golem Gary (lightning heals
   him; throws; Tesla Coils).
+  *v3.7 Fair Fights (move or shoot, plan §2.0-2.1)*: act 2's at-once shots reach at most 4 tiles (the TA's Red Pen of
+  Doom 5; the gargoyle's dive and Mama's pounce are 5-tile leaps from where they stand).
+  Coffee Run (3 tiles, cooldown 2), Fairy Dust-Up, One-Star Review, Scalding Latte (4) and Red Pen of Doom (5) go off
+  only from where the unit stands, in line of sight (Arc Discharge needs line of sight too). The wisp's Swamp Gas Zap
+  (4, in line of sight) and the Gary Throw (2-6 tiles, sight not needed) are wind-ups: their tiles glow a turn ahead. Two melee kinds replace a shooter in five normal fights (Unpaid Internship, Don't
+  Follow the Lights, Graveyard Shift, The Last Coffee, Bottomless Brunch): the **Tenured Mummy** (slow and armored;
+  Required Reading slams the 2 tiles in front, Tied Up in Committee Roots a hero up to 2 tiles away; can't be fired,
+  fire disagrees) and the **Hall Monitor Skeleton** (lines up on a hero, then No Running in the Halls!: a 3-tile
+  charge from where it stands, 8 damage and Slowed).
 - **Act 3**: Imp Influencer (blinks, livestreams; the diver), Hell Hound (fire breath, Lap Dog leap, Ankle Biter),
   Mind Flayer Life Coach (charm, psychic cone), Floating Eyeball Intern (piercing beam, then passes out), Rules Lawyer
   (Devil, Esq.) (OVERRULED!: every buff gone and Silenced; Motion to Dismiss shoves), Natural 1 Golem (d20 attacks),
   Kobold Dragonshield (Shield Wall), Succubus Dating Coach, Skeletal Backup Dancer. Elites: Young Red Dragon (Hoarder:
   guards its Hoard Piles), Death Knight (Very Dramatic), Pit Fiend Accountant (Infernal Debt).
+  *v3.7 Fair Fights (move or shoot, plan §2.0-2.1)*: act 3's at-once shots reach at most 6 tiles, in line of sight
+  (the Pit Fiend's Itemized Invoice 6, was 8). The Eyeball Intern's Piercing Stare (5), the succubus's Terrible Pickup
+  Line (4, was 6) and the imp's Go Live! (4, was 6) go off only from where the unit stands: an imp that blinks can't go
+  live that turn; its Hot Take is now point-blank ("in your DMs", 1 tile: it blinks in to deliver it; no attack of
+  opportunity). Unsolicited
+  Life Advice (5), OVERRULED! (6), the Death Knight's Come Hither, Darling (2-6; the pull stays) and the Invoice need
+  line of sight. The eyeball's
+  Unpaid Overtime Beam (an 8-tile line) and the golem's Throw the Bones (up to 7, lobbed over walls) are wind-ups: their
+  tiles glow a turn ahead. Two new normal kinds: the **Bearded Devil from HR** (a reach-2 brute: Exit Interview sweeps
+  the 2 tiles in front for 8 + Bleed 2; Can I See You in My Office? hooks a hero 2-3 tiles away and pulls 1, from where
+  he stands) and the **Minotaur Middle Manager** (Let's Touch Base, 9; Bull Market: a wind-up 4-tile lane, then he
+  charges the first unit on it, 12 + pushed 2, and is winded that turn; moved off his tile, Rooted or held, he calls it
+  off). Intern Orientation now brings 2 eyeballs and a
+  hell hound (the minotaur crashes it at round 3); the Self-Help Seminar 1 succubus and the HR devil.
 - Enemy skill names never reuse a hero-side name (§6 "Display names are unique per side").
 
 ## 9. Bosses (each its own file, handcrafted arena, phases, puzzle)
@@ -1262,37 +1316,44 @@ little while after one lands (Appeal Pending, Recess, Speed-Reading, Squinting, 
 lands interrupts the wind-up it was charging (the DM's phase-3 doom is only pushed back). Numbers: §5; knobs: each
 boss's notes.
 1. **Grimble, Goblin Tax Collector** (Act 1, tax office/vault; 160 HP, **two turns a round**, init +2). Each turn ONE
-   action: the Rubber Stamp of Denial on a hero next to him, else his docket — *Levy* (steals party gold, gains Block;
-   needs line of sight: filing cabinets are cover), *Please Hold* (Root anywhere), *Levy*, *Hire Intern* — then he winds
-   up an *Audit* (a paperwork barrage down a whole row or column, one round later). Gold he holds makes him hit harder.
-   Puzzle: three Tax Loophole levers; pulling all three drops the vault door on the DROP ZONE (huge damage, Stun, his
-   Block gone, the gold back). Phase 2 *Hostile Takeover* (below half HP, or from round 10): crossing Audits, Garnish
-   Wages through walls, Hasted interns, and he leaves the desk.
-2. **The Rat King & the Rat Bar Association** (Act 1, sewer junction; 150 HP, 122 in a campaign (act 1's boss row and
-   his own ×0.9 HP row, §5), **two turns a round**, init +2, immovable). A crowned swarm of conjoined rats that grows stronger every round; Tangled Tails reels a hero in and
-   Roots them, and a Rat Pile hits everyone around him; wind-ups *Gnaw* (collapses rotten floor into pits) and *Sewer
-   Surge* (washes a channel into the drain). Splits into Rat Lawyers (Strike That!, Temporary Injunction) at 66% and
-   33%. Puzzle: two sluice valves flush a channel on your terms — wash the King (30, Stunned, his swarm reset) and his
-   lawyers down the drain.
-3. **Lich-tenstein, the Overdue Librarian** (Act 2, haunted library; 320 HP, one turn a round). An Overdue Notice to
-   the nearest hero every turn (no line of sight: it's mail), *Late Fees* that grow every turn up to 12 (the fine print
-   has a ceiling; shredding a phylactery resets them), and one
+   action: he raises the Rubber Stamp of Denial over the 8 tiles around him when a hero stands there (v3.7: a wind-up
+   that lands one round later; he doesn't walk while it is raised), else his docket — *Levy* (a light hit that steals
+   party gold, gains Block; needs line of sight: filing cabinets are cover), *Please Hold* (Root anywhere), *Levy*,
+   *Hire Intern* — then he winds up an *Audit* (a paperwork barrage down a whole row or column, one round later: his
+   main damage). Gold he holds makes his next Audit hit harder (Ill-Gotten Gains, v3.7: the Audit only). Puzzle: three
+   Tax Loophole levers; pulling all three drops the vault door on the DROP ZONE (huge damage, Stun, his Block gone, the
+   gold back). Phase 2 *Hostile Takeover* (below half HP, or from round 10): crossing Audits, Garnish Wages (any range,
+   still in sight; it takes more gold than HP), Hasted interns, and he leaves the desk.
+2. **The Rat King & the Rat Bar Association** (Act 1, sewer junction; 200 HP, 162 in a campaign (act 1's boss row and
+   his own ×0.9 HP row, §5), **two turns a round**, init +2, immovable). A crowned swarm of conjoined rats whose wind-ups
+   grow stronger every round (Swelling Ranks, up to +6; v3.7); Tangled Tails reels a hero in and Roots them (a light
+   hit), and a Rat Pile hits everyone around him (never two turns running); wind-ups *Gnaw* (collapses rotten floor
+   into pits), *Sewer Surge* (washes a channel into the drain) and *Order in the Court!* (v3.7: the gavel comes down on
+   a 3x3 around a marked hero). Splits into Rat Lawyers (Strike That!, Temporary Injunction) at 66% and 33%. Puzzle:
+   two sluice valves flush a channel on your terms — wash the King (30, Stunned, his swarm reset) and his lawyers down
+   the drain.
+3. **Lich-tenstein, the Overdue Librarian** (Act 2, haunted library; 380 HP, one turn a round). A small Overdue Notice
+   to the nearest hero every other turn (no line of sight: it's mail), *Late Fees* on his wind-ups that grow every turn
+   up to 12 (v3.7: the wind-ups only; the fine print has a ceiling; shredding a phylactery resets them), and one
    wind-up at a time: *Bookfall* (checkerboard) and its *Second Printing*, *SHHHH!* (Silence), skeleton interns; phase
    2 *FINAL NOTICE* (whole rows, QUIET!!!). Puzzle: three phylactery "overdue books" hidden in the deepest shelves
    (some shelves are mimics; Card Catalogs point the way); while any remain, the lich reforms from his bones.
 4. **Dr. Iris, Beholder Optometrist** (Act 2, clinic; 220 HP, one turn a round). *Eye Exam* (an eye-chart "E"
    wind-up: the gaps are safe), the anti-magic cone (Silence), *Disintegrate* (a 2-turn wind-up that tracks its
    target), Optic Rays in a rotating lighthouse pattern, and a Clinical Gaze on every hero she can see at her turn end
-   (except right next to her). Puzzle: turn the Exam Mirrors so a charged ray bounces back into her (each mirror once);
+   (except right next to her; v3.7: 5, 6 in phase 2; a positional rule: cover, mirrors, hugging her or a stun counter
+   it). Puzzle: turn the Exam Mirrors so a charged ray bounces back into her (each mirror once);
    pillars give cover — until closing time: from round 10 nothing hides you from the Gaze and it deals 2 more each
    round, so no fight stalls behind a pillar (finish run, Nov 14: was round 14).
 5. **The Dungeon Master** (Act 3 final, the DM's table: felt floor, giant dice, a Mountain Dew can tower, Cheeto
-   dust; **400 HP**, one turn a round, init +2). Each turn: **one action** (a **20-damage roll**, Get Off My Table,
-   a Random Encounter of cameo minis, a Plot Hook on a hero hiding from him) and **one wind-up**; **two actions** a
-   turn in phase 3. *House rules* (a random global rule each round). Phase 1 *Session Zero*: invulnerable behind the
-   DM Screen until its panels fall (then it collapses on him); *Rocks Fall* wind-ups. Phase 2 *The Railroad*: trains
-   thunder down the pencilled lanes; a Track Switch sends one through his own row. Phase 3 *Rocks Fall, Everyone Dies*:
-   a doom that lands in 3 of his turns (stuns only delay it) unless the heroes cite all three Player's Handbooks to
+   dust; **400 HP**, one turn a round, init +2). Each turn: **one action** (a **Fudged Roll** of 7 at a hero he can
+   see, Get Off My Table (4, push 2), a Random Encounter of cameo minis, a Plot Hook (4, pull 3) on a hero hiding from
+   him) and **one wind-up**; **two actions** a turn in phase 3. *House rules* (a random global rule each round). Phase 1
+   *Session Zero*: invulnerable behind the DM Screen until its panels fall (then it collapses on him); his roll there is
+   the **Roll Behind the Screen** (v3.7), a wind-up on one hero (20 when it lands; a screen panel falling first spoils
+   it); *Rocks Fall* wind-ups (36). Phase 2 *The Railroad*: trains (33) thunder down the pencilled lanes; a Track
+   Switch sends one through his own row. Phase 3 *Rocks Fall, Everyone Dies*: a doom (75) that lands in 3 of his
+   turns (stuns only delay it) unless the heroes cite all three Player's Handbooks to
    rules-lawyer back. He never moves and makes no attacks of opportunity (his cameo minis hold the line for him).
    Whole-fight rule *Fudged in Your Favour* (a rule chip): a roll of his (Fudged Roll, Roll Behind the Screen) never
    takes a hero with 75%+ of their HP straight to 0; at worst it leaves 1 HP.
@@ -1313,13 +1374,15 @@ party's highest-level damage skill — never a basic, a signature, a transform, 
 hero's heal is his own sustain) — is bleeped: it can't be used for the whole fight). Mid-fight he interjects at most 3 times (1 a round, 2 rounds apart). No act-4 mechanic
 relies on enemies blocking each other (both sides walk through their own side); heroes still block enemies, and the
 swap move is part of several answers. Normative specs: `.tmp/v3/design.md` §3 and the goats' addendum.
-6. **The Gardener** (it; *The Overgrown Conservatory*, a 14 × 12 greenhouse; 300 HP, init +1, large). A giant
+6. **The Gardener** (it; *The Overgrown Conservatory*, a 14 × 12 greenhouse; 320 HP, init +1, large). A giant
    mechanical spider-gardener that heals 4 per plant at its turn start (Photosynthesis, at most 16), spits seeds that
    sprout Strangler Vines (20 HP, immobile, they act on its turn and Root), plants Pump-kabooms (volatile gourds) and
-   winds up *Mow the Lawn* (22 to each grounded unit in a 3-wide lane, objects destroyed) and *Harvest Festival* (every
+   winds up *Mow the Lawn* (26 to each grounded unit in a 3-wide lane, objects destroyed) and *Harvest Festival* (every
    gourd bursts). Puzzle: weed the garden (fire cooks plants), bait the mow over a **Garden Gnome** (it never looks: 20
    damage and Stunned, three jams a fight), blow a **Weed-B-Gone Drum** next to it (Corroded: armor 0, +25% damage
-   taken). Phase 2 *Overgrowth Mode* at 150 HP. A Rooted hero can't be swapped out: pull or teleport them.
+   taken). Phase 2 *Overgrowth Mode* at 160 HP. A Rooted hero can't be swapped out: pull or teleport them.
+   v3.7 *Fair Fights*: Pruning Shears 14 → 10 (its biggest at-once hit), Weed and Feed 16 → 18; the wind-ups you step
+   out of carry it.
 7. **The Lllllllllleeeeeeeeeeeaaaaaaaaaaaaguuuuuuuuuuuuueeeeeeeee of Villainy** ("The League of Villainy" where space is
    tight; *The League's Clubhouse*, 15 × 13). The anti-party, five over-the-top evil elites on their own initiative
    (365 HP in all): **Kelek** (wizard, he, the rapacious leader forever after his rival Ringlerun's Staff of Power;
@@ -1329,9 +1392,16 @@ swap move is part of several answers. Normative specs: `.tmp/v3/design.md` §3 a
    Expendable Friends: once a fight a killing blow kills the nearest other member instead), **Zarak** (rogue, he, an orc
    assassin everyone calls a dwarf, which he furiously denies; immovable, Tunnel Ambush, Sneak Attack (Audible)) and
    **Zargash** (cleric of Orcus, he; heals, and prays a fallen member back up from its **body** twice a fight). Villain
-   Hype builds to **The Theme Song** (psychic damage per singer within 3; the podium counts double). Puzzle: break the
+   Hype builds to **The Theme Song** (psychic damage per singer within 4; the podium counts double). Puzzle: break the
    bodies, kill order (Kelek off Warduke, then Zargash), charm the anti-party, the Trapdoor Lever drops the podium into
    the Shark Tank (never a kill: 20 and Bleed, then they climb out), Evil Powder Kegs, hold the side door.
+   v3.7 *Fair Fights*: the at-once hits are small (Evil Missiles 3 at up to 2 foes he can see, Skull Splitter 5, Shin
+   Splitter 4, Eldritch Blah 4 with a cooldown, Smite 5, Tunnel Ambush 7); the Unspeakable Fireball (26, radius 2) can
+   be wound up every other turn (cooldown 1 from the wind-up; it was every third), and a turn Kelek winds it up he fires
+   no missiles; Villain Hype +25 a round. The fireball, the song and the kill order carry the fight. Doors fix (the
+   lead, Dec 9): the Theme Song is 9 + 3 per further singer (a full choir 24) and always leaves every
+   hero an unmarked tile within its move. Re-check (Dec 9): no wind-up of theirs takes a full-HP hero to 0 at a ×1.2
+   row, not even a 32-HP level-5 one (a full choir 31; the Fireball 28 → 26, and no high-ground bonus from the podium).
 8. **Grand Magister Galbraith** (he; *Galbraith's Grand Observatory*, 13 × 13 over the starry void; 340 HP, flying,
    init +3). The only creature down here who still uses spell slots, and he shows them (9; spells cost slots; at 2 or
    fewer he rests a whole turn at +50% damage taken). *Galbraith's Counterspell* eats the first hero spell a round aimed
@@ -1339,25 +1409,38 @@ swap move is part of several answers. Normative specs: `.tmp/v3/design.md` §3 a
    *Power Word: Ouch* (26, follows the hero, fizzles out of his sight). Three **Focus Crystals** refill his slots (break
    them). Phase 2 *Encore* at 100 HP: no slots, +50% damage taken, two rays a turn and the *Grand Finale*. Not
    Lich-tenstein: no minions, no phylactery, no reform.
+   v3.7 *Fair Fights*: *Chain Lightning (Abridged)* is a 3-slot wind-up (18; it marks a hero he can see and follows it,
+   and when it lands it jumps to up to 2 more foes within 2 of that hero: spread out, hide or stun him); the Frostbite
+   Ray is a 9 cantrip; meteors and the Grand Finale 26. With nobody in his sight after his walk he teleports to an
+   audience (not two turns running), and in the Encore the crystals never heal him past 100 HP (the lone-survivor
+   stalls of the h25 audit). Doors re-check (Dec 9): his wind-ups land the number they show, with no
+   high-ground bonus from the rim (it made a 26 into 39 at a ×1.2 row: a one-shot).
 9. **The Coven** (she; *Tea with the Coven*, the bog garden of a gingerbread cottage, 14 × 13; three hags, 320 HP, one
    turn). **Cousin Mildred** (night hag, holds the Eye and runs the Coven's turn; sleeps and Night Terrors), **Granny
    Gristle** (green hag, the bruiser; Cheek Pinch roots, Eat Your Greens bogs the ground) and **Auntie Brine** (sea hag,
-   the puller; Undertow, I Was Beautiful Once confuses). A hag next to the **Family Cauldron** stirs; at Brew 6 the
-   Coven winds up *Family Recipe: Hero Pie* (20 to every hero and Slowed). **Hex Threads** join hags who can see each
-   other within 7 (7 psychic and Weakened on a thread). Puzzle: hold the four Stirring Spots (enemies can't end on a
-   hero; swap a hurt spot-holder out and the spot never frees), tip the cauldron, break their line of sight, kill
-   Mildred first to split the turn. Skylla's patron Baba Yaga is family.
+   the puller; Undertow, I Was Beautiful Once confuses). A hag next to the **Family Cauldron** stirs; at Brew 5 the
+   Coven winds up *Family Recipe: Hero Pie* (26 to every hero and Slowed). **Hex Threads** join hags who can see each
+   other within 8 (14 psychic and Weakened on a thread, at the start of the Coven's turn). Puzzle: hold the four
+   Stirring Spots (enemies can't end on a hero; swap a hurt spot-holder out and the spot never frees), tip the cauldron,
+   break their line of sight, kill Mildred first to split the turn. Skylla's patron Baba Yaga is family.
+   v3.7 *Fair Fights* and the doors fix (the lead, Dec 9): the hits are small and the ranged ones every other turn
+   (Night Terror 4, 9 on a sleeper; Undertow 5; Cheek Pinch 5, Eat Your Greens 5); the threads (14, above the hit band)
+   and the pie carry the fight. The threads are a telegraph: they snap at the START of the Coven's turn, before any hag
+   moves, and only on lines the party saw at the end of its own turn (a line the hags walk into place shows at once and
+   snaps next turn). Step off the purple, break the sight between two hags, or put a hag out of action.
 10. **The Rapping Goats** (he, all four; *The Barn Burner*, 15 × 14; the fifth door, the user's Nov 12 request). Three
     rapping black goats, crew name **Herd Mentality**: **Billy Bleatz** (the MC, holds the Golden Mic), **Lil' Kid**
-    (the hype goat; his WHAT?! needs no line of sight) and **DJ Turnip** (eats his records; *Turnip the Bass* hits one
-    colour of the dance floor while a Speaker Stack stands; the marked squares wash in the colour the hint names);
-    285 HP between them (campaign row ×0.8 HP, no damage row: 228, §5), each on his own initiative. **The Verse**: a
-    diss at the Called-Out hero starts a bar, a different goat finishes it; three bars and the Golden Mic drops **Bar
-    None** (18 psychic + Weakened wherever that hero stands). Clap back at the **Mic Stand** to take the heat, hide the
-    hero from the next goat, shut the finisher up, interrupt the mic. At half the crew's combined HP the snoring hay
-    wakes: **Ursa Verse, the Paw-et Laureate**, a bear lyricist (110 HP; 88 in a campaign) who takes the mic (Bar None
-    22). When Betty is in the party, the first verse is about him. Every bar is original; the comedy is goat puns and
-    battle-rap form, never the fur colour.
+    (the hype goat; v3.7: his WHAT?! needs line of sight like every diss) and **DJ Turnip** (eats his records; *Turnip
+    the Bass* hits one colour of the dance floor while a Speaker Stack stands; the marked squares wash in the colour the
+    hint names); 285 HP between them (campaign row ×0.8 HP, no damage row: 228, §5), each on his own initiative. **The
+    Verse**: a diss at the Called-Out hero starts a bar, a different goat finishes it; three bars and the Golden Mic
+    drops **Bar None** (22 psychic + Weakened on the tile that hero stood on when it was marked: step off it). Clap
+    back at the **Mic Stand** to take the heat, hide the hero from the next goat, shut the finisher up, interrupt the
+    mic. At half the crew's combined HP the
+    snoring hay wakes: **Ursa Verse, the Paw-et Laureate**, a bear lyricist (110 HP; 88 in a campaign) who takes the
+    mic (Bar None 25). When Betty is in the party, the first verse is about him. Every bar is original; the comedy is
+    goat puns and battle-rap form, never the fur colour. v3.7 *Fair Fights*: the disses are words (3-5, they build the
+    verse), the melee hits 6-7; Turnip the Bass (24) and Bar None carry the verse.
 11. **Svammiel, the Floor Boss** (he; *The Last Floor*, the linoleum under the DM's table, 17 × 14 over the void; 360
     HP in three phases, flying until caught, init +4; campaign row ×1.15 HP / ×1.5 damage, ×1.95 damage with `act[4]`:
     414 HP in a campaign, §5). The DM's DM, an original character: a winged demon who owns every floor tile down there
@@ -1368,6 +1451,12 @@ swap move is part of several answers. Normative specs: `.tmp/v3/design.md` §3 a
     damage), breaking his **Rigged Dice**. Phase 3 *FINE. NO MORE FLOOR.*: outer panels drop for good and he pencils
     damage away until the party breaks his three **Master Dice** (12 HP each): **CAUGHT CHEATING** (grounded over the
     void he made, an honest d20, every fall costs him 30). Defeat: the floor gives way under him.
+    v3.7 *Fair Fights*: his at-once hits are small (Pitchfork 6, Wing Buffet 3 and its push); **Natural Twenty
+    (Allegedly)** (10) is a Snap Cheat that costs a Fudge token. His everyday roll is **the honest d20, announced a turn
+    ahead**: he names a hero within 12 he can see, and when it lands he rolls out loud (half the roll, rounded down; the
+    roll in the log and over his head, a line in his voice); out of range by then, or a stun, and it goes nowhere. Most
+    of his threat is the floor and his wind-ups: Floor Collapse (on his floor a hero's fall costs 30% of max HP, the
+    rule chip *It's a Long Way Down*) and Hellfire Rain (26 on crosses around up to 4 heroes).
 
 ## 10. Map themes
 | Theme | Act | Look | Features |
@@ -1433,7 +1522,7 @@ the twist has been seen; every one is true in the final build.
   idle bob, squash on hit, white hit-flash, lunge on attack, fade + tumble on death).
 - The camera turns (middle-drag to any angle, Q / R quarter turns, Home resets): art must read from every side.
 - v2: the **initiative tracker** (portraits in turn order, current turn highlighted, rolls shown) and **wind-ups**
-  (bosses and a few elites: red pulsing tiles with hatching + ⏳) must be unmissable; hold-to-show threat shading for
+  (bosses and a few other enemies: red pulsing tiles with hatching + ⏳) must be unmissable; hold-to-show threat shading for
   enemy reach.
   No per-enemy telegraphs.
 - UI: dark tavern wood + parchment panels + gold trim; fantasy display font (e.g. Google "Cinzel"/"MedievalSharp"

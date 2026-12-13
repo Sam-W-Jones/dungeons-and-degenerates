@@ -567,7 +567,7 @@
       'She is the tired one.',
     color: '#8a9bff',
     unlock: null,
-    stats: { hp: 24, ap: 3, mov: 4, armor: 0, init: 3 },
+    stats: { hp: 26, ap: 3, mov: 4, armor: 0, init: 3 },   // v3.7 lift: 24 -> 26 HP
     growth: { hp: 4 },
     flags: {},
     sprite: KIR_SPRITE,

@@ -3,8 +3,8 @@
  * OF VILLAINY, encounter 'boss_league' (theme a4_lair, "The League's Clubhouse", 15 × 13). The user's own Evil Champions
  * as an anti-party of five elites, each on its own initiative (322 HP in all: N.hp; squad rules of plan §3.0.1: no `boss`
  * field, the encounter names the squad in objective.bossIds):
- *   Kelek (wizard, he) — the rapacious leader, forever after his rival Ringlerun's Staff of Power. Evil Missiles (3
- *     curving bolts), the Unspeakable Fireball wind-up; half damage while Warduke stands next to him (Meat Shield).
+ *   Kelek (wizard, he) — the rapacious leader, forever after his rival Ringlerun's Staff of Power. Evil Missiles (2
+ *     bolts at foes he can see), the Unspeakable Fireball wind-up; half damage while Warduke stands next to him (Meat Shield).
  *   Warduke (the barbarian slot, he) — a heartless mercenary under a dread helm. Skull Splitter, Hero Punt (a throw into
  *     walls, heroes and the Shark Tank); Bodyguard targeting; below half HP Unreasonable (immovable, +3).
  *   Skylla (warlock, she) — pact with Baba Yaga. Eldritch Blah (pull), Hex of Mild Inconvenience (Vulnerable);
@@ -13,8 +13,17 @@
  *     Ambush (a dash), Sneak Attack (Audible): +4 next to another member.
  *   Zargash (cleric of Orcus, he) — Smite, Unholy Water (Tap) on the most hurt member, Spiteful Revival (a wind-up that
  *     prays a fallen member back up from its body, twice a fight).
- * Shared: Villain Hype (a fight rule: +10 a round, +20 a downed hero, +10 a fallen member; at 100 the frontman winds up
- * The Theme Song: psychic damage per singing member on the marked tiles, the Villain Podium counts twice), Too Evil to
+ * v3.7 "Fair Fights" (plan §2.2): the at-once hits are smaller (the missiles need sight and hit two; a turn Kelek winds up
+ * the Fireball he fires none, and the Fireball comes every other turn; Skylla's Eldritch Blah has a cooldown), the Theme
+ * Song comes sooner and the wind-ups hit harder: the song, the fireball and the kill order carry the fight. The doors fix
+ * (the lead's call: a wind-up a hero can always escape, never a one-shot): the song deals 10 + 3 per further voice (was 8 a
+ * voice: a full choir of 6 is 25, ~60% of an act-4 hero at a ×1.2 row) and leaves every hero an unmarked tile within its move.
+ * The doors re-check: the Fireball 28 → 26 with no high-ground bonus (from the podium it was 42 at a ×1.2 row, and 28 alone
+ * is 34: a one-shot on a full-HP level-5 hero of 32-34 max HP; 26 is 31), and the song 10 → 9 + 3 per further voice (each
+ * part scales and rounds on its own: at ×1.2 a full choir was 12 + 5 × 4 = 32, a one-shot on a 32-HP hero; now 11 + 20 = 31).
+ * Shared: Villain Hype (a fight rule: +25 a round, +20 a downed hero, +10 a fallen member; at 100 the frontman winds up
+ * The Theme Song: psychic damage on the marked tiles, more for each further singing member, the Villain Podium counts
+ * twice), Too Evil to
  * Drown (a fall costs 20 HP and Bleed 3, never a death), bodies (10 HP: break them), the Trapdoor Lever (drops the podium
  * into the Shark Tank), Evil Powder Kegs. DD.League.name(level) stretches the user's 56-letter word (§5.4).
  * All fight state lives in state.data.league (previews and dry runs copy it); cosmetic picks use DD.rng only.
@@ -40,7 +49,8 @@
     // plan §3.2's 60 / 95 / 65 / 70 / 75 (365) −12% after the author sims (docs/notes/boss-league.md): 322
     hp: { lg_kelek: 53, lg_warduke: 84, lg_skylla: 57, lg_zarak: 62, lg_zargash: 66 },
     unreasonable: 3, sneak: 4, tank: 20, tankBleed: 3, body: 10, raiseFrac: 0.5, bodyHint: 12, bodyHintPending: 30,
-    hypeMax: 100, hypeRound: 10, hypeDown: 20, hypeFall: 10,
+    // v3.7 "Fair Fights" (docs/notes/boss-league.md "v3.7"): +25 a round (was 10), so the song comes sooner
+    hypeMax: 100, hypeRound: 25, hypeDown: 20, hypeFall: 10,
     leverReset: 3, unionRules: false, banterChance: 0.3, banterGap: 2, namedChance: 0.35,
   };
   // AI movement styles (DD.AI.targetBonus): brutes stick to the hero next to them, casters keep their distance, the
@@ -201,17 +211,43 @@
     });
     return out;
   }
-  /** The song's flat on top of one voice: (voices − 1) × the per-voice number of this fight (DD.AI.fightLevel's). */
+  /** The song's flat on top of one voice: (voices − 1) × the further-voice number of this fight (DD.AI.fightLevel's). */
   function songFlat(s) {
     const n = songCount(s);
-    return (n - 1) * Math.round((lvl(SK.theme).dmg || 0) * fightDmg());
+    return Math.max(0, n - 1) * Math.round((lvl(SK.theme).perDmg || 0) * fightDmg());
+  }
+  /**
+   * v3.7 fix (the lead's call): the song's marked tiles always leave each hero a way out. songTiles, then for every hero
+   * standing in the red with no unmarked tile it could reach with one move (DD.Grid.reachable with its move), the
+   * reachable tile farthest from the singers (hazard-free first, then the shorter walk) stays unmarked; a hero boxed in
+   * keeps its own tile. Pure (reads the board only): the wind-up freezes these tiles.
+   */
+  function songMark(s) {
+    s = s || S();
+    const tiles = songTiles(s);
+    if (!s || !tiles.length) return tiles;
+    const red = {}, singers = members(s).filter(sings);
+    tiles.forEach(function (p) { red[p.x + ',' + p.y] = true; });
+    const far = function (p) { let m = 99; singers.forEach(function (u) { m = Math.min(m, dist(u, p)); }); return m; };
+    s.units.forEach(function (u) {
+      if (u.kind !== 'hero' || !active(u) || !red[u.x + ',' + u.y]) return;
+      let open = false, best = null;
+      G().reachable(u, DD.Combat.effectiveMov(u), { aoo: true }).forEach(function (e, k) {
+        if (open) return;
+        if (!red[k]) { open = true; return; }
+        const sc = (e.hazard ? -1000 : 0) + 10 * far(e) - (e.cost || 0);
+        if (!best || sc > best.sc || (sc === best.sc && k < best.k)) best = { sc: sc, k: k };
+      });
+      if (!open) delete red[best ? best.k : u.x + ',' + u.y];
+    });
+    return tiles.filter(function (p) { return red[p.x + ',' + p.y]; });
   }
   /** At 100 Villain Hype, at the start of the frontman's turn: the wind-up (instead of any other wind-up this turn). */
   function maybeLeadSong(unit, api) {
     const s = S(), d = LD(s);
     if (!d || !d.on || d.hype < N.hypeMax || frontman(s) !== unit) return false;
     if (has(unit, 'charmed') || has(unit, 'sheep') || pendingWindup(unit) || incapacitated(unit)) return false;
-    const tiles = songTiles(s);
+    const tiles = songMark(s);
     if (!tiles.length) return false;
     const it = api.windUp(unit, SK.theme, { x: unit.x, y: unit.y }, { anchor: 'ground', tiles: tiles, label: 'The Theme Song',
       banner: 'The League takes a deep breath. Get out of the red!' });
@@ -469,7 +505,7 @@
     return sc;
   }
   eskill({ id: SK.skull, name: 'Skull Splitter', icon: '⚔️', kind: 'attack', tags: ['melee'], anchor: 'self',
-    levels: [{ dmg: 11 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
+    levels: [{ dmg: 5 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to an adjacent foe.'; },
     flavor: 'Billed per skull. He offers volume discounts. Nobody has ever asked for one.',
     aiScore: bodyguardScore,
@@ -503,7 +539,7 @@
     return out[0] || null;
   }
   eskill({ id: SK.shins, name: 'Shin Splitter', icon: '🗡️', kind: 'attack', tags: ['melee', 'bleed'], anchor: 'self',
-    levels: [{ dmg: 8, bleed: 2 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
+    levels: [{ dmg: 4, bleed: 2 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to an adjacent foe and Bleed ' + L.bleed + '.'; },
     flavor: 'He goes for the shins. He insists this is an orc tradition. It is a dwarf tradition.',
     telegraphFlat: sneakFlat, aiScore: sneakScore,
@@ -513,7 +549,7 @@
       hitFoes(ctx, ctx.L.dmg).forEach(function (f) { if (active(f)) A().addStatus(f, 'bleed', { stacks: ctx.L.bleed }, ctx.user); });
     } });
   eskill({ id: SK.tunnel, name: 'Tunnel Ambush', icon: '⛏️', kind: 'attack', tags: ['move'], anchor: 'unit', cooldown: 3, fromStand: true,
-    levels: [{ dmg: 10, r: 6 }],
+    levels: [{ dmg: 7, r: 6 }],
     target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: false,
       canTarget: function (ctx) { return landingFor(ctx.user, ctx.targetUnit) ? true : 'No room to pop up next to it.'; } },
     desc: function (L) {
@@ -539,27 +575,29 @@
     } });
 
   // -- Kelek --
-  /** Evil Missiles' targets: up to 3 foes within reach (DD.AI.targetsFor: stealth and taunt), lowest HP first. */
+  /** Evil Missiles' targets: up to 2 foes within reach he can see (DD.AI.targetsFor: stealth and taunt), lowest HP first
+   *  (v3.7: they needed no sight and hit up to 3). */
   function missileFoes(user, state) {
     const s = state || S();
     if (!s || !user) return [];
     const L = lvl(SK.missiles);
     const pool = DD.AI && DD.AI.targetsFor ? DD.AI.targetsFor(user) : s.units.filter(function (o) { return active(o) && G().hostile(user, o); });
-    return pool.filter(function (o) { return active(o) && dist(o, user) <= L.r; })
+    return pool.filter(function (o) { return active(o) && dist(o, user) <= L.r && seesFoe(user, o); })
       .sort(function (a, b) { return a.hp - b.hp || dist(a, user) - dist(b, user) || (a.id < b.id ? -1 : 1); }).slice(0, L.n);
   }
+  function seesFoe(from, o) { return dist(from, o) === 0 || G().los(from, o); }
   eskill({ id: SK.missiles, name: 'Evil Missiles', icon: '✨', kind: 'spell', tags: ['ranged', 'magic'], anchor: 'self',
-    levels: [{ dmg: 4, n: 3, r: 6 }], target: { type: 'self' },
+    levels: [{ dmg: 3, n: 2, r: 6 }], target: { type: 'self' },
     area: { shape: 'custom', fn: function (ctx) { return missileFoes(ctx.user, ctx.state).map(function (o) { return { x: o.x, y: o.y }; }); } },
-    desc: function (L) { return 'Deal ' + L.dmg + ' damage to each of up to ' + L.n + ' foes within ' + L.r + '. The bolts curve: no line of sight needed.'; },
+    desc: function (L) { return 'Deal ' + L.dmg + ' damage to each of up to ' + L.n + ' foes within ' + L.r + ' he can see (the lowest HP first).'; },
     flavor: 'Unlicensed. The licence belongs to Ringlerun, along with everything else Kelek wants.',
     execute: function (ctx) {
       attackBark(ctx.user);
       ctx.foes.forEach(function (f, i) { DD.FX.projectile(ctx.user, f, { kind: 'orb', color: '#9bff3a', parallel: i > 0 }); });
       hitFoes(ctx, ctx.L.dmg);
     } });
-  eskill({ id: SK.fireball, name: 'Unspeakable Fireball', icon: '🔥', kind: 'spell', tags: ['fire', 'aoe'], anchor: 'ground', cooldown: 2, windupOnly: true,
-    levels: [{ dmg: 16, r: 2, range: 7 }],
+  eskill({ id: SK.fireball, name: 'Unspeakable Fireball', icon: '🔥', kind: 'spell', tags: ['fire', 'aoe'], anchor: 'ground', cooldown: 1, windupOnly: true,
+    levels: [{ dmg: 26, r: 2, range: 7 }],
     target: { type: 'tile', range: function (L) { return [0, L.range]; }, filter: 'any', los: true },
     area: { shape: 'circle', size: function (L) { return L.r; } },
     desc: function (L) {
@@ -573,15 +611,16 @@
       DD.FX.shake(8, 320);
       if (!quiet()) A().log('The Unspeakable Fireball goes off. Kelek speaks of it at length anyway.', 'enemy');
       stat('fireballs');
-      ctx.units.forEach(function (v) { if (active(v)) A().damage(ctx.user, v, ctx.L.dmg, { element: 'fire', tags: ['fireball'] }); });
+      // the number it showed (no high ground: the podium made it 25% bigger than its mark said)
+      ctx.units.forEach(function (v) { if (active(v)) A().damage(ctx.user, v, ctx.L.dmg, { element: 'fire', tags: ['fireball'], noHighGround: true }); });
     } });
   eskill({ id: SK.theme, name: 'The Theme Song', icon: '🎤', kind: 'attack', tags: ['aoe', 'psychic', 'song'], anchor: 'ground', windupOnly: true,
-    levels: [{ dmg: 5, r: 3 }], target: { type: 'tile', range: [0, 99], filter: 'any', los: false },
+    levels: [{ dmg: 9, perDmg: 3, r: 4 }], target: { type: 'tile', range: [0, 99], filter: 'any', los: false },
     area: { shape: 'custom', fn: function (ctx) { return songTiles(ctx.state); } },
     desc: function (L) {
       return 'Wind-up: the League sings its own name. Next turn every foe on the marked tiles (within ' + L.r + ' of a singing member when the song ' +
-        'starts) takes ' + L.dmg + ' psychic damage per singing member (members on the Villain Podium count twice). Dead, stunned, asleep, frozen, ' +
-        'charmed or sheeped members don\'t sing.';
+        'starts, but every hero keeps at least one unmarked tile within its move) takes ' + L.dmg + ' psychic damage, +' + L.perDmg + ' for each further ' +
+        'singing member (members on the Villain Podium count twice). Dead, stunned, asleep, frozen, charmed or sheeped members don\'t sing.';
     },
     flavor: 'The lyrics are just the name. All fifty-six letters of it. In harmony, more or less.',
     telegraphFlat: function () { return songFlat(); },
@@ -620,8 +659,8 @@
     const combo = members().some(function (m) { return (m.defId === WARDUKE || m.defId === ZARAK) && dist(m, at) === 1; });
     return combo ? 5 : 0;
   }
-  eskill({ id: SK.blah, name: 'Eldritch Blah', icon: '🌀', kind: 'spell', tags: ['ranged', 'pull'], anchor: 'unit',
-    levels: [{ dmg: 8, pull: 2, r: 6 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
+  eskill({ id: SK.blah, name: 'Eldritch Blah', icon: '🌀', kind: 'spell', tags: ['ranged', 'pull'], anchor: 'unit', cooldown: 1,
+    levels: [{ dmg: 4, pull: 2, r: 6 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to a foe within ' + L.r + ' and pull it ' + L.pull + ' tiles toward her.'; },
     flavor: 'Like Eldritch Blast, but she couldn\'t be bothered to finish the word.',
     aiScore: blahScore,
@@ -649,7 +688,7 @@
 
   // -- Zargash --
   eskill({ id: SK.smite, name: 'Smite of Disapproval', icon: '🔨', kind: 'attack', tags: ['melee'], anchor: 'self',
-    levels: [{ dmg: 8 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
+    levels: [{ dmg: 5 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to an adjacent foe.'; },
     flavor: 'Orcus disapproves of you. Zargash is merely the delivery service.',
     execute: function (ctx) { lunge(ctx); attackBark(ctx.user); hitFoes(ctx, ctx.L.dmg, { element: 'necrotic' }); } });
@@ -943,7 +982,7 @@
     const L = lvl(SK.missiles);
     const spot = bestSpot(unit, api, function (p) {
       let v = 0;
-      if (missiles) v += Math.min(L.n, foes.filter(function (f) { return dist(f, p) <= L.r; }).length) * L.dmg;
+      if (missiles) v += Math.min(L.n, foes.filter(function (f) { return dist(f, p) <= L.r && seesFoe(p, f); }).length) * L.dmg;
       const near = nearestFoe(p, foes);
       if (near < 3) v -= (3 - near) * 4;
       if (wardukeNext(p)) v += 3;
@@ -952,10 +991,12 @@
     });
     if (spot) walkTo(unit, spot);
     if (incapacitated(unit)) return;
+    // v3.7: a Fireball turn is a concentration turn (no missiles): the wind-up carries his damage
+    if (!led && !pendingWindup(unit) && api.canUse(unit, SK.fireball)) {
+      const c = fireballCenter(unit);
+      if (c && api.windUp(unit, SK.fireball, c, { anchor: 'ground', label: 'Unspeakable Fireball' })) { bark(unit, 'fireball', 0.7); return; }
+    }
     if (missiles && missileFoes(unit).length) api.act(unit, SK.missiles, unit);
-    if (incapacitated(unit) || led || pendingWindup(unit) || !api.canUse(unit, SK.fireball)) return;
-    const c = fireballCenter(unit);
-    if (c && api.windUp(unit, SK.fireball, c, { anchor: 'ground', label: 'Unspeakable Fireball' })) bark(unit, 'fireball', 0.7);
   }
 
   // -- Warduke: the engine's melee planner (Bodyguard and punt landings ride on aiScore) --
@@ -1239,7 +1280,8 @@
   const TOO_EVIL = 'Too Evil to Drown: a fall into the Shark Tank costs ' + N.tank + ' HP and Bleed ' + N.tankBleed + ', never a death. ';
   function bodyLine() { return 'A fallen member leaves a body (' + N.body + ' HP): break it, or Zargash prays the member back up.'; }
   function songLine(u) {
-    return 'The Theme Song: at ' + N.hypeMax + ' Villain Hype the frontman leads it, ' + liveLvl(SK.theme, u).dmg + ' psychic damage per singing member. ';
+    const L = liveLvl(SK.theme, u);
+    return 'The Theme Song: at ' + N.hypeMax + ' Villain Hype the frontman leads it, ' + L.dmg + ' psychic damage +' + L.perDmg + ' per further singing member. ';
   }
 
   DD.registerEnemy({ id: KELEK, name: 'Kelek', act: 4, tier: 'elite', pronoun: 'he', hp: N.hp[KELEK], mov: 3, armor: 0, init: 1,
@@ -1251,16 +1293,16 @@
     skills: [SK.missiles, SK.fireball], ai: kelekTurn, aiStyle: SNIPER, xp: 15, gold: [5, 9],
     passive: { name: 'Meat Shield', icon: '🛡️', desc: function (u) {
       const Lm = liveLvl(SK.missiles, u), Lf = liveLvl(SK.fireball, u);
-      return 'On his turn he keeps 3 tiles from the heroes (next to Warduke and on the Villain Podium when he can), fires Evil Missiles (' + Lm.dmg +
-        ' damage to each of up to ' + Lm.n + ' foes within ' + Lm.r + ', no line of sight needed) and winds up the Unspeakable Fireball (' + Lf.dmg +
-        ' in radius ' + Lf.r + ') where it catches 2+ heroes. Takes half damage while Warduke stands next to him. The frontman: ' + songLine(u) +
+      return 'On his turn he keeps 3 tiles from the heroes (next to Warduke and on the Villain Podium when he can) and winds up the Unspeakable Fireball (' +
+        Lf.dmg + ' in radius ' + Lf.r + ') where it catches 2+ heroes; on a turn he does not, he fires Evil Missiles (' + Lm.dmg +
+        ' damage to each of up to ' + Lm.n + ' foes within ' + Lm.r + ' he can see). Takes half damage while Warduke stands next to him. The frontman: ' + songLine(u) +
         TOO_EVIL + bodyLine();
     } },
     hooks: hooksFor(),
     barks: {
       spawn: ['I am Kelek, leader of the League! Hand over your staves.', 'Behold: the Lllleeeeaaaaguuuueeee of— I\'ll finish it later.',
         'Is that a staff? It\'s mine now. Everything is mine now.'],
-      attack: ['Evil Missiles! They curve. Like my ambitions.', 'Your loot is my loot. Your staff is ESPECIALLY my loot.',
+      attack: ['Evil Missiles! Two! Ringlerun gets three. I\'m WORKING on it.', 'Your loot is my loot. Your staff is ESPECIALLY my loot.',
         'This one\'s for Ringlerun! Not literally. I hate Ringlerun.', 'Mine! Also mine. That? Mine.'],
       hurt: ['You scuffed my robe! It\'s not even my robe!', 'Ringlerun never gets hit. Ringlerun has the Staff of Power.',
         'Warduke! Next to me! That\'s an order! And an invoice!'],
@@ -1278,7 +1320,7 @@
     },
     named: NAMED[KELEK],
     desc: 'The League\'s leader (self-appointed, unanimously contested). A wizard who wants every staff he sees, and one above all: the Staff of ' +
-      'Power, which belongs to his rival Ringlerun, who will not lend it. Curving Evil Missiles, the Unspeakable Fireball wind-up, and half damage ' +
+      'Power, which belongs to his rival Ringlerun, who will not lend it. Evil Missiles, the Unspeakable Fireball wind-up, and half damage ' +
       'while Warduke stands next to him. Pull him off his bodyguard.' });
 
   DD.registerEnemy({ id: WARDUKE, name: 'Warduke', act: 4, tier: 'elite', pronoun: 'he', hp: N.hp[WARDUKE], mov: 4, armor: 1, init: 0,
@@ -1331,7 +1373,7 @@
     passive: { name: 'Expendable Friends', icon: '🔮', desc: function (u) {
       const Lb = liveLvl(SK.blah, u), Lh = lvl(SK.hex);
       return 'On her turn she keeps 2 tiles from the heroes: a Hex of Mild Inconvenience (Vulnerable, ' + Lh.turns + ' turns) on a hero next to Warduke ' +
-        'or Zarak, else Eldritch Blah (' + Lb.dmg + ', pulled ' + Lb.pull + ' tiles toward her, ideally next to a brute). Once per fight, the blow that ' +
+        'or Zarak, else Eldritch Blah (' + Lb.dmg + ', pulled ' + Lb.pull + ' tiles toward her, ideally next to a brute; cooldown ' + DD.getSkill(SK.blah).cooldown + '). Once per fight, the blow that ' +
         'would kill her kills the nearest other League member instead and leaves her at 1 HP. She is not sorry. ' + TOO_EVIL + bodyLine();
     } },
     hooks: hooksFor(),

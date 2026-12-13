@@ -7,7 +7,7 @@
  * Sim options (debug; logs show with verbose=1): n=<fights>, level=<n>, real=1 (random real-hero parties; needs the hero
  * files loaded), fights=1 (a line per fight), party=a,b,c,d, telemetry=1 (damage by source), trace=1 (round by round),
  * only=<i>, nopuzzle=1, tune=lich.N.notice=8;lichtenstein.hp=240;iris_eye_beam.dmg=10 (enemy fields, a module's N, a
- * skill's level-1 numbers).
+ * skill's level-1 numbers), tgmiss=<0..1> (AutoPlay walks into that share of the telegraphs; default 0.33, v3.7).
  */
 (function () {
   'use strict';
@@ -272,7 +272,12 @@
         d.autoplay = function () { return 0; };
       });
     }
+    // v3.7 (plan §2.2 / §5.5): bosses are tuned against a player who walks into a third of the telegraphs
+    // (DD.AutoPlay.tgMiss; tgmiss=<0..1> overrides, tgmiss=0 = perfect dodging)
+    const tg0 = DD.AutoPlay.tgMiss;
+    DD.AutoPlay.tgMiss = Math.max(0, Math.min(1, +t.param('tgmiss', 0.33) || 0));
     try { return simsInner(t, encId, n, level, statsFn); } finally {
+      DD.AutoPlay.tgMiss = tg0;
       untune();
       saved.forEach(function (x) { x.d.autoplay = x.f; });
     }
@@ -310,6 +315,7 @@
       const st = statsFn ? statsFn(s) : {};
       st.hpLost = Math.round(100 * (1 - s.units.filter(function (u) { return u.kind === 'hero'; }).reduce(function (a, h) { return a + (h.downed ? 0 : h.hp); }, 0) /
         Math.max(1, s.units.filter(function (u) { return u.kind === 'hero'; }).reduce(function (a, h) { return a + h.maxHp; }, 0))));
+      st.won = res.result === 'victory' ? 1 : 0;
       per.push(st);
       for (const k in st) agg[k] = (agg[k] || 0) + st[k];
       if (t.param('fights', '0') === '1') t.log('#' + i + ' ' + (res.result || 'timeout') + ' in ' + res.rounds + ' rounds ' + JSON.stringify(st));
@@ -317,7 +323,7 @@
     const m = per.length || 1;
     const avgOf = function (k) { return ((agg[k] || 0) / m).toFixed(1); };
     t.log(encId + ' (level ' + level + (t.param('real', '0') === '1' ? ', real heroes' : t.param('party', '') ? ', ' + t.param('party', '') : ', fixture party') + '): won ' + wins + '/' + m +
-      ' (' + Math.round(100 * wins / m) + '%), avg rounds ' + (rounds / m).toFixed(1) + ', timeouts ' + timeouts + ', avg ' +
+      ' (' + Math.round(100 * wins / m) + '%), avg rounds ' + (rounds / m).toFixed(1) + ', timeouts ' + timeouts + ', tgmiss ' + DD.AutoPlay.tgMiss + ', avg ' +
       Object.keys(agg).map(function (k) { return k + ' ' + avgOf(k); }).join(', '));
     if (Object.keys(tb).length) {
       const avg = function (o) { const r = {}; Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).forEach(function (k) { r[k] = Math.round(o[k] / m); }); return r; };
@@ -330,17 +336,21 @@
    * The balance bands the sim suites guard (AutoPlay at the v2 level band, full HP, no items). Real heroes (real=1, with
    * the hero files loaded) are the target — hard but fair: a competent party wins most of the time and pays for it. The
    * fixture party (the default: isolated runs) hits far softer than real kits, so its band is a loose yardstick: not a
-   * walk, and either won now and then or close (the boss left under 35% HP on average).
+   * walk, and either won now and then or close (the boss left under 35% HP on average). v3.7 (plan §2.2): "not a walk"
+   * is act 1's rule now: lost now and then, or the winners lose 30%+ of their HP (the fairness pass makes a careful party
+   * win more; the v3.7 balance stage sets the rates with the boss HP rows).
    */
   function checkBand(t, r, level, bossId) {
     if (t.param('tune', '') || t.param('party', '') || level !== BAND) return;
     const left = (r.agg.bossHp || 0) / r.n / Math.max(1, DD.getEnemy(bossId).hp);
-    const pct = Math.round(r.rate * 100) + '%, ' + r.rounds.toFixed(1) + ' rounds, boss HP left ' + Math.round(left * 100) + '%';
+    const won = r.per.filter(function (st) { return st.won; });
+    const hurt = won.length ? won.reduce(function (a, st) { return a + (st.hpLost || 0); }, 0) / won.length : 100;
+    const pct = Math.round(r.rate * 100) + '%, ' + r.rounds.toFixed(1) + ' rounds, boss HP left ' + Math.round(left * 100) + '%, winners lost ' + Math.round(hurt) + '% HP';
     if (t.param('real', '0') === '1') {
       t.ok(r.rate >= 0.55 && r.rate <= 0.92, 'real heroes: win rate in the hard-but-fair band (' + pct + ')');
       t.ok(r.rounds <= 14, 'real heroes: fights stay reasonable (' + pct + ')');
     } else {
-      t.ok(r.rate <= 0.95, 'fixture party: not a walk (' + pct + ')');
+      t.ok(r.rate <= 0.95 || hurt >= 30, 'fixture party: not a walk: lost now and then, or the winners lose 30%+ of their HP (' + pct + ')');
       t.ok(r.rate >= 0.15 || left <= 0.35, 'fixture party: winnable, or at least close (' + pct + ')');
       t.ok(r.rounds <= 20, 'fixture party: fights end (' + pct + ')');
     }
@@ -376,7 +386,7 @@
   T.suite('bosses_act2: lich arena, roles and registry', function (t) {
     const def = DD.getEnemy('lichtenstein'), N = L().N;
     t.ok(def && def.tier === 'boss' && def.act === 2 && def.boss && def.boss.title, 'lichtenstein is an act 2 boss with a title');
-    t.ok(def.hp >= 200 && def.hp <= 320, 'HP ' + def.hp);
+    t.ok(def.hp >= 200 && def.hp <= 400, 'HP ' + def.hp + ' (v3.7: the notice\'s weight moved into HP and wind-ups)');
     t.ok(typeof def.ai === 'function' && !def.turnsPerRound, 'custom planner, one turn a round');
     t.eq(def.skills.join(), 'lich_overdue_notice,lich_interns', 'his skill list is what he does at once (reach / AutoPlay read it)');
     L().WINDUPS.forEach(function (id) {
@@ -411,7 +421,8 @@
     for (let k = 1; k <= 6; k++) { lichFight(k); sigs[L().shelves().map(function (q) { return q.obj.data.role[0]; }).join('')] = 1; }
     t.ok(Object.keys(sigs).length > 1, 'shelf roles vary between fights (' + Object.keys(sigs).length + ' layouts in 6 seeds)');
     t.ok(DD.defs.narration.lich_renew && DD.defs.narration.lich_phase2 && DD.defs.narration.lich_victory, 'narration keys registered');
-    t.ok(N.notice >= 8 && N.final >= 18, 'numbers in the act 2 boss range (notice ' + N.notice + ', Final Notice ' + N.final + ')');
+    t.ok(N.notice >= 4 && N.notice <= 6 && N.final >= 18, 'numbers in the act 2 boss range (v3.7: notice ' + N.notice + ', Final Notice ' + N.final + ')');
+    t.eq(DD.getSkill('lich_overdue_notice').cooldown, 1, 'v3.7: the notice cools down a turn (every other turn)');
   });
 
   T.suite('bosses_act2: lich attacks deal exactly their desc damage', function (t) {
@@ -422,18 +433,19 @@
     parkHeroes([mage, rogue]);
     put(lich, 7, 2);
     put(mage, 7, 5);
-    // Overdue Notice (at once): 9, + Late Fees
+    // Overdue Notice (at once): N.notice (4), no Late Fees (v3.7: they ride on his wind-ups)
     const sk = DD.getSkill('lich_overdue_notice');
-    t.ok(new RegExp('\\b' + N.notice + '\\b').test(DD.skillDesc(sk, 1, null)), 'notice desc shows ' + N.notice);
+    t.ok(new RegExp('\\b' + N.notice + '\\b').test(DD.skillDesc(sk, 1, null)) && /Late Fees don't apply/.test(DD.skillDesc(sk, 1, null)), 'notice desc shows ' + N.notice + ' and no fees');
     let hp = mage.hp;
     now(lich, 'lich_overdue_notice', mage, { anchor: 'unit' });
     t.eq(hp - mage.hp, N.notice, 'Overdue Notice deals ' + N.notice);
     DD.Act.addStatus(lich, 'lich_late_fees', { stacks: 3, turns: -1, silent: true }, lich);
     t.eq(L().fees(lich), 3, 'fees 3');
-    t.eq(L().teleDmg(lich, N.notice), N.notice + 3, 'the shown number includes the fees');
+    t.eq(L().teleDmg(lich, N.bookfall), N.bookfall + 3, 'a wind-up\'s shown number includes the fees');
+    t.eq(DD.AI.telegraphFlat(lich), 0, 'his at-once reach carries none of them');
     hp = mage.hp;
     now(lich, 'lich_overdue_notice', mage, { anchor: 'unit' });
-    t.eq(hp - mage.hp, N.notice + 3, 'Overdue Notice with Late Fees 3 deals ' + (N.notice + 3));
+    t.eq(hp - mage.hp, N.notice, 'Overdue Notice with Late Fees 3 still deals ' + N.notice);
     DD.Act.removeStatus(lich, 'lich_late_fees', { silent: true });
     // it's mail: no line of sight needed (a shelf between doesn't help), but it has a range
     fullHp([mage]);
@@ -494,6 +506,7 @@
     t.eq(a - mage.hp, N.quiet, 'QUIET!!! deals ' + N.quiet);
     t.eq(b - rogue.hp, N.quiet, 'QUIET!!! reaches 3 tiles');
     // Final Notice: whole rows
+    mage.maxHp = Math.max(mage.maxHp, 60);        // v3.7: Final Notice (35) outhits a test mage's HP
     fullHp([mage, rogue]);
     put(mage, 5, 9); put(rogue, 5, 7);
     const row = []; for (let x = 0; x < f.s.grid.w; x++) if (DD.Grid.isWalkable(x, 9)) row.push({ x: x, y: 9 });
@@ -598,7 +611,8 @@
     killAll('lich_intern');
     DD.Combat.giveTurnTo(lich);
     t.eq(L().fees(lich), Math.min(N.feeCap, 2 * N.feeRate + 2), '+' + N.feeRate + ' with no skeleton left (up to the cap, ' + N.feeCap + ')');
-    t.ok(new RegExp('His attacks deal \\+' + L().fees(lich) + ' damage').test(DD.getStatus('lich_late_fees').desc(st())), 'status desc shows the live bonus');
+    t.ok(new RegExp('His wind-ups \\(Bookfall, SHHHH!, QUIET!!!, Final Notice\\) deal \\+' + L().fees(lich) + ' damage; the Overdue Notice doesn\'t').test(DD.getStatus('lich_late_fees').desc(st())),
+      'status desc shows the live bonus, on his wind-ups only');
     const growth = 'gains ' + N.feeRate + ' more at the end of each of his turns (' + N.feeRate2 + ' below half HP), +1 per living';
     t.ok(DD.getStatus('lich_late_fees').desc(st()).indexOf(growth) >= 0, 'and how it grows');
     // below half HP (FINAL NOTICE) they grow faster
@@ -609,13 +623,18 @@
     t.eq(L().fees(lich) - f1, N.feeRate2, 'FINAL NOTICE: +' + N.feeRate2 + ' a turn');
     L().data(lich).phase = 1;
     t.ok(DD.getStatus('lich_late_fees').desc(null).length > 10, 'desc without an instance');
-    // every hit of his gets the fees (flat, after the multipliers)
+    // v3.7: his wind-ups get the fees (flat, after the multipliers); the notice doesn't
     const mage = hero('test_mage');
     parkHeroes([mage]);
     put(lich, 7, 2); put(mage, 7, 5);
     let hp = mage.hp;
+    t.ok(L().fees(lich) > 0, 'he holds fees (' + L().fees(lich) + ')');
     now(lich, 'lich_overdue_notice', mage, { anchor: 'unit' });
-    t.eq(hp - mage.hp, N.notice + L().fees(lich), 'the notice deals ' + N.notice + ' + fees');
+    t.eq(hp - mage.hp, N.notice, 'the notice deals a plain ' + N.notice);
+    mage.hp = mage.maxHp; hp = mage.hp;
+    now(lich, 'lich_bookfall', { x: mage.x, y: mage.y }, { anchor: 'ground', tiles: [{ x: mage.x, y: mage.y }] });
+    t.eq(hp - mage.hp, N.bookfall + L().fees(lich), 'a Bookfall deals ' + N.bookfall + ' + fees');
+    mage.hp = mage.maxHp;
     // wind-up numbers carry the fees live and follow every change (no frozen number)
     const it = DD.AI.windUp(lich, 'lich_bookfall', { x: mage.x, y: mage.y }, { tiles: [{ x: mage.x, y: mage.y }], label: 'Bookfall' });
     t.ok(it && it.dmgAuto !== false, 'no frozen wind-up number');
@@ -635,7 +654,8 @@
     mage.maxHp = mage.hp = 99;
     hp = mage.hp;
     now(lich, 'lich_overdue_notice', mage, { anchor: 'unit' });
-    t.eq(hp - mage.hp, N.notice + N.feeCap, 'a capped notice deals ' + N.notice + ' + ' + N.feeCap + ' at most (here, with no boss row)');
+    t.eq(hp - mage.hp, N.notice, 'at the cap the notice still deals ' + N.notice);
+    t.eq(DD.AI.describe(lich, it).dmg, N.bookfall + N.feeCap, 'a capped wind-up shows ' + N.bookfall + ' + ' + N.feeCap + ' at most (here, with no boss row)');
     t.ok(L().waiveFees(lich) && L().fees(lich) === 0, 'waived');
     t.eq(DD.AI.describe(lich, it).dmg, N.bookfall, 'the wind-up shows the plain number again');
     DD.AI.clearIntents(lich, false);
@@ -675,7 +695,8 @@
     t.eq(L().nextStep(lich), 'bookfall', 'the passive names the next step');
     const p1 = [turn(), turn(), turn(), turn(), turn()];
     t.log('phase 1: ' + JSON.stringify(p1));
-    t.ok(p1.every(function (x) { return x.notice; }), 'an Overdue Notice every turn');
+    t.ok(p1.filter(function (x) { return x.notice; }).length === 3 && p1.every(function (x, i) { return i === 0 || x.notice !== p1[i - 1].notice; }),
+      'an Overdue Notice every other turn (v3.7: cooldown 1)');
     t.eq(p1[0].windups.join(), 'lich_bookfall', 'step 1: Bookfall (wind-up)');
     t.eq(p1[1].windups.join(), 'lich_bookfall+2nd', 'step 2: its Second Printing (wind-up, after the first wave landed)');
     t.eq(p1[2].windups.join(), 'lich_shhh', 'step 3: SHHHH! (wind-up)');
@@ -1056,14 +1077,22 @@
     t.ok(nums.checked >= 12, 'checked ' + nums.checked + ' wind-up hits (' + nums.windups + ' wind-ups)');
     t.eq(nums.bad.length, 0, 'every wind-up hit deals the number it showed' + (nums.bad.length ? ': ' + nums.bad.slice(0, 3).join('; ') : ''));
     t.eq(L().data(lich2).phase, 2, 'both phases covered');
-    // and over AutoPlay fights (heroes acting on their own, Weak now and then)
-    const auto = watchNumbers(function () {
-      for (let k = 0; k < 2; k++) {
-        realFight('boss_lichtenstein', 40 + k);
-        weakenedAutoplay(L().findLich(), 40);
-      }
-    });
+    // and over AutoPlay fights (heroes acting on their own, Weak now and then). v3.7 review: AutoPlay walks into a third
+    // of the telegraphs (tgmiss 0.33), so his wind-ups, most of his damage now, really land on heroes here (at 0 they
+    // checked none)
+    const tg0 = DD.AutoPlay.tgMiss;
+    DD.AutoPlay.tgMiss = 0.33;
+    let auto;
+    try {
+      auto = watchNumbers(function () {
+        for (let k = 0; k < 2; k++) {
+          realFight('boss_lichtenstein', 40 + k);
+          weakenedAutoplay(L().findLich(), 40);
+        }
+      });
+    } finally { DD.AutoPlay.tgMiss = tg0; }
     t.log('AutoPlay fights: ' + auto.checked + ' wind-up hits checked');
+    t.ok(auto.checked > 0, 'AutoPlay fights: wind-up hits were checked (' + auto.checked + ')');
     t.eq(auto.bad.length, 0, 'AutoPlay fights: every wind-up hit deals the number it showed' + (auto.bad.length ? ': ' + auto.bad.slice(0, 3).join('; ') : ''));
     // areas: every hit of his (and his minions') lands inside the area it showed / declares
     const W = T.contentHelpers && T.contentHelpers.watchAreas;
@@ -1395,6 +1424,13 @@
     fullHp([mage, rogue, knight, cleric]);
     t.ok(DD.Grid.los(iris, mage) && !DD.Grid.los(iris, rogue) && !DD.Grid.los(iris, cleric) && DD.Grid.dist(iris, knight) === 1, 'premise: mage in sight, rogue behind a pillar, cleric behind a mirror, knight next to her');
     const desc = function () { return DD.getEnemy('dr_iris').passive.desc(iris); };
+    if (!t.param('tune', '')) t.ok(N.gaze === 5 && N.gaze2 === 6, 'v3.7 light touch (plan §2.2): the gaze deals 5, 6 in phase 2 (was 6 / 7): ' + N.gaze + ' / ' + N.gaze2);
+    // v3.7 review: her wind-ups carry the requested ×1.45 -> ×1.2 row cut (contract code check (c)): at ×1.2 they hit what
+    // v3.6's 12 / 12 / 26 hit at ×1.45
+    if (!t.param('tune', '')) {
+      t.ok([['beam', 12], ['exam', 12], ['disintegrate', 26]].every(function (p) { return Math.round(N[p[0]] * 1.2) === Math.round(p[1] * 1.45); }),
+        'rays ' + N.beam + ', Eye Exam ' + N.exam + ', Disintegrate ' + N.disintegrate + ' at ×1.2 = v3.6 at ×1.45');
+    }
     t.ok(new RegExp('every hero she can see takes ' + N.gaze + ' damage, except right next to her').test(desc()), 'passive line: ' + desc());
     t.ok(/Pillars and mirrors block her view/.test(desc()) && new RegExp('From round ' + N.closing).test(desc()), 'and says what blocks it, and when that ends');
     const rec = recorder();
@@ -1717,6 +1753,7 @@
     t.ok(!mg.downed && mg.hp === 2, 'the 2-HP mage at the back is left alone');
     DD.AI.clearIntents(l4, false);
     L().waiveFees(l4);
+    DD.Act.setCooldown(l4, 'lich_overdue_notice', 0);   // v3.7: every other turn; this one gets a notice again
     t.ok(DD.Act.addStatus(l4, 'taunt', { turns: 1 }, ro), 'the rogue taunts him from the back');
     rec.clear();
     DD.Combat.giveTurnTo(l4);

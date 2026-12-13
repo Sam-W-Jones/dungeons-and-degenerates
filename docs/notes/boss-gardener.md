@@ -218,3 +218,61 @@ of a batch), `trace=1` (its HP, plants and the heroes each round), `tracelog=<ro
 ## QA fixes (Nov 17, QA FIXER content cluster; the full list: docs/notes/boss-svammiel.md "QA fixes (Nov 17)")
 - **voice-3**: the spawn bark "[SCANNING] Weeds detected. Scheduling removal." (no party size: permanent deaths reach act 4).
   Suite "boss_gardener: QA voice-3" lints every act-4 bark and narration pool for a written hero count.
+
+## v3.7 "Fair Fights" (v37:doors, Dec 8; plan `.tmp/bal-fairness/plan.md` §2.2 / W6, gates `docs/notes/v37-contract.md`)
+The plan: gard_shears about -30%.
+- **Numbers** (`js/data/bosses/gardener.js` `N`, :38-42; the skills and descs read `N`): Pruning Shears 14 → **10**
+  (-29%, its biggest at-once hit), Weed and Feed 16 → **18** (a wind-up you step out of). Mow the Lawn stays **26**, the top
+  of the "big wind-up 20-26" band its registry test holds it to (I tried 28: the band test said no).
+- Nothing else changed: the docket, the plants, the gnome jam, the drums, Overgrowth Mode, Safe Mode.
+
+### Numbers (v3.7; `tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, 50-seed pages pooled with `tools/fair_pool.sh`)
+Overrides on every page: `bal=encounters.boss_galbraith.dmg:0.92,encounters.boss_goats.dmg:0.92,
+encounters.boss_league.dmg:0.92,encounters.boss_gardener.dmg:0.92,encounters.boss_svammiel.dmg:0.92` (the Gardener at
+0.92 damage, hp 0.75 kept: ×1.196 with `act[4]`). Shares of party max a fight (~192). Caveat: start=4 parties are weaker
+than real arrivals.
+
+| page (seeds) | numbers | n | at once | biggest | wind-up | mechanic share | rounds | won |
+|---|---|---|---|---|---|---|---|---|
+| sv7 baseline (412600-699; row ×1.45 damage) | v3.6: shears 14 | 85 | 40.3% ✗ | Pruning Shears 21.5% ✗ | 42.0% | 50.8% | 11.4 | 81% (69/85) |
+| d2 (413000-099) | shears 10, Weed and Feed 18 | 99 | 21.7% | Pruning Shears 9.3% | 34.2% | 60.7% | 9.5 | 95% (94/99) |
+| d3 (413100-199) | same | 98 | 21.9% | Pruning Shears 9.9% | 33.8% | 60.2% | 9.2 | 98% (96/98) |
+| d4 (413200-299) | same | 99 | 21.8% | Pruning Shears 9.8% | 31.8% | 59.0% | 8.9 | 97% (96/99) |
+| d5 (413300-399) | same | 98 | 21.4% | Pruning Shears 10.7% | 26.4% | 55.1% | 8.9 | 98% (96/98) |
+| **d2-d5 pooled** | **as landed** | **394** | **21.7%** | **Pruning Shears 9.9%** | **31.6%** | **58.9%** | **9.1** | **97.0% (382/394)** |
+
+Pooled: all of its damage 58.5% of party max a fight (88.9% in v3.6; adds 1.7%, the vines); wind-ups 7.1 started / 5.6
+landed a fight, 43% of the landings hit a hero; mows 3.6-4.1 a fight, gnome jams 0.3-0.5.
+Most of the drop is the row (×1.45 → ×0.92 damage, G16); the shears cut alone moves the at-once share ~6 points.
+**For the tuner**: still the hardest door at start=4 (97%), but over the plan's 91-95% band; its lever is
+`encounters.boss_gardener.hp` (today ×0.75).
+
+### Deviations
+- Weed and Feed 16 → 18 (the plan only cut the shears): a small push for the wind-ups, which carry the fight.
+
+### Requests
+- **tuner (js/data/balance.js)**: `encounters.boss_gardener.dmg` 1.45 → **0.92** (keep hp 0.75): ×1.3 × 0.92 = ×1.196 ≤
+  1.2 (G16); the numbers above are measured with it.
+- **tuner / DOCS**: DESIGN §5 "Balance rows" bullet (`docs/DESIGN.md` :398-399, "the Gardener ×0.75 HP / ×1.45 damage").
+
+### Tests (`tests/content/boss_gardener.js`)
+- No change needed: the registry's band check (shears 10-14, mow 20-26) and every desc read `N`. 24 suites PASS
+  isolated.
+
+## v3.7 doors fix (v37:doors:fix, Dec 9) — checked, no change
+- The step's item holds: Pruning Shears 14 → 10.
+- One-shot check (the lead's decision 2, at a ×1.2 row): Mow the Lawn 26 → 31.2 (Jam 20 → 24), Weed and Feed 18 → 21.6,
+  Harvest Festival's gourds 10: none takes the lightest act-4 hero (~37 max HP) from full to 0 on its own, and each is
+  a marked wind-up you step out of. **At today's row (×1.45 × 1.3 = ×1.885) Mow the Lawn is 49, a one-shot**: the
+  requested row 0.92 (above) is what keeps it fair.
+- Fix page pair (`tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, seeds 413700-799, the builder's overrides incl.
+  the Gardener 0.92): n 100 · at once 25.6% ✓ (G13) · biggest the shears 10.4% ✓ (G14) · wind-up 34.9% · adds 2.3% ·
+  mechanic share 57.5% ✓ (G15) · rounds 9.8 · won 100% (100/100). Caveat: start=4 parties are weaker than real arrivals.
+
+## v3.7 doors re-check (v37:doors:recheck, Dec 9) — checked, no change
+- Probe (`.tmp/bal-v37/doors-recheck/probe.js`, random real parties at L5.5, tgMiss 0.33, 12 fights, seeds 413680-691):
+  at the requested ×1.196 the biggest hits on a hero are Mow the Lawn 31, Weed and Feed 22, shears 14; no one-shot from
+  full (the lightest level-5 hero has 32). At today's row (×1.885) Mow is 49 and took full-HP heroes of 34-48 max HP to 0
+  seven times in 12 fights (3/12 won): the requested 0.92 row is what keeps it fair.
+- Re-check page (`tools/sim.sh` start=4 `fair=1&tgmiss=0.33`, seeds 413500-549, the builder's rows; n 50): at once 21.0% ✓,
+  biggest shears 10.4% ✓, wind-up 29.9%, mechanic share 58.2% ✓, won 94% (47/50).

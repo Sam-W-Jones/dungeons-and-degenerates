@@ -28,7 +28,7 @@
   const TABLE = 'svam_dm_table', RIGGED = 'svam_rigged_die', MASTER = 'svam_master_die';
   const FLOOR = 'svam_linoleum', VOID = 'svam_void', STUB = 'svam_stub';
   const WINGS = 'svam_wings', FUDGE = 'svam_fudge', CAUGHT = 'svam_caught', GUARD = 'svam_guard', CLOCK = 'svam_clocking_in';
-  const NEXT_RULE = 'svam_next', CUR_RULE = 'svam_cheat', RULINGS_RULE = 'svam_rulings';
+  const NEXT_RULE = 'svam_next', CUR_RULE = 'svam_cheat', RULINGS_RULE = 'svam_rulings', FALL_RULE = 'svam_long_way_down';
   const PHASE_RULE = { nat20: 'svam_p_nat20', twice: 'svam_p_twice', cutscenes: 'svam_p_cutscenes', floor: 'svam_p_floor',
     pencil: 'svam_p_pencil', dice: 'svam_p_dice' };
   // Knobs. Author sims (real random parties, L6, bare: tests/content/boss_svammiel.js "zz", sim=1) put the plan's numbers
@@ -37,16 +37,22 @@
   // one action a turn in phase 3, one new wind-up a round, Master Dice 12 HP. V3 review: the Round Cheat draw had always
   // taken the deck's first card (lava every other round); with the real weighted deck, the pencil capped at half a
   // round's damage (no stalls) and Natural Twenty 12 / Hellfire Rain 14: 60% won at L6 (200 fights; plan band 55-62%).
+  // v3.7 (fair fights, docs/notes/boss-svammiel.md "v3.7"): his threat moves from at-once hits into the floor and his
+  // wind-ups. Natural Twenty is a snap cheat (a Fudge token) for 12 -> 10 (what an honest 20 deals); his everyday roll is
+  // the honest d20, announced a turn ahead and rolled out loud (honest: what a 20 deals: half the roll, rounded down;
+  // honestRange; honestCalls: how many heroes can be named at once); Pitchfork 10 -> 6, Wing Buffet 6 -> 3; Hellfire
+  // Rain 14 -> 26 on up to 4 crosses (3); a hero's fall 25% -> 30%.
   const N = {
     hp: 360, armor: 0, p2: 2 / 3, p3: 1 / 3, init: 4, mov: 5,
-    pitchfork: 10, nat20: 12, nat20Range: 6, buffet: 6, buffetPush: 2, rain: 14, rainCenters: 3, honest: 13, honestLow: 7,
+    pitchfork: 8, nat20: 10, nat20Range: 6, buffet: 3, buffetPush: 2, rain: 28, rainCenters: 4,
+    honest: 20, honestRange: 12, honestCalls: 2,
     // BAL (Nov 15) cut the Master Die 12 -> 6 HP for AutoPlay (two-hit objects barely score for it); QA FIGHTS-08 (Nov 17):
     // back to 12, so phase 3 stays a puzzle for a human (at 6 every die fell to one hit); AutoPlay's objectValue is RULES'.
     // fudgeFloor: every new phase gives him at least that many Fudge tokens, however many Rigged Dice broke (FIGHTS-07)
     rulings: 2, rulingDmg: 10, fudge: 3, fudgeFloor: 1, dieHp: 12, dieHype: 8, masterHp: 12, masterDice: 3,
-    pencil: 5, pencilShare: 0.5, dropPerRound: 2, fall: 30, caught: 1.25, fallShare: 0.25,
+    pencil: 5, pencilShare: 0.5, dropPerRound: 2, fall: 30, caught: 1.25, fallShare: 0.35,
     p2Turns: 2,          // I Go Twice: initiative entries a round in phase 2 (E2)
-    p3Acts: 1,           // actions a turn in phase 3 (the plan: 2; see above)
+    p3Acts: 2,           // actions a turn in phase 3 (the plan: 2; see above)
     windsPerRound: 1,    // new wind-ups a round (I Go Twice doesn't double them)
     walkPenalty: 0, roundCheats: 1, masterHint: 45, riggedHint: 10,
     impHp: 18, jab: 7, impsPer: 2, impsAlive: 4, hypeTax: 30, tiltDist: 2, tiltBump: 3, lava: 8, moveAp: 2,
@@ -62,8 +68,9 @@
     blatant: ['svam_lava', 'svam_no_healing', 'svam_ban', 'svam_tilt', 'svam_panel_swap', 'svam_moving_costs', 'svam_swap',
       'svam_wander', 'svam_no_signatures', 'svam_hype_tax'],
   };
-  // his immediate attacks by state (wind-ups are scripted, never slots: threat shading shows what he does at once)
-  const KIT = { normal: ['svam_pitchfork', 'svam_nat20', 'svam_buffet'], caught: ['svam_pitchfork', 'svam_honest', 'svam_buffet'] };
+  // his immediate attacks by state (wind-ups are scripted, never slots: threat shading shows what he does at once).
+  // v3.7: Natural Twenty needs a Fudge token (canUse: a snap cheat), so the honest d20 is his everyday roll
+  const KIT = { normal: ['svam_pitchfork', 'svam_nat20', 'svam_honest', 'svam_buffet'], caught: ['svam_pitchfork', 'svam_honest', 'svam_buffet'] };
 
   // ---- the board: 5 columns A-E (x 1-3 … 13-15) × 4 rows (y 1-3 … 10-12) of 3×3 panels over the void ------------
   const COLS = 'ABCDE';
@@ -119,6 +126,8 @@
   }
   function heroes(st) { return (st || S()).units.filter(function (u) { return active(u) && u.kind === 'hero'; }); }
   function fallDmg(u) { return Math.max(1, Math.ceil(u.maxHp * N.fallShare)); }
+  /** A hero's fall, from the knob ("30%"). */
+  function fallText() { return Math.round(N.fallShare * 100) + '%'; }
   function quietPick(list) { return list && list.length ? list[Math.floor(DD.rng.next() * list.length)] : ''; }
   function pool(key, fallback) {
     const lines = DD.defs.narration[key];
@@ -134,7 +143,7 @@
       cur: null, next: null, drawn: {}, lastId: null, dmg: {}, collapsed: [], gone: [], lava: [], drop: null, taken: 0,
       twiceFrom: 0, windNext: 'svam_collapse', reasons: [], panels: {}, panelOrder: [], base: {},
       stats: { rulings: 0, rigged: 0, master: 0, caught: 0, falls: 0, pencil: 0, drops: 0, collapses: 0, rains: 0, imps: 0,
-        cheats: 0, snaps: 0, refused: 0, stuns: 0, turns: 0, phase2: 0, phase3: 0, lost: 0, cancelled: 0 },
+        cheats: 0, snaps: 0, nat20: 0, honest: 0, refused: 0, stuns: 0, turns: 0, phase2: 0, phase3: 0, lost: 0, cancelled: 0 },
     };
   }
   /** The fight state (created when missing; never call from a pure query: use peek). */
@@ -680,6 +689,11 @@
     desc: 'The first hit of ' + N.snapMin + '+ damage on him this round deals 1.',
     quips: ['That roll? It was a 1. I saw it. Nobody else did.', 'Natural 1! Trust me. I\'m a professional.'],
     counter: 'DM (whispering): "One big hit a round turns into a 1. Poke first, then swing."' });
+  // v3.7: his Natural Twenty (Allegedly) skill spends a token (svam_nat20 is the phase cheat's id: this one is the snap)
+  cheat({ id: 'svam_snap20', name: 'Natural Twenty (Allegedly)', icon: '🎲', snap: true,
+    desc: 'His d20, rolled where nobody can see it, is a 20.',
+    quips: ['Rolled it behind my back. Twenty. You\'re welcome.', 'Twenty! Under my wing, where dice belong.'],
+    counter: 'DM (whispering): "Every Twenty he claims burns a Fudge token. Break his Rigged Dice and he runs out of lies."' });
   cheat({ id: 'svam_nat20', name: 'Initiative? Natural 20.', icon: '🎯', phase: true,
     desc: 'His round-1 initiative roll is a 20.',
     quips: ['Natural 20! Take my word for it. My word is law.', 'Twenty! Again! The odds? One. The odds are one.'],
@@ -1128,18 +1142,22 @@
   function passiveText(u) {
     const st = S();
     const F = u && st && st.units.indexOf(u) >= 0 ? peek(st) : null;
-    const snaps = 'Fudge tokens ' + (F ? F.fudge : N.fudge) + ' (snap cheats Reroll! / That\'s a 1 Now, at most one a round).';
-    if (!F) return 'He cheats. Each round one cheat, announced a round ahead. ' + snaps + ' Each turn: the attack he wound up lands, one action, then a wind-up.';
-    if (F.caught) return 'CAUGHT CHEATING: grounded, an honest d20, ' + caughtText() + ' damage taken, ' + N.fall + ' a fall. One action a turn, no wind-ups, no cheats.';
+    const snaps = 'Fudge tokens ' + (F ? F.fudge : N.fudge) + ' (snap cheats Reroll! / That\'s a 1 Now / Natural Twenty, at most one a round).';
+    // v3.7: what actOnce does (Wing Buffet when crowded or someone's at the edge, a Natural Twenty while he holds 2+
+    // tokens, else the honest d20 announced a turn ahead)
+    const honest = ' His action: usually the honest d20, announced a turn ahead on a hero he can see (it lands with his wind-ups; ' +
+      'a second action names a second hero).';
+    if (!F) return 'He cheats. Each round one cheat, announced a round ahead. ' + snaps + ' Each turn: the attack he wound up lands, one action, then a wind-up.' + honest;
+    if (F.caught) return 'CAUGHT CHEATING: grounded, an honest d20 (announced a turn ahead), ' + caughtText() + ' damage taken, ' + N.fall + ' a fall. One action a turn, no other wind-ups, no cheats.';
     if (F.phase >= 3) {
       return 'FINE. NO MORE FLOOR. This round: no round cheat (he is busy). The floor drops ' + N.dropPerRound + ' panels a round (next: ' +
         (F.drop ? F.drop.ids.join(', ') : 'none') + '). Pencilled HP: he erases up to ' + N.pencil + ' per standing Master Die (' + standingMaster() +
-        ' standing) of the damage he took each round (never more than ' + shareText() + ' of it). ' + actsText() + ', Hellfire Rain wind-ups. ' + snaps + ' Break all the Master Dice to catch him.';
+        ' standing) of the damage he took each round (never more than ' + shareText() + ' of it). ' + actsText() + ', Hellfire Rain wind-ups. ' + snaps + honest + ' Break all the Master Dice to catch him.';
     }
     const turns = F.phase === 2 ? 'He takes ' + words(N.p2Turns) + ' turns a round. Each turn: one action, then a wind-up if none is pending (at most ' +
       words(N.windsPerRound) + ' new a round; Floor Collapse and Hellfire Rain take turns). A wind-up lands on his first turn after every hero has had one.'
       : 'Each turn: the wind-up from his last turn lands, one action, then a Floor Collapse wind-up on the busiest panel.';
-    return 'He cheats. This round: ' + cheatName(F.cur) + '. Next round: ' + cheatName(F.next) + '. ' + snaps + ' ' + turns +
+    return 'He cheats. This round: ' + cheatName(F.cur) + '. Next round: ' + cheatName(F.next) + '. ' + snaps + ' ' + turns + honest +
       ' Rulings ' + F.rulings + '.';
   }
 
@@ -1194,10 +1212,26 @@
     const k = h.id + '|' + d.skill.id;
     log[k] = (log[k] || 0) + d.dealt;
   }
+  /**
+   * v3.7: his floor is a long way down. A hero's fall in his fight costs N.fallShare of max HP (the engine's pit: 25%);
+   * a fall something else already changed (an item, a passive) scales by the same ratio. A whole-fight rule chip, so
+   * every preview, dry run and threatAt (fallDmg) plays the same number.
+   */
+  const PIT_SHARE = 0.25;
+  function fallRule() {
+    return { id: FALL_RULE, name: 'It\'s a Long Way Down', icon: '🕳️', turns: -1, silent: true, source: ACTOR,
+      desc: 'On his floor a grounded hero who falls loses ' + fallText() + ' of max HP (not the usual 25%), then climbs out on the nearest panel.',
+      hooks: { modifyFinalDamage: function (d) {
+        const t = d && d.target;
+        if (!t || t.kind !== 'hero' || d.cause !== 'fall' || !(d.amount > 0)) return;
+        d.amount = d.amount === Math.max(1, Math.ceil(t.maxHp * PIT_SHARE)) ? fallDmg(t) : Math.max(1, Math.round(d.amount * N.fallShare / PIT_SHARE));
+      } } };
+  }
   const HOOKS = {
     onCombatStart: function (unit) {
       const st = S();
       const F = fight(st);
+      if (!st.rules.some(function (r) { return r.id === FALL_RULE; })) DD.Act.addRule(fallRule());
       if (st.grid && st.grid.tiles.some(function (t) { return t.t === FLOOR; })) ensurePanels(st);
       if (!F.caught && !has(unit, WINGS)) DD.Act.addStatus(unit, WINGS, { turns: -1, silent: true }, unit);
       syncFudge(unit, F);
@@ -1300,7 +1334,7 @@
     onDeath: function (unit) {
       const st = S(), F = fight(st);
       // his chips go quietly with him (no "Rule ended" spam on the victory screen)
-      const mine = [NEXT_RULE, CUR_RULE, RULINGS_RULE].concat(Object.keys(PHASE_RULE).map(function (k) { return PHASE_RULE[k]; }));
+      const mine = [NEXT_RULE, CUR_RULE, RULINGS_RULE, FALL_RULE].concat(Object.keys(PHASE_RULE).map(function (k) { return PHASE_RULE[k]; }));
       st.rules = st.rules.filter(function (r) { return mine.indexOf(r.id) < 0; });
       F.next = null; F.cur = null; F.drop = null;
       st.data.zones = [];
@@ -1370,6 +1404,12 @@
       if (api.act(u, 'svam_buffet', { x: u.x, y: u.y })) return near[0] || true;
     }
     let best = pickTarget(u, api, st, F, not, false) || (not ? pickTarget(u, api, st, F, null, false) : null);
+    // v3.7: cheating beats honesty (a Natural Twenty while he holds 2+ Fudge tokens: the last one he keeps for Reroll! /
+    // That's a 1 Now, unless there is nobody to name); otherwise he announces the honest d20
+    if (!(best && best.skillId === 'svam_nat20' && F.fudge > 1)) {
+      const named = windHonest(u, api, st, F, not);
+      if (named) return named;
+    }
     if (!best) { api.approach(u); return null; }
     if (best.moveTo && (best.moveTo.x !== u.x || best.moveTo.y !== u.y)) {
       api.moveTo(u, best.moveTo.x, best.moveTo.y);
@@ -1428,7 +1468,7 @@
     F.stats.collapses++;
     return true;
   }
-  /** Hellfire Rain: crosses around up to 3 heroes (the ones farthest from him first: the plot finds the hiders). */
+  /** Hellfire Rain: crosses around up to N.rainCenters heroes (the ones farthest from him first: the plot finds the hiders). */
   function windRain(u, api, st, F) {
     const foes = api.foes(u).filter(function (f) { return f.kind === 'hero'; });
     const list = (foes.length ? foes : api.foes(u)).slice().sort(function (a, b) { return api.dist(b, u) - api.dist(a, u) || st.units.indexOf(a) - st.units.indexOf(b); });
@@ -1442,6 +1482,31 @@
     if (!api.windUp(u, 'svam_rain', centers[0], { anchor: 'ground', tiles: out, label: 'Hellfire Rain', data: { centers: centers }, turns: windTurns(st, u) })) return false;
     F.stats.rains++;
     return true;
+  }
+  /**
+   * v3.7: the honest d20 is announced a turn ahead (a wind-up, his action for the turn): the mark goes on the best foe
+   * within its range he can see now and follows them, cover or no cover (target.los false); out of range when it lands,
+   * the roll goes nowhere. It keeps his other wind-ups' timing (windTurns). At most N.honestCalls pending, each on a
+   * different foe (a second action in a turn, I Go Twice or Bonus Action, names a second hero). Returns the foe he
+   * named, or null.
+   */
+  function windHonest(u, api, st, F, not) {
+    const named = (u.intents || []).filter(function (i) { return i.skillId === 'svam_honest'; }).map(function (i) { return i.unitId; });
+    if (named.length >= N.honestCalls) return null;
+    const def = DD.getSkill('svam_honest'), L = DD.skillLevel(def, 1), rg = def.target.range;
+    const style = DD.AI.styleOf(u), origin = { x: u.x, y: u.y };
+    let target = null, bestSc = -Infinity;
+    api.foes(u).forEach(function (f) {
+      if (f === not || named.indexOf(f.id) >= 0 || !active(f)) return;
+      const d = api.dist(u, f);
+      if (d < rg[0] || d > rg[1] || !api.los(u, f)) return;
+      const est = DD.AI.estimate(u, f, L.dmg, null);
+      const sc = est + DD.AI.targetValue(u, f, est, style, origin) + bias(st, F, f);
+      if (sc > bestSc) { bestSc = sc; target = f; }
+    });
+    if (!target || !api.windUp(u, 'svam_honest', target, { anchor: 'unit', label: 'The Honest d20 (out loud)', turns: windTurns(st, u) })) return null;
+    F.stats.honest++;
+    return target;
   }
   function windNext(u, api, st, F) {
     if (F.phase >= 3) return windRain(u, api, st, F);
@@ -1471,7 +1536,9 @@
       if (r && typeof r === 'object' && !first) first = r;
     }
     // one wind-up pending at a time, at most N.windsPerRound new ones a round (I Go Twice doesn't double them)
-    if (!F.caught && active(u) && !st.result && !(u.intents || []).length && (F.windRound !== st.round || (F.windsThisRound || 0) < N.windsPerRound)) {
+    // (v3.7: his announced honest d20 is not one of them: it rides along)
+    if (!F.caught && active(u) && !st.result && !(u.intents || []).some(function (i) { return i.skillId !== 'svam_honest'; }) &&
+      (F.windRound !== st.round || (F.windsThisRound || 0) < N.windsPerRound)) {
       if (windNext(u, api, st, F)) {
         if (F.windRound !== st.round) { F.windRound = st.round; F.windsThisRound = 0; }
         F.windsThisRound++;
@@ -1491,6 +1558,22 @@
   function eskill(def) { def.owner = 'enemy'; def.ap = 0; return DD.registerSkill(def); }
   function scripted() { return 'Only Svammiel\'s own script uses this.'; }
   function hit(ctx, v, amount, opts) { return DD.Act.damage(ctx.user, v, amount, Object.assign({ noHighGround: true }, opts || {})); }
+  /**
+   * The honest d20's damage for a roll: its share of top (what a 20 deals), rounded down. At his base 10 that is half
+   * the roll; in a fight, top is the number his desc and the wind-up badge show (DD.AI.fightLevel: his damage row in).
+   */
+  function honestDmg(roll, top) { return Math.floor(roll * top / 20); }
+  /** That rule in words, exact for any top (review fix: "half the roll" only holds at 10). */
+  function honestRule(top) { return top === 10 ? 'half the roll, rounded down' : top === 20 ? 'the roll' : 'the roll × ' + top + ' ÷ 20, rounded down'; }
+  /** The fight's damage factor on his hits (state.difficulty.dmg), read the way DD.AI.fightLevel and DD.Act.damage read it. */
+  function rowOf(u) { const s = S(); return u && u.side === 'enemy' && s && s.difficulty ? Number(s.difficulty.dmg) || 1 : 1; }
+  /** His line for an honest roll, out loud (svammiel_lines.js: svam_honest_1 / _low / _high / _20; cosmetic RNG). */
+  function honestBark(u, roll) {
+    const band = roll === 1 ? '1' : roll === 20 ? '20' : roll >= 10 ? 'high' : 'low';
+    const text = quietPick(DD.Act.partyLines(pool('svam_honest_' + band, [])));
+    if (text) DD.Act.bark(u, text);
+    return text;
+  }
   eskill({ id: 'svam_pitchfork', name: 'Pitchfork of Petty Grievances', icon: '🔱', kind: 'attack', tags: ['melee'], anchor: 'unit',
     levels: [{ dmg: N.pitchfork }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to an adjacent foe.'; },
@@ -1499,11 +1582,21 @@
       if (ctx.target) DD.FX.lunge(ctx.user, ctx.target);
       ctx.foes.forEach(function (f) { if (active(f)) hit(ctx, f, ctx.L.dmg, { tags: ['pitchfork'] }); });
     } });
+  // v3.7: a snap cheat (canUse: a Fudge token, one snap a round); using it spends the token
   eskill({ id: 'svam_nat20', name: 'Natural Twenty (Allegedly)', icon: '🎲', kind: 'attack', tags: ['ranged'], anchor: 'unit', cooldown: 1,
     levels: [{ dmg: N.nat20 }], target: { type: 'unit', range: [1, N.nat20Range], filter: 'enemy', los: true },
-    desc: function (L) { return 'He rolls a d20 where nobody can see it. It\'s a 20. Deal ' + L.dmg + ' damage to a foe within ' + N.nat20Range + ' he can see.'; },
+    canUse: function () {
+      const st = S();
+      return st && snapReady(st, peek(st)) ? true : 'A snap cheat: he needs a Fudge token (one snap a round).';
+    },
+    desc: function (L) {
+      return 'Snap cheat (costs a Fudge token; one snap a round): he rolls a d20 where nobody can see it. It\'s a 20. Deal ' + L.dmg +
+        ' damage to a foe within ' + N.nat20Range + ' he can see.';
+    },
     flavor: 'The die is behind his back. The die is always behind his back.',
     execute: function (ctx) {
+      const st = ctx.state || S(), F = peek(st);
+      if (F && snapReady(st, F)) { spendSnap(st, F, ctx.user, 'svam_snap20'); F.stats.nat20++; }
       DD.FX.text(ctx.user, '🎲 20. (Trust me.)', { color: '#ffe08a', size: 14 });
       if (ctx.targetUnit) DD.FX.projectile(ctx.user, ctx.targetUnit, { kind: 'magic', color: '#ffd34d', arc: 30, ms: 320 });
       ctx.foes.forEach(function (f) { if (active(f)) hit(ctx, f, ctx.L.dmg, { tags: ['dice'] }); });
@@ -1529,7 +1622,7 @@
       return p ? p.tiles.slice() : ctx.target ? [{ x: ctx.target.x, y: ctx.target.y }] : [];
     } },
     canUse: scripted,
-    desc: function () { return 'Wind-up: on his first turn after every hero has had one, the marked panel drops into the void: each grounded unit on it falls once (heroes: 25% of max HP, then climb out). It comes back at the end of the next round.'; },
+    desc: function () { return 'Wind-up: on his first turn after every hero has had one, the marked panel drops into the void: each grounded unit on it falls once (heroes: ' + fallText() + ' of max HP, then climb out). It comes back at the end of the next round.'; },
     flavor: 'Mind the gap. He just made the gap.',
     execute: function (ctx) {
       const st = ctx.state, F = fight(st), id = ctx.intent && ctx.intent.data && ctx.intent.data.panel;
@@ -1549,17 +1642,36 @@
       DD.FX.shake(7, 320);
       ctx.foes.forEach(function (f) { if (active(f)) hit(ctx, f, ctx.L.dmg, { element: 'fire', tags: ['hellfire'] }); });
     } });
-  eskill({ id: 'svam_honest', name: 'The Honest d20', icon: '🎲', kind: 'attack', tags: ['ranged', 'random'], anchor: 'unit',
-    levels: [{ dmg: N.honest, lowDmg: N.honestLow }], target: { type: 'unit', range: [1, N.nat20Range], filter: 'enemy', los: true },
-    desc: function (L) { return 'He has to roll where everyone can see it now. 1: nothing. 2-10: ' + L.lowDmg + ' damage. 11-20: ' + L.dmg + ' damage, to a foe within ' + N.nat20Range + ' he can see.'; },
+  // v3.7: his everyday roll (a 20 deals L.dmg = N.honest: half the roll, rounded down), announced a turn ahead
+  // (windHonest: a wind-up, so windupOnly) and rolled out loud: the roll in the log and over his head, and a line in his
+  // voice by how it went (svammiel_lines.js svam_honest_*). Review fix: under a damage row (the HUD's L.dmg is the row's
+  // top, e.g. 12 at ×1.2) the damage is the roll's share of that top, so the desc, the badge and the log stay exact.
+  eskill({ id: 'svam_honest', name: 'The Honest d20', icon: '🎲', kind: 'attack', tags: ['ranged', 'random'], anchor: 'unit', windupOnly: true,
+    levels: [{ dmg: N.honest }], target: { type: 'unit', range: [1, N.honestRange], filter: 'enemy', los: false },
+    canUse: scripted,
+    desc: function (L) {
+      const one = honestDmg(1, L.dmg);
+      return 'Wind-up, out loud: he names a foe within ' + N.honestRange + ' he can see, and on his first turn after every hero has had one he rolls a d20 at them ' +
+        'where everyone can see it (the mark follows them, cover or no cover; out of range by then, the roll goes nowhere). The damage is ' + honestRule(L.dmg) +
+        ' (a 1 deals ' + (one > 0 ? one : 'nothing') + ', a 20 deals ' + L.dmg + ').';
+    },
     flavor: 'In public. With witnesses. He hates it.',
     execute: function (ctx) {
       DD.Act.markUncertain();
       const roll = ctx.rng.int(1, 20);
-      DD.FX.text(ctx.user, '🎲 ' + roll + (roll === 1 ? ' (in public!)' : ''), { color: '#ffe08a', size: 15 });
-      if (roll === 1) { if (!sim()) DD.Act.log('Svammiel rolls an honest 1. Everyone saw it. He asks the floor to swallow him. The floor, for once, says no.', 'hero'); return; }
-      const n = roll <= 10 ? ctx.L.lowDmg : ctx.L.dmg;
-      ctx.foes.forEach(function (f) { if (active(f)) hit(ctx, f, n, { tags: ['dice'] }); });
+      // what a 20 deals in this fight (the desc's and the badge's number, his damage row in) and this roll's share of it
+      const n = honestDmg(roll, DD.AI.fightLevel(ctx.skill, ctx.level || 1, ctx.user).dmg);
+      DD.FX.text(ctx.user, '🎲 ' + roll + (roll === 1 ? ' (in public!)' : roll === 20 ? ' (a REAL one!)' : ''), { color: '#ffe08a', size: 15 });
+      if (!sim()) {
+        DD.Act.log('Svammiel rolls the honest d20 out loud: ' + roll + (n > 0 ? ', for ' + n + ' damage.' : ', for nothing.') +
+          (roll === 1 ? ' Everyone saw it. He asks the floor to swallow him. The floor, for once, says no.' : ''), roll === 1 ? 'hero' : 'enemy');
+        honestBark(ctx.user, roll);
+      }
+      if (n <= 0) return;
+      // n already carries his damage row, and DD.Act.damage multiplies his hits by it: hand it n / row (armor, Block and
+      // statuses then work on n as on any hit; the 1e-9 keeps a .5 tie, e.g. 6 on a Vulnerable hero, rounding as a 6 does)
+      const base = n / rowOf(ctx.user) + 1e-9;
+      ctx.foes.forEach(function (f) { if (active(f)) hit(ctx, f, base, { tags: ['dice'] }); });
     } });
   eskill({ id: 'svam_jab', name: 'Clipboard Jab', icon: '📋', kind: 'attack', tags: ['melee'], anchor: 'unit',
     levels: [{ dmg: N.jab }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
@@ -1576,7 +1688,7 @@
     desc: function () { return 'He flies: lava, the void, the Tilt and every floor cheat never touch him. Until somebody catches him cheating.'; } });
   DD.registerStatus({ id: FUDGE, name: 'Fudge Tokens', icon: '🎲', color: '#ff7a5c', type: 'buff', stacking: 'refresh', maxStacks: 9,
     decay: 'never', defaultTurns: -1,
-    desc: function (st) { return 'Fudge tokens: ' + st.stacks + '. Each one is a snap cheat (Reroll! or That\'s a 1 Now), at most one a round. Each Rigged Die you break takes one away for good; a new phase still deals him ' +
+    desc: function (st) { return 'Fudge tokens: ' + st.stacks + '. Each one is a snap cheat (Reroll!, That\'s a 1 Now or Natural Twenty (Allegedly)), at most one a round. Each Rigged Die you break takes one away for good; a new phase still deals him ' +
       plural(N.fudgeFloor, 'token') + ' at least.'; } });
   DD.registerStatus({ id: CAUGHT, name: 'Caught Red-Handed', icon: '🫵', color: '#ffd34d', type: 'debuff', stacking: 'none', maxStacks: 1,
     decay: 'never', defaultTurns: -1, takenMult: N.caught,
@@ -1618,7 +1730,7 @@
     draw: drawLinoleum });
   DD.registerTerrain({ id: VOID, name: 'The Void Under the Floor', walkable: false, pit: true,
     colors: { top: '#07040a', left: '#040206', right: '#030104' },
-    desc: 'Nothing down there but dropped dice and regrets. A grounded hero who falls in loses 25% of max HP and climbs out on the nearest panel; once caught, Svammiel loses ' + N.fall + '.' });
+    desc: 'Nothing down there but dropped dice and regrets. A grounded hero who falls in loses ' + fallText() + ' of max HP and climbs out on the nearest panel; once caught, Svammiel loses ' + N.fall + '.' });
   DD.registerTerrain({ id: STUB, name: 'Kids\' Table Mat', walkable: true, cost: 1, blocksLos: false,
     colors: { top: '#3a6fb0', left: '#2a5288', right: '#1f3e68' },
     desc: 'A foam play mat on a stub of floor at the edge of the board. The kids\' table stands on it.' });

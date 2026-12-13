@@ -26,6 +26,13 @@
  *                         and each hero's fights by kind hero.<id>.fk.<kind> and worn fights hero.<id>.worn.<item>), to
  *                         merge 100-seed pages with a sum; h21: the quest tallies qst.<kind>.<fightKind>.*, qst.hero.<id>.*
  *                         and qst.x.<owner>.* ("== quests", "== quests per hero", "== quests extras", after the heals)
+ *   fair=1                v3.7 (plan W1): append "== fairness" before "== errors" (per act x fight kind, per boss fight,
+ *                         the gate's healer groups from each run's lineup, the per-hero run-win shares; see fairText) and
+ *                         its own "R fair.<key>" lines, additive across pages: tools/fair_pool.sh <page.txt ...> pools
+ *                         them into the same section. Off (the default): nothing is installed and the report is unchanged
+ *   tgmiss=P              v3.7: AutoPlay misses the wind-ups' marked tiles on that share (0..1) of its unit-turns
+ *                         (DD.AutoPlay.tgMiss; its own RNG per unit-turn, never state.rng); 0 or absent = today's play.
+ *                         Bosses are tuned at tgmiss=0.33 (plan §2.2, §5.5)
  * Output (#out): campaign win rate (Wilson 95% interval) and its 3-act equivalent, act clears, levels at bosses, per-kind
  * table (party HP lost, rounds, short wins, fights with downs, signatures, Hype by source, attacks of opportunity, boss
  * wind-ups), encounter table, the gauntlet (per lane with each door's puzzle counters, by position 1..L, order
@@ -82,6 +89,9 @@
   const LEVEL = P.level ? Math.floor(+P.level) || null : null;
   const GOLD = P.gold !== undefined && P.gold !== '' && isFinite(+P.gold) ? +P.gold : null;
   const HEALERS = String(P.healers || 'ellaria,josiah').split(',');
+  // v3.7 (plan W1): the fairness report (fair=1) and the telegraph-miss share (tgmiss=, DD.AutoPlay.tgMiss)
+  let fairOn = String(P.fair) === '1';
+  const TGMISS = P.tgmiss !== undefined && P.tgmiss !== '' && isFinite(+P.tgmiss) ? Math.max(0, Math.min(1, +P.tgmiss)) : 0;
   // the last act and the stop: read from DD.finalAct() once the page's overrides are in (start()); these defaults serve
   // the tools suite, which calls the tallies without start()
   let FINAL = DD.finalAct();
@@ -794,6 +804,331 @@
     });
   }
 
+  // ---- v3.7 "Fair Fights": the fairness report (fair=1; v37:tooling, plan W1) ------------------------------------------
+  // Opt-in: with fair= off nothing here is installed, counted or printed. It folds in the m1 probes with their definitions
+  // (.tmp/bal-fairness/m1/enemies/watch.js and boss_class.awk): per act x fight kind ('a<act>.<normal|elite|mini|boss>'),
+  // per boss fight (encounter id: kind boss and the gauntlet doors), per run (the gate's healer groups, from the starting
+  // lineup whatever healers= says) and per hero (G.heroes). The section is printed from fairMap() alone, the same numbers
+  // as its "R fair.<key>" lines, so a pool of pages prints the same section (tools/fair_pool.sh mirrors fairText).
+  const FAIR_KINDS = ['normal', 'elite', 'mini', 'boss'];
+  const FAIR_DIST = ['d1', 'd2-3', 'd4-5', 'd6+', 'dX', 'env'];
+  const FAIR_REACH = ['none', 'r1', 'r2', 'r3-4', 'r5+'];
+  const FAIR_BCLS = [['atonce', 'at once'], ['windup', 'wind-up'], ['positional', 'positional'], ['dot', 'statuses'], ['adds', 'adds'], ['friendly', 'friendly']];
+  const FAIR_GROUPS = [['healer', 'healer (Ellaria or Josiah)'], ['nohealer', 'no healer'], ['ellaria', 'Ellaria parties'], ['josiah', 'Josiah parties'],
+    ['josiahOnly', 'Josiah, no Ellaria'], ['both', 'both healers'], ['valdris', 'Valdris parties'], ['valdrisNone', 'Valdris, no healer'], ['all', 'all runs']];
+  let FF = null;   // the fight under way (fairBegin .. fairEnd)
+  function FT() { return G.fair || (G.fair = { k: {}, b: {}, grp: {} }); }
+  function fairRow(key) {
+    const T = FT();
+    return T.k[key] || (T.k[key] = { n: 0, max: 0, pre: 0, pre2: 0, r12: 0, r122: 0, hit: {}, h: {}, sp: {}, wu: { land: 0, hit: 0, tiles: 0, onHero: 0 } });
+  }
+  function fairBoss(enc) {
+    const T = FT();
+    return T.b[enc] || (T.b[enc] = { n: 0, max: 0, rounds: 0, actSum: 0, cls: {}, sk: {}, wu: { start: 0, land: 0, hit: 0, tiles: 0, onHero: 0 } });
+  }
+  function mdist(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
+  function distBucket(d) { return d <= 1 ? 'd1' : d <= 3 ? 'd2-3' : d <= 5 ? 'd4-5' : 'd6+'; }
+  /** How far a damaging skill reaches from where its user stands: range + area extent (m1's reachOf, after AI reachSpec). */
+  function skillReach(d, user, lvl) {
+    try {
+      const L = DD.skillLevel(d, lvl || 1) || {};
+      const tg = DD.Targeting.targetSpec(d), shape = (d.area && d.area.shape) || 'single';
+      const size = Math.max(0, Math.floor(+DD.resolve(d.area && d.area.size, L, user || null, 1) || 0));
+      const ext = { circle: size, cross: size, ring: size, row: size, square: 2 * size, custom: 2, adjacent: 1 }[shape] || 0;
+      if (shape === 'all_foes') return 99;
+      if (shape === 'line') return Math.max(size, tg.type === 'tile' || tg.type === 'unit' ? DD.Targeting.range(user || null, d, lvl || 1)[1] : 1);
+      if (shape === 'cone') return Math.max(1, 2 * size - 1);
+      if (tg.type === 'self') return ext;
+      if (tg.type === 'dir') return 1 + ext;
+      return (+DD.Targeting.range(user || null, d, lvl || 1)[1] || 0) + ext;
+    } catch (e) { return -1; }
+  }
+  /** An enemy-side unit's reach class: the most any of its damaging skills reaches (none / r1 / r2 / r3-4 / r5+). */
+  function reachClass(u) {
+    let m = 0;
+    try {
+      DD.Combat.slotsOf(u).forEach(function (sl) {
+        const d = DD.getSkill(sl.id);
+        if (!d || !(d.levels || []).some(function (L) { return L && L.dmg; })) return;
+        m = Math.max(m, skillReach(d, u, sl.level || 1));
+      });
+    } catch (e) { return 'none'; }
+    return m >= 5 ? 'r5+' : m >= 3 ? 'r3-4' : m === 2 ? 'r2' : m === 1 ? 'r1' : 'none';
+  }
+  /** A hero unit's basic attack range (1 when unreadable): r1 / r2 / r3 (3+). */
+  function heroClass(u) {
+    let r = 1;
+    try { r = +DD.Targeting.range(u, DD.getSkill(u.basic.id), u.basic.level || 1)[1] || 1; } catch (e) { r = 1; }
+    return r <= 1 ? 'r1' : r === 2 ? 'r2' : 'r3';
+  }
+  /** The per-hero table's melee: the hero def's basic attack reaches 1-2 tiles. */
+  function meleeHero(id) {
+    try { const h = DD.getHero(id), d = h && DD.getSkill(h.basic); return !!d && (+DD.Targeting.range(null, d, 1)[1] || 1) <= 2; } catch (e) { return false; }
+  }
+  /** One of the boss's own units (DD.Combat.bossUnits of the fight: the named boss, a squad, every boss-tier enemy)? */
+  function bossUnit(u) { return !!u && !!FF && u.side === 'enemy' && DD.Combat.bossUnits(FF.cs).indexOf(u) >= 0; }
+
+  /** A real fight starts (fight(), or a test's scene): act, kind (the sim's: normal / elite / miniboss / boss), encounter. */
+  function fairBegin(cs, act, kind, enc) {
+    const heroes = cs.units.filter(function (u) { return u.kind === 'hero' && !u.dead; });
+    FF = { cs: cs, act: act, key: 'a' + act + '.' + kindLabel(kind), boss: kind === 'boss' || kind === 'miniboss', enc: enc || '?', heroes: heroes,
+      max: heroes.reduce(function (a, u) { return a + u.maxHp; }, 0), cls: {}, first: false, pre: 0, byRound: {}, hFirst: {}, hPre: {}, intent: null };
+    heroes.forEach(function (u) { FF.cls[u.id] = heroClass(u); });
+  }
+  /**
+   * Whose damage a hit on a hero in a boss fight is: friendly (a hero-side source), adds (an enemy-side unit that is not
+   * one of the boss's own), wind-up (a marked wind-up of the boss's landing), at once (a skill the boss's unit is using
+   * right now: { c, id }), statuses (a status's tick: cause 'status' with a status id tag) or positional (the rest of the
+   * boss's and the arena's: gaze and auras, threads and other rules, hazards and falls outside a skill use).
+   */
+  function fairClass(d, src) {
+    if (src && src.side === 'hero') return { c: 'friendly' };
+    if (src && src.side === 'enemy' && !bossUnit(src)) return { c: 'adds' };
+    const it = FF.intent;
+    if (it && it.windup) return { c: it.boss ? 'windup' : 'adds' };
+    const sk = DD.Act.currentSkill();
+    if (src && sk && sk.skill && (sk.user === src || sk.user === d.source)) return { c: 'atonce', id: sk.skill.id };
+    if (d.cause === 'status' && d.tags && d.tags.length && DD.getStatus(d.tags[0])) return { c: 'dot' };
+    return { c: 'positional' };
+  }
+  /** onTakeDamage of the fight under way (m1's watch.js: HP dealt, a hit counts when HP + Block > 0). */
+  function fairDamage(target, d) {
+    const f = FF, dealt = d.dealt || 0;
+    if (dealt + (d.blocked || 0) <= 0) return;
+    const src = d.credit || d.source || null;
+    if (target.side === 'hero' && target.kind === 'hero') {
+      if (f.intent) f.intent.hit = true;
+      if (!f.first) f.pre += dealt;
+      inc(f.byRound, f.cs.round, dealt);
+      if (!f.hFirst[target.id]) inc(f.hPre, target.id, dealt);
+      const foe = src && src.side === 'enemy';
+      inc(fairRow(f.key).hit, foe && !src.dead && typeof src.x === 'number' ? distBucket(mdist(src, target)) : foe ? 'dX' : 'env', dealt);
+      if (f.boss) {
+        const c = fairClass(d, src), b = fairBoss(f.enc);
+        inc(b.cls, c.c, dealt);
+        if (c.id) inc(b.sk, c.id, dealt);
+      }
+      return;
+    }
+    if (target.side === 'enemy' && target.kind !== 'object' && src && src.side === 'hero') {
+      f.first = true;
+      if (src.kind === 'hero' && !f.hFirst[src.id]) f.hFirst[src.id] = f.cs.round;
+    }
+  }
+  /** The fight under way ends: its per-fight shares, its heroes, the enemy side's units by reach, its boss row. */
+  function fairEnd() {
+    const f = FF;
+    FF = null;
+    if (!f) return;
+    const cs = f.cs, x = fairRow(f.key);
+    x.n++; x.max += f.max;
+    const pre = f.max ? f.pre / f.max : 0, r12 = ((f.byRound[1] || 0) + (f.byRound[2] || 0)) / (f.max || 1);
+    x.pre += pre; x.pre2 += pre * pre; x.r12 += r12; x.r122 += r12 * r12;
+    f.heroes.forEach(function (u) {
+      const h = x.h[f.cls[u.id]] || (x.h[f.cls[u.id]] = { n: 0, pre: 0, never: 0 });
+      h.n++; h.pre += (f.hPre[u.id] || 0) / u.maxHp;
+      if (!f.hFirst[u.id]) h.never++;
+    });
+    cs.units.forEach(function (u) { if (u.side === 'enemy' && u.kind !== 'object' && u.kind !== 'hero') inc(x.sp, reachClass(u)); });
+    if (f.boss) { const b = fairBoss(f.enc); b.n++; b.max += f.max; b.rounds += cs.round; b.actSum += f.act; }
+  }
+  /** The gate's groups of a starting lineup (healer = Ellaria or Josiah; Valdris is no healer; both healers: both rows). */
+  function fairGroups(ids) {
+    const has = function (h) { return (ids || []).indexOf(h) >= 0; };
+    const e = has('ellaria'), j = has('josiah'), v = has('valdris');
+    const out = ['all', e || j ? 'healer' : 'nohealer'];
+    if (e) out.push('ellaria');
+    if (j) out.push('josiah');
+    if (j && !e) out.push('josiahOnly');
+    if (e && j) out.push('both');
+    if (v) out.push('valdris');
+    if (v && !e && !j) out.push('valdrisNone');
+    return out;
+  }
+  /** A finished run (finishRun's r and outcome) into its groups: runs, stalled, wins, act-1 starts and clears. */
+  function fairRun(r, outcome) {
+    const T = FT();
+    fairGroups(r.party).forEach(function (k) {
+      const x = T.grp[k] || (T.grp[k] = { runs: 0, stalled: 0, wins: 0, a1n: 0, a1c: 0 });
+      x.runs++;
+      if (outcome === 'win') x.wins++;
+      if (outcome === 'stall') x.stalled++;
+      if ((r.startAct || 1) === 1) { x.a1n++; if ((r.cleared || 0) >= 1) x.a1c++; }
+    });
+  }
+  /** The counting wrappers (fair=1 pages; a test may install them around a scene). Returns the uninstall. */
+  function fairInstall() {
+    const fire = DD.Hooks.fire, ex0 = DD.AI.executeIntent, rs = DD.Combat.resolveSkill;
+    DD.Hooks.fire = function (name, unit, d) {
+      if (name === 'onTakeDamage' && FF && !DD.Act.simulating && unit && d && DD.Combat.state === FF.cs) {
+        try { fairDamage(unit, d); } catch (e) { G.errors.push('fair: onTakeDamage threw: ' + e); }
+      }
+      return fire.apply(this, arguments);
+    };
+    // every AI intent (a wind-up landing, an action used now) runs through AI.executeIntent: a wind-up "lands" each time
+    // it gets there (m1's count: a tracked shot that lost its target there, "Lost track of them!", is a landing that
+    // missed), and hits when a hero takes HP or Block during it
+    DD.AI.executeIntent = function (unit, intent) {
+      if (!FF || DD.Act.simulating || !intent || DD.Combat.state !== FF.cs) return ex0.apply(this, arguments);
+      const f = FF, it = { windup: !!intent.windup, boss: f.boss && bossUnit(unit), hit: false, tiles: 0, onHero: 0 };
+      const prev = f.intent;
+      f.intent = it;
+      try { return ex0.apply(this, arguments); } finally {
+        f.intent = prev;
+        if (it.windup) {
+          [fairRow(f.key).wu].concat(it.boss ? [fairBoss(f.enc).wu] : []).forEach(function (w) {
+            w.land++; w.tiles += it.tiles; w.onHero += it.onHero; if (it.hit) w.hit++;
+          });
+        }
+      }
+    };
+    // ... and resolves through Combat.resolveSkill with the tiles it lands on (opts.extra.tiles): heroes on them then
+    DD.Combat.resolveSkill = function (unit, slotOrDef, target, opts) {
+      const ex = opts && opts.extra, it = FF && FF.intent;
+      if (it && it.windup && !DD.Act.simulating && ex && ex.isIntent && ex.intent && ex.intent.windup && DD.Combat.state === FF.cs) {
+        (ex.tiles || []).forEach(function (p) {
+          it.tiles++;
+          const o = DD.Grid.unitAt(p.x, p.y);
+          if (o && o.kind === 'hero' && o.side === 'hero' && !o.dead && !o.downed) it.onHero++;
+        });
+      }
+      return rs.apply(this, arguments);
+    };
+    const off = DD.Events.on('windup:start', function (e) {
+      if (FF && !DD.Act.simulating && FF.boss && e && bossUnit(e.unit)) fairBoss(FF.enc).wu.start++;
+    });
+    return function () { DD.Hooks.fire = fire; DD.AI.executeIntent = ex0; DD.Combat.resolveSkill = rs; if (typeof off === 'function') off(); };
+  }
+  /** Every number of the section as a flat map key → value (rounded to 6 decimals; zeros left out): the R fair.<key> lines. */
+  function fairMap() {
+    const T = FT(), m = {};
+    const put = function (k, v) { const r = typeof v === 'number' && isFinite(v) ? +v.toFixed(6) : 0; if (r) m[k] = r; };
+    const all = function (p, o) { Object.keys(o).forEach(function (k) { put(p + k, o[k]); }); };
+    put('pages', 1);
+    put('tg.' + Math.round(100 * TGMISS), 1);
+    Object.keys(T.k).forEach(function (key) {
+      const x = T.k[key], p = 'k.' + key + '.';
+      ['n', 'max', 'pre', 'pre2', 'r12', 'r122'].forEach(function (f) { put(p + f, x[f]); });
+      all(p + 'hit.', x.hit); all(p + 'sp.', x.sp); all(p + 'wu.', x.wu);
+      Object.keys(x.h).forEach(function (c) { all(p + 'h.' + c + '.', x.h[c]); });
+    });
+    Object.keys(T.b).forEach(function (enc) {
+      const x = T.b[enc], p = 'b.' + enc + '.';
+      ['n', 'max', 'rounds', 'actSum'].forEach(function (f) { put(p + f, x[f]); });
+      all(p + 'cls.', x.cls); all(p + 'sk.', x.sk); all(p + 'wu.', x.wu);
+    });
+    Object.keys(T.grp).forEach(function (k) { all('grp.' + k + '.', T.grp[k]); });
+    Object.keys(G.heroes).forEach(function (id) {
+      const h = G.heroes[id];
+      put('hero.' + id + '.runs', h.runs); put('hero.' + id + '.wins', h.wins);
+      if (h.runs && meleeHero(id)) put('hero.' + id + '.melee', 1);
+    });
+    return m;
+  }
+  // number formats (tools/fair_pool.sh rounds the same way: half up, then fixed decimals)
+  function f1(x) { return (Math.round(10 * x) / 10).toFixed(1); }
+  function f2(x) { return (Math.round(100 * x) / 100).toFixed(2); }
+  function fp(a, b) { return b ? f1(100 * a / b) + '%' : '-'; }
+  /** "p% (k/n, lo-hi)", Wilson 95%. */
+  function fw(k, n) { if (!n) return '- (0/0)'; const w = wilson(k, n); return fp(k, n) + ' (' + k + '/' + n + ', ' + f1(100 * w[0]) + '-' + f1(100 * w[1]) + ')'; }
+  /** The mean of n per-fight shares (sum s, sum of squares s2) with its 95% interval (lower end at least 0). */
+  function fm(s, s2, n) {
+    if (!n) return '-';
+    const mu = s / n, v = n > 1 ? Math.max(0, s2 / n - mu * mu) * n / (n - 1) : 0, h = 1.96 * Math.sqrt(v / n);
+    return f1(100 * mu) + '% (' + f1(100 * Math.max(0, mu - h)) + '-' + f1(100 * (mu + h)) + ')';
+  }
+  /** "== fairness" from a map (fairMap's, or a pool's sums): the lines, then its R fair.<key> lines. */
+  function fairText(m) {
+    const L = [], g = function (k) { return m[k] || 0; };
+    const keys = Object.keys(m).sort();
+    const tg = keys.filter(function (k) { return /^tg\.\d+$/.test(k); }).map(function (k) { return +k.slice(3); }).sort(function (a, b) { return a - b; })
+      .map(function (p) { return (p / 100) + ' (' + g('tg.' + p) + (g('tg.' + p) === 1 ? ' page)' : ' pages)'); });
+    // the "== fairness" and "-- " lines are fixed text (tools/fair_pool.sh copies them from the first page); every number
+    // sits on the other lines
+    L.push('\n== fairness (fair=1, v3.7 plan W1 · party max = the starting heroes\' summed max HP · HP dealt, Block apart · ' +
+      'gates G1-G19: docs/notes/v37-contract.md)');
+    L.push('  pages ' + g('pages') + ' · tgmiss ' + (tg.length ? tg.join(', ') : '-'));
+    L.push('-- per act x fight kind · units = the enemy side\'s units of the fight (reinforcements and summons too), ranged = a damaging skill reaching 3+ tiles ' +
+      '(range + area) · the HP the heroes took by attacker distance (share of all of it: env = no enemy source, friendly fire included; dX = the attacker gone) · ' +
+      'party HP lost before the first hero hit and in rounds 1-2 (mean share of party max, 95% CI) · melee = basic attack range 1-2 (r1 = range 1 alone, ' +
+      'v3.6\'s measure): his or her own HP lost before his or her own first hit (mean share of own max HP), never landing one · wind-up landings (every ' +
+      'unit; a tracked shot that lost its target counts, as a miss): those that hit a hero, the tiles they landed on with a hero on them · G9-G12 (normal fights, acts 2-3): 4+ <= 30%, before <= 2.5%, rounds 1-2 <= 11%, melee own <= 8%');
+    const rows = keys.map(function (k) { const x = /^k\.a(\d+)\.([^.]+)\.n$/.exec(k); return x ? [+x[1], x[2]] : null; }).filter(Boolean)
+      .sort(function (a, b) { return a[0] - b[0] || FAIR_KINDS.indexOf(a[1]) - FAIR_KINDS.indexOf(b[1]); });
+    rows.forEach(function (r) {
+      const p = 'k.a' + r[0] + '.' + r[1] + '.', n = g(p + 'n');
+      const units = FAIR_REACH.reduce(function (a, c) { return a + g(p + 'sp.' + c); }, 0), ranged = g(p + 'sp.r3-4') + g(p + 'sp.r5+');
+      const hit = FAIR_DIST.map(function (b) { return g(p + 'hit.' + b); }), tot = hit.reduce(function (a, v) { return a + v; }, 0);
+      L.push('  ' + ('a' + r[0] + ' ' + r[1]).padEnd(10) + ' n ' + String(n).padStart(4) + ' · units ' + units + ', ranged ' + fp(ranged, units) +
+        ' · HP taken from 2+ tiles ' + fp(hit[1] + hit[2] + hit[3], tot) + ', 4+ ' + fp(hit[2] + hit[3], tot) +
+        ' (' + FAIR_DIST.map(function (b, i) { return b + ' ' + fp(hit[i], tot); }).join(' ') + '; ' + f1(tot / n) + ' HP a fight)' +
+        ' · before the first hero hit ' + fm(g(p + 'pre'), g(p + 'pre2'), n) + ' · rounds 1-2 ' + fm(g(p + 'r12'), g(p + 'r122'), n));
+      const hc = function (c) { return { n: g(p + 'h.' + c + '.n'), pre: g(p + 'h.' + c + '.pre'), never: g(p + 'h.' + c + '.never') }; };
+      const a = hc('r1'), b = hc('r2'), c = hc('r3'), mel = { n: a.n + b.n, pre: a.pre + b.pre, never: a.never + b.never };
+      const cell = function (x) { return 'n ' + x.n + ': own HP before own first hit ' + (x.n ? f1(100 * x.pre / x.n) + '%' : '-') + ', never ' + fp(x.never, x.n); };
+      const wl = g(p + 'wu.land');
+      L.push(''.padEnd(13) + 'melee ' + cell(mel) + ' (r1 ' + cell(a) + ') · ranged ' + cell(c) + ' · wind-up landings ' + wl +
+        (wl ? ': hit a hero ' + fp(g(p + 'wu.hit'), wl) + ' (' + g(p + 'wu.hit') + '), landing tiles with a hero ' + fp(g(p + 'wu.onHero'), g(p + 'wu.tiles')) +
+          ' (' + g(p + 'wu.onHero') + '/' + g(p + 'wu.tiles') + ')' : ''));
+    });
+    L.push('-- bosses (boss fights and gauntlet doors, per encounter; HP dealt to heroes a fight as a share of party max; the boss\'s own units = ' +
+      'DD.Combat.bossUnits: at once = a skill one of them is using right now, no wind-up (G13 <= 30%); wind-up = a marked wind-up of theirs landing; ' +
+      'positional = auras, gaze, threads and other rules, hazards and falls outside a skill use; statuses = status ticks; adds (the other enemy-side ' +
+      'units) and friendly fire apart · biggest = the biggest single at-once skill (G14 <= 15%) · mechanic share = wind-up + positional of the boss\'s ' +
+      'own damage (at once + wind-up + positional + statuses; G15 >= 50%) · its wind-ups started and landed a fight (a tracked shot that lost its ' +
+      'target counts as a landing that missed), landings that hit a hero, the tiles they landed on with a hero on them)');
+    const bosses = keys.map(function (k) { const x = /^b\.([^.]+)\.n$/.exec(k); return x ? x[1] : null; }).filter(Boolean);
+    const actOf = function (id) { return Math.round(g('b.' + id + '.actSum') / g('b.' + id + '.n')); };
+    bosses.sort(function (a, b) { return actOf(a) - actOf(b) || (a < b ? -1 : a > b ? 1 : 0); });
+    bosses.forEach(function (id) {
+      const p = 'b.' + id + '.', n = g(p + 'n'), mx = g(p + 'max');
+      const tot = FAIR_BCLS.reduce(function (a, c) { return a + g(p + 'cls.' + c[0]); }, 0);
+      const own = g(p + 'cls.atonce') + g(p + 'cls.windup') + g(p + 'cls.positional') + g(p + 'cls.dot');
+      let big = null, bigV = 0;
+      keys.forEach(function (k) {
+        if (k.indexOf(p + 'sk.') !== 0) return;
+        const v = m[k], s = k.slice(p.length + 3);
+        if (v > bigV || (v === bigV && s < big)) { bigV = v; big = s; }
+      });
+      const wl = g(p + 'wu.land');
+      L.push('  ' + id.padEnd(20) + ' a' + actOf(id) + ' n ' + String(n).padStart(3) + ' · rounds ' + f1(g(p + 'rounds') / n) + ' · party max ' + f1(mx / n) +
+        ' · all ' + fp(tot, mx) + ': ' + FAIR_BCLS.map(function (c) { return c[1] + ' ' + fp(g(p + 'cls.' + c[0]), mx); }).join(' · ') +
+        ' · biggest ' + (big ? big + ' ' + fp(bigV, mx) : '-') + ' · mechanic share ' + fp(g(p + 'cls.windup') + g(p + 'cls.positional'), own) +
+        ' · wind-ups ' + f2(g(p + 'wu.start') / n) + ' started, ' + f2(wl / n) + ' landed a fight' + (wl ? ': hit a hero ' + fp(g(p + 'wu.hit'), wl) +
+          ' (' + g(p + 'wu.hit') + '/' + wl + '), landing tiles with a hero ' + fp(g(p + 'wu.onHero'), g(p + 'wu.tiles')) + ' (' + g(p + 'wu.onHero') + '/' + g(p + 'wu.tiles') + ')' : ''));
+    });
+    L.push('-- healer groups (the gate\'s, from each run\'s starting lineup whatever healers= says: healer = Ellaria or Josiah in it, Valdris counts as a ' +
+      'non-healer, a party with both counts in both; win rate of the decided runs, Wilson 95%; act-1 loss = runs started in act 1 that did not clear it · ' +
+      'G1 no healer >= 0.75x healer · G2 Ellaria >= 52.3%, Josiah >= 41.4% (a MISS under 49.3 / 38.4 or with the whole interval under) · G3 no-healer act-1 loss <= 20%)');
+    FAIR_GROUPS.forEach(function (gr) {
+      const p = 'grp.' + gr[0] + '.', runs = g(p + 'runs'), st = g(p + 'stalled'), a1n = g(p + 'a1n');
+      if (!runs) return;
+      L.push('  ' + gr[1].padEnd(26) + ' runs ' + String(runs).padStart(4) + ' · wins ' + fw(g(p + 'wins'), runs - st) + (st ? ' (+' + st + ' stalled)' : '') +
+        ' · act-1 loss ' + (a1n ? fw(a1n - g(p + 'a1c'), a1n) : '-'));
+    });
+    const rate = function (k) { const d = g('grp.' + k + '.runs') - g('grp.' + k + '.stalled'); return d ? g('grp.' + k + '.wins') / d : 0; };
+    L.push('  no healer / healer: ' + (rate('healer') ? f2(rate('nohealer') / rate('healer')) + 'x' : '-'));
+    const heroes = keys.map(function (k) { const x = /^hero\.([^.]+)\.runs$/.exec(k); return x ? x[1] : null; }).filter(Boolean);
+    const share = function (id) { return g('hero.' + id + '.wins') / g('hero.' + id + '.runs'); };
+    const sh = heroes.map(share).sort(function (a, b) { return a - b; });
+    const med = sh.length ? (sh[(sh.length - 1) >> 1] + sh[sh.length >> 1]) / 2 : 0;
+    L.push('-- hero run-win shares (decided runs the hero started; x the median hero; melee = basic attack range 1-2) · G18 Rasma >= 0.85x · ' +
+      'G19 (report): non-healer melee vs ranged within 3 points, every hero >= 0.85x');
+    L.push('  median hero ' + fp(med, 1));
+    heroes.sort(function (a, b) { return share(b) - share(a) || (a < b ? -1 : a > b ? 1 : 0); });
+    const mr = { m: [0, 0], r: [0, 0] };
+    heroes.forEach(function (id) {
+      const p = 'hero.' + id + '.', k = g(p + 'wins'), n = g(p + 'runs'), melee = !!g(p + 'melee');
+      L.push('  ' + id.padEnd(10) + ' ' + fw(k, n).padEnd(28) + ' ' + (med ? f2(k / n / med) + 'x' : '-') + ' · ' + (melee ? 'melee' : 'ranged'));
+      if (id !== 'ellaria' && id !== 'josiah') { const t = melee ? mr.m : mr.r; t[0] += k; t[1] += n; }
+    });
+    L.push('  non-healer heroes (all but Ellaria and Josiah): melee ' + fw(mr.m[0], mr.m[1]) + ' · ranged ' + fw(mr.r[0], mr.r[1]) + ' · gap ' +
+      (mr.m[1] && mr.r[1] ? f1(100 * mr.r[0] / mr.r[1] - 100 * mr.m[0] / mr.m[1]) + ' points' : '-'));
+    L.push('== fairness raw (R<TAB>fair.<key><TAB>value, additive across pages: tools/fair_pool.sh <page.txt ...> pools them into this section)');
+    keys.forEach(function (k) { L.push('R\tfair.' + k + '\t' + m[k]); });
+    return L;
+  }
+
   function fight() {
     const cs = DD.Combat.state;
     const s = S();
@@ -818,9 +1153,11 @@
       if (e && e.delta > 0) { const k = e.reason || '?'; curFight.hype[k] = (curFight.hype[k] || 0) + e.delta; }
     });
     const fallen0 = (s.fallen || []).length;
+    if (fairOn) fairBegin(cs, act, kind, encId);   // v3.7 fair=1 (the fight's own tallies end with the battle)
     const t0 = performance.now();
     DD.safe('sim runBattle', DD.AutoPlay.runBattle, DD.AutoPlay, [MAXR]);
     G.fightMs += performance.now() - t0;
+    if (fairOn) fairEnd();
     if (DD.FX && DD.FX.flush) DD.FX.flush();
     let result = cs.result;
     let timeout = false;
@@ -1040,6 +1377,7 @@
     G.gold.earned += r.goldEarned || 0;
     G.gold.endGold.push(r.gold || 0);
     if (outcome === 'win') G.gold.endGoldWon.push(r.gold || 0);
+    if (fairOn) fairRun(r, outcome);   // v3.7 fair=1: the gate's healer groups
     return outcome;
   }
 
@@ -1216,6 +1554,7 @@
     out.push('runs ' + G.runs + ' · difficulty ' + DIFF + ' · route ' + ROUTE + ' · ' + FINAL + ' acts' + (START > 1 ? ' · start act ' + START + (LEVEL ? ' level ' + LEVEL : '') + (GOLD !== null ? ' gold ' + GOLD : '') : '') +
       (STOP < FINAL ? ' · stop after act ' + STOP : '') + ' · parties ' + (P.party ? P.party : 'random 4 of all ' + nHeroes + ' heroes') +
       (Object.keys(G.lanes).length ? ' · door order ' + ORDER : '') + (DD.Balance.cameo && DD.Balance.cameo.off ? ' · cameos off' : '') +
+      (TGMISS > 0 ? ' · tgmiss ' + TGMISS + ' (AutoPlay misses the marked tiles on that share of its turns)' : '') +
       ' · wins ' + G.wins + ' (' + pct(G.wins, runsDecided) + ', 95% CI ' + Math.round(100 * cw[0]) + '–' + Math.round(100 * cw[1]) + '%)' +
       (gauntletFinal() && START < FINAL && STOP >= FINAL - 1 ? ' · ' + (FINAL - 1) + '-act equivalent (act ' + (FINAL - 1) + ' cleared) ' + G.actClear[FINAL - 1] +
         ' (' + pct(G.actClear[FINAL - 1], G.runs) + ', CI ' + ci(G.actClear[FINAL - 1], G.runs) + ')' : '') +
@@ -1297,6 +1636,7 @@
       ' · gold at the final boss ' + r1(avg(gg.finalBossGold)) + ' (n ' + gg.finalBossGold.length + ') · gold left at the end ' + r1(avg(gg.endGold)) +
       ' (won runs ' + r1(avg(gg.endGoldWon)) + ', n ' + gg.endGoldWon.length + ') · bought ' + JSON.stringify(gg.bought));
     out.push('== run length: rounds of fighting per run ' + r1(avg(G.runRounds)) + ' (max ' + (G.runRounds.length ? Math.max.apply(null, G.runRounds) : '-') + ')');
+    if (fairOn) Array.prototype.push.apply(out, fairText(fairMap()));   // v3.7 fair=1: "== fairness" and its R fair.* lines
     const errs = G.errors.slice(0, 15);
     out.push('\n== errors (' + G.errors.length + '): ' + errs.join(' | '));
     // audit-4: every fight that hit the round cap, for the gate (always printed; dump=1 adds the logs below)
@@ -1641,7 +1981,12 @@
     ledgerHeal: ledgerHeal, rcvColumn: rcvColumn, groupsOf: groupsOf, started: started, WORN: WORN,
     KIT_STATS: KIT_STATS, recordKit: recordKit, readKits: readKits,   // h23 (D18): the hero kit counters
     recordQuests: recordQuests,   // h21 (S1): one fight's DD.Quests.report into the "== quests" tallies
-    reset: function () { FINAL = DD.finalAct(); G = newTally(); return G; }, tally: function () { return G; },
+    // v3.7 (plan W1): the fairness report. fair(on?) reads / sets fair= for the page (finishRun and the report follow it);
+    // fairInstall() puts in the counting wrappers and returns the uninstall; fairBegin(cs, act, kind, encId) .. fairEnd()
+    // frame one fight; fairRun(r, outcome) counts a run's groups; fairMap() → the R fair.* map; fairText(map) → the lines
+    fair: function (on) { if (on !== undefined) fairOn = !!on; return fairOn; },
+    fairInstall: fairInstall, fairBegin: fairBegin, fairEnd: fairEnd, fairRun: fairRun, fairGroups: fairGroups, fairMap: fairMap, fairText: fairText,
+    reset: function () { FINAL = DD.finalAct(); G = newTally(); FF = null; return G; }, tally: function () { return G; },
     startRun: function (party) { G.runs++; G.actEnter[1]++; (party || []).forEach(function (id) { H(id).runs++; }); },
     reportText: function (overrides) { return reportLines(overrides || []).join('\n'); },
     // the raw=1 block alone (whatever raw= says on this page)
@@ -1659,6 +2004,9 @@
     STOP = +(P.stop || FINAL);
     G = newTally();
     patch();
+    // v3.7: the telegraph-miss share (0 = today's play) and, with fair=1, the fairness report's counting wrappers
+    DD.AutoPlay.tgMiss = TGMISS;
+    if (fairOn) fairInstall();
     const warn = DD.warn;
     DD.warn = function (msg) { const k = String(msg).replace(/\d+/g, '#').slice(0, 160); G.warns[k] = (G.warns[k] || 0) + 1; return warn.apply(this, arguments); };
     let i = 0;

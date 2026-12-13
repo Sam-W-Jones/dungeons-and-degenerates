@@ -588,7 +588,7 @@
       'Every turn he suddenly remembers one technique and does it for free. Hops up 2-level ledges, naps through briefings and thwacks anyone who walks off mid-lecture.',
     color: '#e8a33d',
     unlock: null,
-    stats: { hp: 28, ap: 3, mov: 4, armor: 0, init: 2 },
+    stats: { hp: 31, ap: 3, mov: 4, armor: 0, init: 2 },   // v3.7 lift: 28 -> 31 HP
     growth: { hp: 4 },
     flags: { hop: true },
     sprite: {

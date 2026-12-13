@@ -438,3 +438,18 @@ the plan's range; Sparrow's share is never cut).
   engine's heal line ("Sir Testsalot heals 7 HP (Valdris)."): "Valdris hammers the dents out of <target>. Good as new.
   Better, even." ("himself" on himself). Test: "hero_valdris: conditional heal (Nov 18)" (ally and self; none at full HP).
   No number changed.
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: Valdris counts as a non-healer in the v3.7 gate. Valdris parties without a healer win 30.8% on Q (4/13) and 58.8%
+on A; a move-3 frontliner with 0.21 downs a fight; 1.00x.
+### What changed
+- **Max HP 31** (was 28; +4 a level unchanged; level 5: 47): `js/data/heroes/valdris.js` 651. Self only: Forge Armor's
+  dents and every number of his kit are unchanged (no more healing of others).
+### Expected (plan)
+About +2.5 a fight.
+### Tests
+`tests/content/hero_valdris.js`: the stats pin (158: 31 HP), the Apron (37 max HP) and Conditioner (35) item pins
+(713-720), the attack-of-opportunity pin (822: 31 - 3) and level 5's 47 (914).
+### Requests
+- Lead / lift integrator: docs/notes/v2-digest.md §2 (HP line 364 "28 HP", the table row at 39) is stale: regenerate
+  with `kits=1` (not in this grant).

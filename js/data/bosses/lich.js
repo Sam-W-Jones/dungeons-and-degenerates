@@ -1,7 +1,8 @@
 /* Dungeons and Degenerates — js/data/bosses/lich.js
  * Act 2 boss: LICH-TENSTEIN, the Overdue Librarian (enemy 'lichtenstein', encounter 'boss_lichtenstein').
  * Arena "The Restricted Section": aisles of Restricted Section Shelves, two Card Catalogs, a book-return chute (pit).
- * v2 (initiative): on his own turn he fires an Overdue Notice (a bolt, at once) and takes the next step of his rotation:
+ * v2 (initiative): on his own turn he fires an Overdue Notice (a bolt, at once; v3.7: every other turn, small, no Late
+ * Fees) and takes the next step of his rotation:
  *   phase 1: Bookfall (checkerboard WIND-UP) → its Second Printing (the other squares) → SHHHH! (radius 2 WIND-UP,
  *   Silence) → Unpaid Internship (2 skeletons);
  *   phase 2 "FINAL NOTICE" (≤ 50% HP): Final Notice (2 rows / columns WIND-UP) → Bookfall → its Second Printing (the
@@ -10,7 +11,11 @@
  * in his skill list (his rotation drives them), so the HUD's threat shading and AutoPlay only count what he can do at once.
  * A first wave of Bookfall that lands is always followed by its Second Printing (the rotation waits a turn if needed).
  * Late Fees (a stacking buff): +N.feeRate at the end of each of his turns (N.feeRate2 in phase 2, +1 per living skeleton),
- * +1 damage per fee on his attacks, at most N.feeCap (his clock: it fills in two turns; shredding a phylactery resets it).
+ * +1 damage per fee on his wind-ups, at most N.feeCap (his clock: it fills in two turns; shredding a phylactery resets it).
+ * v3.7 "Fair Fights" (plan §2.2): the fees moved off the Overdue Notice onto the wind-ups (dodgeable), the notice went
+ * 12 → 4 with a 1-turn cooldown, the wind-ups grew 75-100% (Bookfall 22, SHHHH! 17, QUIET!!! 22, Final Notice 35: at the
+ * requested ×1.2 damage row, what about +50% gave at today's ×1.5) and HP 380.
+ * [v3.7 integrate] A landing wind-up deals its shown number: no high-ground +25% (DD.AI.intentDmg and the HUD leave it out).
  * Puzzle: 3 of the 8 Restricted Section Shelves hide phylacteries (always among the 6 deepest), 2 are mimics. A Card
  * Catalog (once a round each) makes the nearest hidden phylactery's shelf glow; searching (or breaking) it shreds it:
  * 25 damage, fees waived, Stunned (not while Speed-Reading). None left: Mortal Again (no more reforming). While one is
@@ -23,8 +28,12 @@
   const TAU = Math.PI * 2;
 
   // ---- numbers (DESIGN §5 act 2 boss; v2 level band: a party of about level 3-4) -----------------------------------
+  // v3.7 (plan §2.2): the Overdue Notice 12 every turn -> 4 every other turn (no Late Fees); the weight moved into his
+  // wind-ups (Bookfall 11 -> 22, SHHHH! 9 -> 17, QUIET!!! 12 -> 22, Final Notice 20 -> 35, all + Late Fees) and HP 320 -> 380.
+  // The wind-ups carry the requested damage row too (×1.5 -> ×1.2, docs/notes/bosses-act2.md "v3.7"): in a fight they hit
+  // 26 / 20 / 26 / 42, what 17 / 13 / 18 / 28 give at today's ×1.5.
   const N = {
-    hp: 320, notice: 12, noticeRange: 30, bookfall: 11, shhh: 9, shhhR: 2, quiet: 12, quietR: 3, final: 20, phylactery: 25,
+    hp: 380, notice: 4, noticeCd: 1, noticeRange: 30, bookfall: 22, shhh: 17, shhhR: 2, quiet: 22, quietR: 3, final: 35, phylactery: 25,
     reformPct: 0.25, feeRate: 6, feeRate2: 7, focus: 3, internCap: 3, internHp: 12, internDmg: 5, internMark: 2,
     mimicHp: 20, mimicDmg: 6, mimicSurprise: 5, boon: 5, mortal: 0, noticeNearest: 1,
     // [finish FF-1] the fees stop at feeCap: uncapped, every Overdue Notice downed a full-HP hero once the phylacteries
@@ -106,8 +115,10 @@
   function aliveOf(defId) { return units().filter(function (u) { return u.defId === defId && active(u); }); }
 
   // Wind-up numbers are the engine's live ones (DD.AI.intentDmg: weak / inspired / empowered / item bonus / difficulty,
-  // plus the Late Fees through the status's telegraphFlat): the planner never passes an explicit dmg.
-  function feesOf(u) { const st = DD.Act.getStatus(u, 'lich_late_fees'); return st ? st.stacks : 0; }
+  // plus the Late Fees through each wind-up skill's telegraphFlat): the planner never passes an explicit dmg.
+  function feesOf(u) { const st = u && DD.Act.getStatus(u, 'lich_late_fees'); return st ? st.stacks : 0; }
+  /** The Late Fees a wind-up of his lands with (his fees when it lands: they only grow at the end of his own turn). */
+  function feeFlat(unit) { return feesOf(unit); }
   function outMult(u) {
     let m = 1;
     if (has(u, 'weak')) m *= 0.75;
@@ -118,9 +129,9 @@
     m *= (s && s.difficulty && s.difficulty.dmg) || 1;
     return m;
   }
-  /** What a wind-up of `base` damage shows right now (same formula as DD.AI.intentDmg). */
+  /** What a wind-up of `base` damage shows right now (same formula as DD.AI.intentDmg: + the Late Fees). */
   function teleDmg(u, base) {
-    return Math.round(base * outMult(u)) + (DD.AI && DD.AI.telegraphFlat ? DD.AI.telegraphFlat(u) : feesOf(u));
+    return Math.round(base * outMult(u)) + (DD.AI && DD.AI.telegraphFlat ? DD.AI.telegraphFlat(u) : 0) + feeFlat(u);
   }
 
   // ---- statuses ------------------------------------------------------------------------------------------------
@@ -129,15 +140,15 @@
     decay: 'never', defaultTurns: -1,
     desc: function (st) {
       const n = (st && st.stacks) || 1;
-      return 'His attacks deal +' + n + ' damage. He gains ' + N.feeRate + ' more at the end of each of his turns (' + N.feeRate2 +
-        ' below half HP), +1 per living Work-Study Skeleton' + (N.feeCap > 0 ? ', up to ' + N.feeCap + ' (the fine print has a ceiling)' : '') +
-        '. Shredding a phylactery waives them all.';
+      return 'His wind-ups (Bookfall, SHHHH!, QUIET!!!, Final Notice) deal +' + n + ' damage; the Overdue Notice doesn\'t. He gains ' + N.feeRate +
+        ' more at the end of each of his turns (' + N.feeRate2 + ' below half HP), +1 per living Work-Study Skeleton' +
+        (N.feeCap > 0 ? ', up to ' + N.feeCap + ' (the fine print has a ceiling)' : '') + '. Shredding a phylactery waives them all.';
     },
+    // v3.7: wind-ups only (each wind-up skill's telegraphFlat shows it; DD.AI adds it after the multipliers, where the
+    // pipeline adds d.flat)
     hooks: {
-      modifyOutgoingDamage: function (d, st) { if (d.cause === 'skill') d.flat += st.stacks; },
+      modifyOutgoingDamage: function (d, st) { if (d.cause === 'skill' && d.skill && WINDUPS.indexOf(d.skill.id) >= 0) d.flat += st.stacks; },
     },
-    // wind-up numbers and reach estimates show it live (DD.AI adds it after the multipliers, where the pipeline adds d.flat)
-    telegraphFlat: function (st) { return (st && st.stacks) || 0; },
   });
   DD.registerStatus({
     id: 'lich_bonepile', name: 'Pile of Bones', icon: '🦴', color: '#e8e2cf', type: 'buff', stacking: 'none', maxStacks: 1,
@@ -239,13 +250,14 @@
   }
 
   // ---- skills ----------------------------------------------------------------------------------------------------
-  // at once, every turn (his one skill-list attack: the HUD's reach and AutoPlay read it)
+  // at once, every other turn (cooldown 1; his one skill-list attack: the HUD's reach and AutoPlay read it). v3.7: 12 → 4
+  // and no Late Fees (they ride on his wind-ups now)
   eskill({
-    id: 'lich_overdue_notice', name: 'Overdue Notice', icon: '📜', kind: 'spell', tags: ['ranged'], anchor: 'unit',
+    id: 'lich_overdue_notice', name: 'Overdue Notice', icon: '📜', kind: 'spell', tags: ['ranged'], anchor: 'unit', cooldown: N.noticeCd,
     levels: [{ dmg: N.notice }], target: { type: 'unit', range: [1, N.noticeRange], filter: 'enemy', los: false },
     desc: function (L) {
-      return 'Deal ' + L.dmg + ' damage (+ Late Fees) to the nearest foe' + (N.noticeRange >= 30 ? ', however far' : ' within ' + N.noticeRange + ' tiles') +
-        ' (on a tie, the one with the most HP). It\'s mail: walls and shelves don\'t stop it.';
+      return 'Deal ' + L.dmg + ' damage to the nearest foe' + (N.noticeRange >= 30 ? ', however far' : ' within ' + N.noticeRange + ' tiles') +
+        ' (on a tie, the one with the most HP). It\'s mail: walls and shelves don\'t stop it. Late Fees don\'t apply.';
     },
     flavor: 'Third and final reminder. Fourth and final reminder. Fifth... It will find you. It always finds you.',
     execute: function (ctx) {
@@ -267,10 +279,11 @@
         'minions too). When a first wave lands, he charges its Second Printing on the other squares.';
     },
     flavor: 'The Dewey Decimal System, delivered at terminal velocity.',
+    telegraphFlat: feeFlat,
     execute: function (ctx) {
       bookRainFx(ctx.tiles);
       DD.FX.shake(4, 260);
-      ctx.units.forEach(function (u) { if (u !== ctx.user && active(u)) A().damage(ctx.user, u, ctx.L.dmg, { tags: ['books'] }); });
+      ctx.units.forEach(function (u) { if (u !== ctx.user && active(u)) A().damage(ctx.user, u, ctx.L.dmg, { tags: ['books'], noHighGround: true }); });
       // a landing first wave leaves its region for the Second Printing (the other squares, charged this turn)
       const rp = ctx.intent && ctx.intent.data && ctx.intent.data.reprint;
       if (rp && active(ctx.user)) lichData(ctx.user).reprint = rp;
@@ -288,11 +301,12 @@
           L.turns + ' turn. The circle moves with him.';
       },
       flavor: flavor,
+      telegraphFlat: feeFlat,
       execute: function (ctx) {
         shushFx(ctx.user, ctx.L.r / 3);
         ctx.foes.forEach(function (f) {
           if (!active(f)) return;
-          A().damage(ctx.user, f, ctx.L.dmg);
+          A().damage(ctx.user, f, ctx.L.dmg, { noHighGround: true });
           if (active(f)) A().addStatus(f, 'silenced', { turns: ctx.L.turns }, ctx.user);
         });
       },
@@ -309,13 +323,14 @@
       return 'Final Notices fly down the two marked rows or columns: ' + L.dmg + ' damage (+ Late Fees) to each of his foes in them.';
     },
     flavor: 'Final. Notice. (Not legally binding. Legally haunting.)',
+    telegraphFlat: feeFlat,
     execute: function (ctx) {
       const tiles = ctx.tiles;
       if (tiles.length) {
         DD.FX.beam(tiles[0], tiles[tiles.length - 1], { color: '#ffd0e0', width: 5 });
         DD.FX.shake(5, 300, { parallel: true });
       }
-      ctx.foes.forEach(function (f) { if (active(f)) A().damage(ctx.user, f, ctx.L.dmg); });
+      ctx.foes.forEach(function (f) { if (active(f)) A().damage(ctx.user, f, ctx.L.dmg, { noHighGround: true }); });
     },
   });
 
@@ -405,7 +420,7 @@
     if (!(n > 0)) return 0;
     A().addStatus(u, 'lich_late_fees', { stacks: n, turns: -1, silent: true }, u);
     DD.FX.text(u, '💸 Late Fees +' + n, { color: '#b8f28a', size: 14 });
-    A().log('Late Fees compound: Lich-tenstein\'s attacks now deal +' + (before + n) + ' damage.', 'enemy');
+    A().log('Late Fees compound: Lich-tenstein\'s wind-ups now deal +' + (before + n) + ' damage.', 'enemy');
     return n;
   }
   function waiveFees(u) {
@@ -720,7 +735,7 @@
       let sc;
       if (N.noticeNearest) sc = -dd * 1000 + (f.hp || 0) + (f.block || 0) * 0.01;
       else {
-        const est = DD.AI.estimate(u, f, N.notice, null) + feesOf(u);
+        const est = DD.AI.estimate(u, f, N.notice, null);
         sc = est + DD.AI.targetValue(u, f, est, 'ranged') - dd * 0.05;
       }
       if (sc > bestSc) { bestSc = sc; best = f; }
@@ -898,7 +913,7 @@
       const t = noticeTarget(u, DD.AI.targetsFor(u) || []);
       if (t) to = ' (now: ' + t.name + ')';
     }
-    return 'His turn: an Overdue Notice to the nearest foe' + to + ', then the next of ' + r.map(function (n) { return STEP_NAMES[n]; }).join(' → ') + '.' + next +
+    return 'His turn: an Overdue Notice to the nearest foe' + to + ' (every other turn), then the next of ' + r.map(function (n) { return STEP_NAMES[n]; }).join(' → ') + '.' + next +
       ' While a phylactery is left he can\'t die: he collapses and reforms.';
   }
 
@@ -1242,7 +1257,7 @@
 
   // ---- enemies -------------------------------------------------------------------------------------------------------
   DD.registerEnemy({
-    id: LICH, name: 'Lich-tenstein', act: 2, tier: 'boss', hp: N.hp, mov: 2, armor: 0, init: 2,
+    id: LICH, name: 'Lich-tenstein', act: 2, tier: 'boss', pronoun: 'he', hp: N.hp, mov: 2, armor: 0, init: 2,
     tags: ['undead', 'boss', 'lich'], flags: { flying: true, large: true, immune: ['sleep'] }, resist: { poison: 0, frost: 0.5, holy: 1.5 },
     sprite: {
       base: 'custom', scale: 2.1, height: 52, width: 30, headY: -40, hover: 6,

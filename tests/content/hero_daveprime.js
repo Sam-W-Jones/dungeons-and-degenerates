@@ -155,7 +155,7 @@
     Object.keys(h.barks).forEach(function (k) { Array.prototype.push.apply(parts, h.barks[k]); });
     Array.prototype.push.apply(parts, skelLines());
     Array.prototype.push.apply(parts, myTips());
-    parts.push('Davimoto sheathes the blade and walks away.', 'Stepdave falls apart, apologetically.', 'Davimoto and Stepdave hug Dave Prime on the way out.',
+    parts.push('Davimoto sheathes the blade and walks away.', 'Stepdave falls apart, apologetically.', 'Davimoto hugs Dave Prime on the way out.', 'Stepdave hugs Dave Prime on the way out.',
       'Dave Prime messages the Daves. Everyone replies with a thumbs-up.', 'Dave Prime high-fives everyone. Twice.');
     return parts;
   }
@@ -210,7 +210,7 @@
     t.eq(h.color, '#cdf23a', 'hi-vis lime');
     t.eq(h.unlock, null, 'available from the start');
     t.eq(h.pronoun, 'he', 'he');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 32, ap: 3, mov: 4, armor: 0, init: 1 }), '32 HP (h25 balance it2: was 30) / 3 AP / move 4 / armor 0 / init 1');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 32, ap: 3, mov: 4, armor: 1, init: 1 }), '32 HP (h25 balance it2: was 30) / 3 AP / move 4 / armor 1 (v3.7 lift, was 0) / init 1');
     t.eq(h.growth.hp, 4, '+4 HP a level');
     t.ok(h.stats.hp + 3 * h.growth.hp === 44 && 44 >= 29, 'level 4: 44 HP (the act-3 floor is 29)');
     t.ok(h.stats.init >= -2 && h.stats.init <= 4, 'init in the band');
@@ -409,7 +409,8 @@
     cast(t, 'dav_basic', 1, 3, 4);
     t.ok(hp0 - f.hp === 5 && u.block === 2, 'Up Top!: 5 and 2 Block');
     t.eq(desc('dav_signature', 1), 'Davimoto cuts every foe within 2 of you for 10 damage that ignores Block and armor. Then Stepdave trips each one still standing: Vulnerable for 1 turn.', 'Davalanche! desc');
-    t.ok(/heals 4 HP\.$/.test(DD.getHero(HERO).passive.desc) && /heals 6 HP\.$/.test(DD.getHero(HERO).passive.liveDesc({ items: ['dav_milk'] })), 'passive: 4, 6 with the Milk (liveDesc)');
+    t.ok(/heals 3 HP \(once per Dave per turn\)\.$/.test(DD.getHero(HERO).passive.desc) && /heals 4 HP \(once per Dave per turn\)\.$/.test(DD.getHero(HERO).passive.liveDesc({ items: ['dav_milk'] })),
+      'passive: 3 a hug, 4 with the Milk (liveDesc; v3.7 lift)');
     t.ok(/\+4 damage/.test(DD.getStatus('dav_beaming').desc({ stacks: 2 })) && /\+2 damage/.test(DD.getStatus('dav_beaming').desc({ stacks: 1 })), 'Beaming desc: +2 per stack');
   });
 
@@ -593,7 +594,8 @@
   });
 
   // ---- 8. both in one turn: Bring It In (D9) ---------------------------------------------------------------------------
-  T.suite('hero_daveprime: Bring It In (D9) - both Daves on one turn heal 4 once (either order), lift:daveprime, self only, active first, 0 heals spend nothing, 6 with Milk, Davalanche both ways', function (t) {
+  // v3.7 lift: every Dave that strikes hugs him (3, 4 with the Milk), once per Dave per turn; a double turn heals 6 (8)
+  T.suite('hero_daveprime: Bring It In (D9; v3.7 lift) - each Dave that strikes hugs him for 3 (either order), once per Dave per turn, lift:daveprime, self only, active first, 0 heals spend nothing, 4 with Milk, Davalanche both ways', function (t) {
     if (!ready(t)) return;
     ['trip-draw', 'draw-trip'].forEach(function (ord) {
       fight({ heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 3, y: 5 }], order: [HERO, 'test_knight'], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 10 }] });
@@ -605,15 +607,15 @@
         else { t.ok(quiet('dav_draw', 1, 5, 4) && quiet('dav_trip', 1, 5, 4), ord + ': 2 + 1 AP, both in one turn'); }
       });
       const l = lifts(calls);
-      t.ok(l.length === 1 && l[0].target === u && l[0].src === u && l[0].healed === 4, ord + ': one lift:daveprime heal of 4 on him (' + JSON.stringify(l.map(function (x) { return x.healed; })) + ')');
+      t.ok(l.length === 2 && l.every(function (x) { return x.target === u && x.src === u && x.healed === 3; }), ord + ': two lift:daveprime hugs of 3 on him, one per Dave (' + JSON.stringify(l.map(function (x) { return x.healed; })) + ')');
       t.eq(calls.filter(function (x) { return !x.sim && x.target !== u; }).length, 0, ord + ': nobody else healed');
-      t.eq(u.hp, 14, ord + ': 10 -> 14');
+      t.eq(u.hp, 16, ord + ': 10 -> 16 (v3.6: 14)');
       t.eq(k.hp, 5, ord + ': the knight is untouched');
       t.eq(u.ap, 0, ord + ': the double costs his whole turn');
       t.ok(give(u, 'dav_draw', 1).cd === 0 || true, '');
       refresh(u);
       const again = lifts(heals(function () { quiet('dav_trip', 1, 5, 4); quiet('dav_draw', 1, 5, 4); }));
-      t.eq(again.length, 0, ord + ': no second heal the same turn');
+      t.eq(again.length, 0, ord + ': no second hug from either Dave the same turn');
     });
     // 0 at full HP spends nothing; then a hurt Dave Prime heals the same turn
     fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 10 }] });
@@ -624,7 +626,7 @@
     u.hp -= 6;
     refresh(u);
     c = heals(function () { quiet('dav_trip', 1, 5, 4); });
-    t.eq(lifts(c).map(function (x) { return x.healed; }).join(','), '4', 'a 0 heal did not spend the turn: the next Dave heals 4');
+    t.eq(lifts(c).map(function (x) { return x.healed; }).join(','), '3', 'a 0 hug did not spend that Dave\'s turn: Stepdave hugs again for 3');
     // 1 HP and 30 the same; no combat-start HP or Block
     fight({ heroes: [{ x: 2, y: 4, items: ['dav_milk'] }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 10 }] });
     u = D();
@@ -632,22 +634,22 @@
     u.hp = 1;
     refresh(u);
     c = heals(function () { quiet('dav_trip', 1, 5, 4); quiet('dav_draw', 1, 5, 4); });
-    t.eq(lifts(c).map(function (x) { return x.healed; }).join(','), '6', 'at 1 HP with the Milk: 6');
+    t.eq(lifts(c).map(function (x) { return x.healed; }).join(','), '4,4', 'at 1 HP with the Milk: 4 a hug, 8 in all');
     // downed: nothing
     u.downed = true;
     S().turn += 1;
-    t.eq(Dv().bringItIn(u), 0, 'a downed Dave Prime heals nothing');
+    t.ok(Dv().bringItIn(u, 'davimoto') === 0 && Dv().bringItIn(u, 'stepdave') === 0, 'a downed Dave Prime heals nothing');
     u.downed = false;
     // Davalanche: survivors -> heal; all killed by the cuts -> +1 Beaming, no heal
     fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 10 }] });
     u = D(); u.hp = 10;
     c = heals(function () { cast(t, 'dav_signature', 1); });
-    t.eq(lifts(c).map(function (x) { return x.healed; }).join(','), '4', 'Davalanche! with a survivor: Bring It In');
+    t.eq(lifts(c).map(function (x) { return x.healed; }).join(','), '3,3', 'Davalanche! with a survivor: both Daves hug him (3 + 3)');
     t.eq(beam(u), 2, 'and Beaming 2');
     fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4 }, { id: 'test_grunt', x: 9, y: 9 }] });
     u = D(); u.hp = 10; foe(0).hp = 4;
     const made = summons(function () { c = heals(function () { cast(t, 'dav_signature', 1); }); });
-    t.eq(lifts(c).length, 0, 'Davalanche! that kills every foe in reach with the cuts: no heal');
+    t.eq(lifts(c).map(function (x) { return x.healed; }).join(','), '3', 'Davalanche! that kills every foe in reach with the cuts: Davimoto\'s hug only');
     t.eq(beam(u), 1, 'only +1 Beaming');
     t.eq(made.filter(function (m) { return m.unit && m.unit.defId === 'dav_stepdave'; }).length, 0, 'Stepdave never turned up');
     // the echo: one heal a turn
@@ -661,7 +663,7 @@
       let made2 = [];
       c = heals(function () { made2 = summons(function () { quiet('dav_trip', 1, 5, 4); quiet('dav_draw', 1, 5, 4); }); });
       t.eq(made2.length, 4, 'Echo Chamber: each call echoed (4 Daves turned up)');
-      t.eq(lifts(c).filter(function (x) { return x.healed > 0; }).length, 1, 'still one Bring It In');
+      t.eq(lifts(c).filter(function (x) { return x.healed > 0; }).length, 2, 'still one hug per Dave (2), echoes or not');
       t.eq(daves().length, 0, 'and no Dave stayed');
     } else t.log('rp_echo_chamber not loaded');
   });
@@ -886,7 +888,7 @@
   });
 
   // ---- 13. items ------------------------------------------------------------------------------------------------------
-  T.suite('hero_daveprime: items - the Sword (+10%, +2 on the two calls only), the Tabard (stats), the Milk (6); liveDesc', function (t) {
+  T.suite('hero_daveprime: items - the Sword (+10%, +2 on the two calls only), the Tabard (stats), the Milk (4 a hug); liveDesc', function (t) {
     if (!ready(t)) return;
     function dealt(id, lv, items, x, y) {
       fight({ heroes: [{ x: 2, y: 4, items: items }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 20 }] });
@@ -902,11 +904,11 @@
     cast(t, 'dav_signature', 1);
     t.eq(h0 - f.hp, Math.round(10 * 1.1), 'Davalanche! with the Sword: +10% only');
     fight({ heroes: [{ x: 2, y: 4, items: ['dav_tabard'] }], enemies: [{ id: 'test_grunt', x: 9, y: 9 }] });
-    t.ok(D().maxHp === 36 && D().armor === 1, 'the Tabard: 36 HP, armor 1');
-    t.ok(/heals 6 HP/.test(DD.getHero(HERO).passive.liveDesc(D().runHero || D())) === false, 'without the Milk the live desc says 4');
+    t.ok(D().maxHp === 36 && D().armor === 2, 'the Tabard: 36 HP, armor 2 (his own 1 + its 1; v3.7 lift)');
+    t.ok(/heals 3 HP/.test(DD.getHero(HERO).passive.liveDesc(D().runHero || D())), 'without the Milk the live desc says 3');
     fight({ heroes: [{ x: 2, y: 4, items: ['dav_milk'] }], enemies: [{ id: 'test_grunt', x: 9, y: 9 }] });
-    t.ok(/heals 6 HP/.test(DD.getHero(HERO).passive.liveDesc(D())), 'with the Milk the live desc says 6');
-    t.eq(DD.getItem('dav_milk').desc, 'Bring It In heals 6 HP instead of 4.', 'Milk desc');
+    t.ok(/heals 4 HP/.test(DD.getHero(HERO).passive.liveDesc(D())), 'with the Milk the live desc says 4');
+    t.eq(DD.getItem('dav_milk').desc, 'Each Dave\'s hug (Bring It In) heals 4 HP instead of 3.', 'Milk desc (v3.7 lift)');
   });
 
   // ---- 14. Proud Pet Parent ---------------------------------------------------------------------------------------------
@@ -1435,7 +1437,7 @@
     k = Dv().stats(S());
     t.ok(k.draws >= 1 && k.trips >= 1 && k.drawUsedReady >= 1 && k.tripUsedReady >= 1, 'calls and used-when-ready counted');
     t.eq(k.cut + k.tripped, h0 - f.hp, 'cut + tripped = the damage the Daves dealt');
-    t.ok(k.doubles >= 1 && k.heals >= 1 && k.healHp === 4, 'the double and the heal counted');
+    t.ok(k.doubles >= 1 && k.heals === 2 && k.healHp === 5, 'the double and both hugs counted (3 + 2, capped at his max HP)');
     const bsl = give(u, 'dav_boop', 1);
     const pv = snapAll();
     DD.Combat.preview(u, bsl, 3, 4);
@@ -1469,5 +1471,45 @@
     t.eq(res.harm, 0, 'allyHarm 0');
     t.eq(res.lingered, 0, 'lingered 0');
     t.eq(res.liveAtStart, 0, 'no Dave active at any turn start (' + res.turnStarts + ')');
+  });
+
+  // ---- v3.7 lift (Fair Fights, "the healers": lift the others, never lower anyone) ------------------------------------
+  T.suite('hero_daveprime: v3.7 lift - armor 1 (the smiley shield), and every Dave that strikes hugs him for 3 (preview, AutoPlay quick price)', function (t) {
+    if (!ready(t)) return;
+    const p0 = DD.problems.length;
+    t.ok(Dv().HUG === 3 && Dv().HUG_MILK === 4, 'HUG 3 a Dave, 4 with the Milk (a turn: 0 / 4 / 6 in v3.6, now 3 / 6 / 8 for one Dave / both / both + Milk)');
+    // armor 1: a foe's hit loses 1, and DD.AI.estimate says so
+    fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 10 }] });
+    let u = D();
+    const g = foe(), est = DD.AI.estimate(g, u, 4);
+    t.eq(u.armor, 1, 'in a fight: armor 1');
+    const hp0 = u.hp;
+    A().damage(g, u, 4, { cause: 'skill' });
+    t.ok(hp0 - u.hp === 3 && est === 3, 'a 4-damage hit deals 3, and AI.estimate says 3 (' + est + ')');
+    // one Dave, one hug: the preview shows +3 on him, the call heals 3 (v3.6: a single call healed nothing)
+    fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 10 }] });
+    u = D();
+    u.hp = u.maxHp - 10;
+    refresh(u);
+    const sl = give(u, 'dav_trip', 1);
+    const pv = DD.Combat.preview(u, sl, 5, 4);
+    t.eq((pv && pv.perUnit[u.id] || {}).heal, 3, 'Stepdave, No!\'s preview shows +3 on him');
+    // AutoPlay: the quick pass prices the hug (healWorth); the exact pass leaves it to its dry run
+    const ctx = DD.Targeting.buildCtx(u, sl, { x: 5, y: 4 });
+    t.ok(Dv().hugQuick(ctx, 'stepdave') === DD.AutoPlay.healWorth(u, 3) && Dv().hugQuick(ctx, 'stepdave') > 0, 'hugQuick: healWorth(Dave Prime, 3) = ' + Dv().hugQuick(ctx, 'stepdave'));
+    const ex = DD.Targeting.buildCtx(u, sl, { x: 5, y: 4 });
+    ex.autoplay = { preview: {} };
+    t.eq(Dv().hugQuick(ex, 'stepdave'), 0, 'hugQuick: 0 in the exact pass');
+    const c = heals(function () { t.ok(quiet('dav_trip', 1, 5, 4), 'Stepdave trips the grunt'); });
+    t.ok(lifts(c).length === 1 && lifts(c)[0].healed === 3 && u.hp === u.maxHp - 7, 'one hug of 3 (' + u.hp + '/' + u.maxHp + ')');
+    t.eq(Dv().hugQuick(DD.Targeting.buildCtx(u, sl, { x: 5, y: 4 }), 'stepdave'), 0, 'hugQuick: Stepdave already hugged him this turn: 0');
+    t.ok(Dv().hugQuick(DD.Targeting.buildCtx(u, give(u, 'dav_draw', 1), { x: 5, y: 4 }), 'davimoto') > 0, 'hugQuick: Davimoto\'s hug is still to come');
+    // [v37:lifts-a:review] anyone else holding a call gets no hug (bringItIn needs his data.dav), so AutoPlay prices none
+    fight({ heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 2, y: 6 }], order: [HERO, 'test_knight'], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 10 }] });
+    const kn = hero('test_knight');
+    kn.hp = 2;
+    t.eq(Dv().hugQuick(DD.Targeting.buildCtx(kn, A().makeSlot('dav_trip', 1), { x: 5, y: 4 }), 'stepdave'), 0, 'hugQuick: a hurt knight holding Stepdave, No! is priced no hug (review fix)');
+    t.ok(/Each Dave that strikes|each Dave that strikes/.test(DD.getHero(HERO).passive.desc), 'the passive says every Dave hugs');
+    t.eq(DD.problems.slice(p0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
   });
 })();

@@ -533,3 +533,17 @@ The open question for the balance pass stays the worn SHARE (a common hero trink
   heal triggers. Now the tears bark (0.4, unchanged) is tried first and the label shows only when no bark played.
 - Tests: the end of "hero_syllamin: conditional heal (Nov 18)" (the line after the heal line; bark or label, never both,
   with the cosmetic roll forced both ways; nothing at full HP). No number changed.
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: the lowest HP in the game and the least sustain (0.53 HP healed a fight); 43.5% no-healer on P+Q, though 1.08x
+overall.
+### What changed
+- **Max HP 22** (was 20; +3 a level unchanged; level 5: 34): `js/data/heroes/syllamin.js` 644. Nothing else.
+### Expected (plan)
+About +1.5 a fight.
+### Tests
+`tests/content/hero_syllamin.js` 1510 "v3.7 lift" (the stats word for word, growth +3, still flying; 22 / 22 at level 1
+and 34 at level 5 in a fight). No older pin read 20 (the definition suite checks a range).
+### Requests
+- Lead / lift integrator: docs/notes/v2-digest.md §2 (HP line 163 "20 HP", the table row at 39) is stale: regenerate
+  with `kits=1` (not in this grant).

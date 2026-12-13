@@ -9,8 +9,10 @@
  *   Both summon defs zero any damage they would take (modifyFinalDamage), so a reaction to the strike never kills one.
  *   A call aimed at a breakable object breaks it and calls no Dave (D1: the engine skips execute).
  *   Proud of My Daves: each Dave that strikes gives him Beaming (+2 on his next sword / shield / skull attack, max 2).
- *   BRING IT IN, his ONE heal (plan D9): on a turn when both Daves strike, 4 HP (6 with the Big Carton of Milk), self
- *   only, once a turn, DD.Act.heal(u, u, n, { via: 'lift:daveprime' }) behind an active() check.
+ *   BRING IT IN, his ONE heal (plan D9; v3.7 lift): each Dave that strikes on his turn hugs him for 3 HP (4 with the Big
+ *   Carton of Milk), so a turn when both strike heals 6 (8); was 4 (6), and only on a double. Self only, one hug per Dave
+ *   per turn (data.dav.hug: a per-kind record), DD.Act.heal(u, u, n, { via: 'lift:daveprime' }) behind an active() check.
+ *   v3.7 lift: armor 1 (the smiley-face shield; the Hi-Vis Tabard's +1 stacks).
  *   Huddle Up! (the shield's verb): Huddled holders take half damage from single-target hits by foes not next to them,
  *   until the start of his next turn (or his down: unhuddle()).
  *   Skeleton foes meet him (plan D11): DD.DavePrime.SKEL, barked on the foe and on him, cosmetic DD.rng, no effect.
@@ -29,7 +31,7 @@
   const NAME = { davimoto: 'Davimoto', stepdave: 'Stepdave' };
   const SUMMON = { davimoto: DAVIMOTO, stepdave: STEPDAVE };
   const CALL = { davimoto: 'dav_draw', stepdave: 'dav_trip' };
-  const HUG = 4, HUG_MILK = 6;          // Bring It In (plan D9)
+  const HUG = 3, HUG_MILK = 4;          // Bring It In (plan D9), per Dave (v3.7 lift: was 4 / 6 for the double only)
   const BEAM = 2, BEAM_MAX = 2;         // Beaming: +2 per stack on his next sword / shield / skull attack
   const SWORD_FLAT = 2;                 // The Original Sword (Probably): +2 on the two calls
   const SKEL_CHANCE = 0.7;              // the skeleton-foe exchange (cosmetic)
@@ -100,7 +102,7 @@
       lingered: 0, allyHarm: 0, boopBump: 0 };
   }
   function fresh() {
-    return { turn: -1, struck: {}, healTurn: -1, doubleTurn: -1, beamHit: false, skelSaid: false,
+    return { turn: -1, struck: {}, hug: { turn: -1 }, doubleTurn: -1, beamHit: false, skelSaid: false,
       ready: { turn: -1, davimoto: false, stepdave: false }, used: {}, kit: freshKit() };
   }
   /** Read-only view (queries, descs and scores never create it). */
@@ -265,17 +267,15 @@
     struck(u, kind);
     return out;
   }
-  /** A Dave turned up and struck: +1 Beaming (max 2); both on one of his turns: Bring It In. */
+  /** A Dave turned up and struck: +1 Beaming (max 2) and its hug (Bring It In, v3.7: every Dave, once a turn each). */
   function struck(u, kind) {
     const s = S(), d = peek(u);
     if (!s || !d || !active(u)) return;
     A().addStatus(u, BEAMING, { stacks: 1, turns: 1 }, u);
     if (d.turn !== s.turn) { d.turn = s.turn; d.struck = {}; }
     d.struck[kind] = true;
-    if (d.struck.davimoto && d.struck.stepdave) {
-      if (d.doubleTurn !== s.turn) { d.doubleTurn = s.turn; tally(u, 'doubles'); }
-      bringItIn(u);
-    }
+    if (d.struck.davimoto && d.struck.stepdave && d.doubleTurn !== s.turn) { d.doubleTurn = s.turn; tally(u, 'doubles'); }
+    bringItIn(u, kind);
   }
   /** Did this Dave already strike on his current turn (pure: AutoPlay's finish-the-double term)? */
   function struckNow(u, kind) {
@@ -301,14 +301,30 @@
     return s && d && d.ready && d.ready.turn === s.turn && d.ready[kind] && !(d.used && d.used[kind]) ? READY_NOW : 0;
   }
   function hugHp(u) { return hasItem(u, MILK) ? HUG_MILK : HUG; }
-  /** Bring It In: his ONE heal. Self only, once a turn, active() first; a heal of 0 does not use up the turn. */
-  function bringItIn(u) {
+  /**
+   * AutoPlay quick pass only (v3.7 lift; the exact pass dry-runs the real hug): the hug the call's Dave would give him,
+   * priced by AutoPlay's shared healWorth; 0 once that Dave hugged him this turn, on an object hit (no Dave), at full HP,
+   * and for anyone but Dave Prime holding the call (bringItIn needs his own data.dav: no hug comes).
+   */
+  function hugQuick(ctx, kind) {
+    const u = ctx && ctx.user, s = S(), d = peek(u);
+    if (!ctx || ctx.autoplay || ctx.targetObj || !isDave(u) || !d || !active(u) || !s) return 0;
+    if (d && d.hug && d.hug.turn === s.turn && d.hug[kind]) return 0;
+    return DD.AutoPlay && typeof DD.AutoPlay.healWorth === 'function' ? num(DD.AutoPlay.healWorth(u, hugHp(u))) : 0;
+  }
+  /**
+   * Bring It In: his ONE heal. The Dave `kind` that just struck hugs him on the way out: hugHp, self only, once per Dave
+   * per turn (d.hug: { turn, davimoto, stepdave }), active() first; a hug that heals 0 does not use up that Dave's turn.
+   */
+  function bringItIn(u, kind) {
     const s = S(), d = peek(u);
-    if (!active(u) || !s || !d || d.healTurn === s.turn) return 0;
-    d.healTurn = s.turn;
-    if (!sim()) A().log('Davimoto and Stepdave hug Dave Prime on the way out.', 'hero');
+    if (!active(u) || !s || !d || !NAME[kind]) return 0;
+    if (!d.hug || d.hug.turn !== s.turn) d.hug = { turn: s.turn };
+    if (d.hug[kind]) return 0;
+    d.hug[kind] = true;
+    if (!sim()) A().log(NAME[kind] + ' hugs Dave Prime on the way out.', 'hero');
     const healed = A().heal(u, u, hugHp(u), { via: 'lift:daveprime' });
-    if (!(healed > 0)) d.healTurn = -1;
+    if (!(healed > 0)) d.hug[kind] = false;
     if (healed > 0 && !sim()) {
       tally(u, 'heals');
       tally(u, 'healHp', healed);
@@ -388,8 +404,8 @@
   // ---- passive: Proud of My Daves + Bring It In ---------------------------------------------------------------------
   function passiveDesc(user) {
     return 'Each time Davimoto or Stepdave turns up and strikes, Dave Prime gains 1 Beaming (max ' + BEAM_MAX + '). While Beaming, his next sword, ' +
-      'shield or skull attack deals +' + BEAM + ' damage per Beaming to each foe it hits. Bring It In: on a turn when both Davimoto and Stepdave strike, ' +
-      'Dave Prime heals ' + hugHp(user) + ' HP.';
+      'shield or skull attack deals +' + BEAM + ' damage per Beaming to each foe it hits. Bring It In: each Dave that strikes also hugs him on ' +
+      'the way out, and Dave Prime heals ' + hugHp(user) + ' HP (once per Dave per turn).';
   }
   function start(u) {
     if (!isDave(u)) return;
@@ -854,11 +870,13 @@
       callDave(u, 'davimoto', f, ctx, function () { return strike(u, f, ctx.L.dmg, ctx, 'davimoto'); });
     },
     // AI only: aim the cut at the armoured (the dry run prices the damage); finish the double when Stepdave already struck;
-    // h25 balance: keep the pair while walking in (holdPair), use it when it was ready at turn start (readyNow)
+    // h25 balance: keep the pair while walking in (holdPair), use it when it was ready at turn start (readyNow); v3.7: the
+    // quick pass prices Davimoto's hug (hugQuick)
     aiScore: function (ctx) {
       const u = ctx && ctx.user, f = ctx && ctx.targetUnit;
       if (!f) return 0;
-      return (f.block > 0 || f.armor > 0 ? 1 : 0) + (struckNow(u, 'stepdave') ? DOUBLE_WORTH : 0) + holdPair(u, 'davimoto') + readyNow(u, 'davimoto');
+      return (f.block > 0 || f.armor > 0 ? 1 : 0) + (struckNow(u, 'stepdave') ? DOUBLE_WORTH : 0) + holdPair(u, 'davimoto') + readyNow(u, 'davimoto') +
+        hugQuick(ctx, 'davimoto');
     },
   });
 
@@ -887,13 +905,13 @@
       });
     },
     // AI only: trip first when Davimoto is ready and the AP covers both (Vulnerable before the cut; the double earns the
-    // heal); finish the double when Davimoto already struck; a Root that keeps a far foe away at III;
-    // h25 balance: holdPair and readyNow as for the draw
+    // hugs, v3.7); finish the double when Davimoto already struck; a Root that keeps a far foe away at III;
+    // h25 balance: holdPair and readyNow as for the draw; v3.7: the quick pass prices Stepdave's hug (hugQuick)
     aiScore: function (ctx) {
       const u = ctx && ctx.user, f = ctx && ctx.targetUnit;
       if (!u || !f) return 0;
       return (slotReady(u, 'dav_draw') && (u.ap || 0) >= 3 ? TRIP_FIRST : 0) + (struckNow(u, 'davimoto') ? DOUBLE_WORTH : 0) +
-        (ctx.L && ctx.L.root && !has(f, 'root') && dist(u, f) > 1 ? 1 : 0) + holdPair(u, 'stepdave') + readyNow(u, 'stepdave');
+        (ctx.L && ctx.L.root && !has(f, 'root') && dist(u, f) > 1 ? 1 : 0) + holdPair(u, 'stepdave') + readyNow(u, 'stepdave') + hugQuick(ctx, 'stepdave');
     },
   });
 
@@ -1188,7 +1206,7 @@
   });
   DD.registerItem({
     id: MILK, name: 'Big Carton of Milk', slot: 'trinket', rarity: 'rare', icon: '🥛', hero: HERO, stats: {},
-    desc: 'Bring It In heals 6 HP instead of 4.',
+    desc: 'Each Dave\'s hug (Bring It In) heals ' + HUG_MILK + ' HP instead of ' + HUG + '.',
     flavor: 'Good for the bones. He has so many bones.',
     hooks: {},   // hugHp reads it (tests/sim/sim.js WORN['lift:daveprime'])
   });
@@ -1202,7 +1220,7 @@
       'words, cuts once and is gone. Stepdave trips over its own femur onto a foe and falls apart until next time. ' +
       'Dave Prime insists he is the original. Nobody has ever settled it.',
     color: LIME, unlock: null, pronoun: 'he',
-    stats: { hp: 32, ap: 3, mov: 4, armor: 0, init: 1 }, growth: { hp: 4 },   // h25 balance it2: HP 30 -> 32 (LOW knob 1)
+    stats: { hp: 32, ap: 3, mov: 4, armor: 1, init: 1 }, growth: { hp: 4 },   // h25 balance it2: HP 30 -> 32; v3.7 lift: armor 0 -> 1
     flags: {}, resist: {},
     sprite: DAV_SPRITE,
     basic: 'dav_basic', signature: 'dav_signature',
@@ -1251,7 +1269,7 @@
   // ---- loading-screen tips ----------------------------------------------------------------------------------------
   DD.registerNarration('tips', [
     'Davimoto and Stepdave each turn up, strike once and vanish. A Dave\'s hit counts as Dave Prime\'s own, and no Silence stops the call.',
-    'Call Davimoto and Stepdave on the same turn and they hug Dave Prime on the way out: 4 HP.',
+    'Every Dave that strikes hugs Dave Prime on the way out: ' + HUG + ' HP each, once a turn. Call both on one turn for ' + (2 * HUG) + '.',
     'Up Top! is a high five with a sword: every hit on a foe also gives Dave Prime 2 Block.',
   ]);
 
@@ -1274,7 +1292,7 @@
     RING: RING, KIT_FIELDS: Object.keys(freshKit()),
     landing: landing, nearSpot: nearSpot, isBehind: isBehind, callState: callState, setCosmetic: setCosmetic, skelMoment: skelMoment,
     skelExchanges: skelLines, unhuddle: unhuddle,
-    stats: stats, peek: peek, struck: struck, bringItIn: bringItIn, passiveDesc: passiveDesc, halves: halves,
+    stats: stats, peek: peek, struck: struck, bringItIn: bringItIn, hugHp: hugHp, hugQuick: hugQuick, passiveDesc: passiveDesc, halves: halves,
     PASSIVE: PASSIVE, DAV_SPRITE: DAV_SPRITE, DAVIMOTO_SPRITE: DAVIMOTO_SPRITE, STEPDAVE_SPRITE: STEPDAVE_SPRITE,
     painters: { daveOverlay: daveOverlay, davimotoOverlay: davimotoOverlay, stepdaveOverlay: stepdaveOverlay,
       drawSlash: drawSlash, drawSkull: drawSkull, drawRing: drawRing, drawSwing: drawSwing },

@@ -206,3 +206,134 @@ Final full run after the review (Nov 15): `bash tools/test.sh` PASS — 1227 sui
 ## QA fixes (Nov 17, QA FIXER content cluster; the full list: docs/notes/boss-svammiel.md "QA fixes (Nov 17)")
 - **FIGHTS-10**: The Theme Song narrates `league_song` only when it hit a hero; a song every hero stepped out of narrates
   the new `league_song_whiff` pool. Asserted in the Theme Song suite.
+
+## v3.7 "Fair Fights" (v37:doors, Dec 8; plan `.tmp/bal-fairness/plan.md` §2.2 / W6, gates `docs/notes/v37-contract.md`)
+The plan: lg_missiles needs line of sight and hits fewer heroes; the Fireball, the Theme Song and the kill order carry
+the fight.
+- **Evil Missiles** (`js/data/bosses/league.js` :548-560): up to **2** foes within 6 **he can see** (`seesFoe`, :556;
+  `missileFoes` filters with it, Kelek's spot search counts only foes he would see from there), the lowest HP first;
+  3 damage each. Desc "Deal 3 damage to each of up to 2 foes within 6 he can see (the lowest HP first)." The "curving"
+  texts are gone (codex, inspect line, header); Kelek's bark "Evil Missiles! They curve. Like my ambitions." became
+  "Evil Missiles! Two! Ringlerun gets three. I'm WORKING on it." (:1271).
+- **Kelek's concentration turn** (`kelekTurn`, :943-968): a turn he winds up the Unspeakable Fireball he fires no
+  missiles; the Fireball (:567) is **28** in radius 2 with **cooldown 1** (every other turn: the cooldown runs from the
+  wind-up; one pending at a time, as before). His inspect line (:1262-1264) says "winds up the Unspeakable Fireball … where it catches 2+ heroes; on a turn
+  he does not, he fires Evil Missiles".
+- **Skylla's Eldritch Blah** (:629) has **cooldown 1**; her inspect line says it (:1342). On the turn between she hexes
+  or moves, as her planner already did.
+- **Villain Hype** +10 → **+25** a round (`N.hypeRound`, :46-47; the chip and the rule text read it). **The Theme Song**
+  (:584) **8** a singer, within **4** of a singer (the song's tiles read the level's `r`).
+- **The at-once hits**: Skull Splitter 11 → **5**, Shin Splitter 8 → **4** (Bleed 2 kept), Tunnel Ambush 10 → **7**,
+  Eldritch Blah 8 → **4**, Smite of Disapproval 8 → **5**, Evil Missiles 4 × 3 → **3 × 2** (sight).
+
+### Numbers (v3.7; `tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, 50-seed pages pooled with `tools/fair_pool.sh`)
+Overrides on every page: `bal=encounters.boss_galbraith.dmg:0.92,encounters.boss_goats.dmg:0.92,
+encounters.boss_league.dmg:0.92,encounters.boss_gardener.dmg:0.92,encounters.boss_svammiel.dmg:0.92` (the League at
+0.92: ×1.196 with `act[4]`). Shares of party max a fight (~191). Caveat: start=4 parties are weaker than real arrivals.
+
+| page (seeds) | numbers | n | at once | biggest | wind-up | mechanic share | rounds | won |
+|---|---|---|---|---|---|---|---|---|
+| sv7 baseline (412600-699; row 1.05) | v3.6 | 78 | 53.7% ✗ | Evil Missiles 17.7% ✗ | 8.5% | 13.4% ✗ | 10.0 | 95% (74/78) |
+| d2 (413000-099) | missiles 4 × 2 (sight), concentration, Fireball 26 (cd 2), song 7, hype +15, skull 6, shins 4, blah 4 | 98 | 18.8% | Skull Splitter 5.0% | 9.5% | 32.5% ✗ | 8.6 | 100% (98/98) |
+| d3 (413100-199) | Fireball cooldown 1, hype +20 | 98 | 20.8% | Eldritch Blah 5.5% | 15.5% | 41.5% ✗ | 8.8 | 100% (98/98) |
+| d4 (413200-299) | Blah cooldown 1, song 8, hype +25 | 98 | 20.5% | Evil Missiles 4.9% | 19.9% | 47.3% ✗ | 8.7 | 100% (98/98) |
+| **d5 (413300-399)** | **as landed: missiles 3, skull 5, Fireball 28, song within 4** | **98** | **17.1%** | **Skull Splitter 4.1%** | **21.3%** | **53.6%** | **8.8** | **100% (98/98)** |
+
+d5: all of the League's damage 40.5% of party max a fight (64.0% in v3.6; statuses 1.4%, the shins' Bleed); songs 1.56 a
+fight (1.08), song hits 1.8 (0.65); the Fireball is most of the rest. The kill order matters more than before: with
+Kelek down the fireballs stop and the frontman (Warduke, then Skylla …) leads the song.
+**For the tuner**: a walkover at start=4 (100%); the lever is an `encounters.boss_league.hp` row (today none).
+
+### Deviations
+- Beyond the plan's missiles cut: every at-once hit came down to 4-7 (under the squad hit band 7-11; DESIGN's band row
+  says so), Kelek skips the missiles on a Fireball turn, Skylla's Blah has a cooldown, the Fireball comes every other turn
+  (cooldown 2 → 1) and hits 28 (was 16), the song 8 a singer within 4 (was 5 within 3), Hype +25 a round (was +10).
+  Each step was measured (table): with the plan's cut alone the mechanic share stayed ~13-33%.
+- One bark changed (the curving-missile joke; the missiles no longer curve).
+
+### Requests
+- **tuner (js/data/balance.js)**: `encounters.boss_league.dmg` 1.05 → **0.92** (×1.3 × 0.92 = ×1.196 ≤ 1.2, G16); the
+  numbers above are measured with it.
+- **tuner / DOCS**: DESIGN §5 "Balance rows" bullet (`docs/DESIGN.md` :399, "the League ×1.05 damage").
+
+### Tests (`tests/content/boss_league.js`)
+- Kelek suite: two missiles, at the foes he can see (the weakest hero behind a wall is skipped), each takes the listed
+  number, the desc says "he can see".
+- The Hype suite reads `DD.League.N.hypeRound` (+25 a round; the chip; +20 a down, +10 a fall on top).
+- The song / fireball / hit suites read the levels, so the new numbers pass unchanged.
+
+## v3.7 review (v37:doors:review, Dec 9)
+- **Fixed (texts)**: the Fireball's cooldown 1 runs from the wind-up and ticks at his turn start, so Kelek can wind it up
+  every OTHER turn, not "every turn" (league.js header :17, DESIGN's League v3.7 lines, this file above). Probe: 24
+  Fireballs and 29 missile volleys in 10 fights, and never both in one turn.
+- **New pin**: "boss_league: v3.7 — Kelek's turn: a Fireball wind-up and no missiles, then (cooldown 1) missiles and no
+  Fireball" (`tests/content/boss_league.js`): his real planner winds up the Fireball, fires no missiles that turn, and
+  with the Fireball cooling down fires the missiles; the inspect line says so. Stale test texts fixed (the Fireball's
+  number in a comment, the song's radius in a message, Hype +25 in a comment).
+- **Risk for the tuner (no change)**: The Theme Song is 8 a voice (the podium counts twice), so a full choir of 6 is 48
+  before the rows (57 at ×1.196): a one-shot for any hero caught in the red. Probe (seeds 413920-929, random real
+  parties at L5.5, `tgMiss` 0.33, today's rows): 25 songs in 10 fights, 2.5 voices on average, the red 55 of 155
+  walkable tiles (35%), and 8 of 87 standing heroes were in the red with no tile outside it in one move. The song's
+  biggest hit took 89% of its victim's max HP, and the Fireball's 90%.
+
+## v3.7 doors fix (v37:doors:fix, Dec 9; the lead's decisions on the review)
+- **The Theme Song leaves every hero a way out and stays under ~60% of a hero (the lead's decision 2).** Damage 8 a
+  voice → **10 + 3 per further voice** (levels `{ dmg: 10, perDmg: 3, r: 4 }`; `perDmg` so `DD.AI.fightLevel` scales it
+  like `dmg`): a full choir of 6 voices (5 members, the podium twice) is 25, 30 at ×1.2, ~60% of an act-4 hero (~50).
+  It was 48 (57 at ×1.196), a one-shot.
+- **A safe tile within one move** (`songMark`, the marked tiles when the song starts): for every active hero standing in
+  the red with no unmarked tile it can reach this move (`DD.Grid.reachable` with its effective move, AoO-aware), the
+  song un-marks the best reachable tile (no hazard, farthest from the singers, cheapest; its own tile if it is boxed in).
+  It costs at most one red tile per hero. The desc says so ("… but every hero keeps at least one unmarked tile within its
+  move …"); the inspect line reads "10 psychic damage +3 per further singing member."
+
+### Numbers (the fix page pair: `tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, seeds 413700-799, two 50-seed pages pooled)
+Same overrides as the builder's d-pages (the League at 0.92). Shares of party max a fight (191). Caveat: start=4 parties
+are weaker than real arrivals.
+
+| page | n | at once (G13 ≤ 30%) | biggest (G14 ≤ 15%) | wind-up | statuses | mechanic share (G15 ≥ 50%) | rounds | won |
+|---|---|---|---|---|---|---|---|---|
+| d5 (builder, song 8 a voice) | 98 | 17.1% | Skull Splitter 4.1% | 21.3% | 1.4% | 53.6% | 8.8 | 100% (98/98) |
+| **fix (413700-799)** | **100** | **16.9% ✓** | **Skull Splitter 3.9% ✓** | **19.2%** | **1.5%** | **51.1% ✓** | **8.8** | **100% (100/100)** |
+
+Per fight: songs 1.5-1.66, song hits 1.5-2.1, bodies 5.3 (1.8 broken), lever 0.6-0.74. G15 holds, close to the line.
+
+### Deviations
+- The Theme Song's shape changed (flat 10 + 3 a further voice instead of 8 a voice): with 8 a voice no full choir fits
+  under 60% of a hero without gutting the small choirs (2-3 voices, the usual: 13 / 16 now, 16 / 24 before).
+
+### Requests
+- **tuner (js/data/balance.js)**: a walkover at start=4 (100%); the lever is an `encounters.boss_league.hp` row. Keep the
+  dmg row ≤ ×1.2 with `act[4]` (0.92: ×1.196): the full choir's 60% and the Fireball assume it (since the re-check below:
+  a full choir 31 and the Fireball 26 → 31 at ×1.2, under the lightest level-5 hero's 32).
+
+### Known issues
+- The un-marked tile is fixed when the song starts: a League member (or another hero) may step onto it before the hero's
+  turn. The hero still has every other reachable tile outside the red, usually several.
+
+### Tests (`tests/content/boss_league.js`, 15 suites PASS isolated)
+- The lead's pin: "boss_league: v3.7 fix — the full choir leaves every hero a safe tile within one move, and stays under
+  ~60% of an act-4 hero": a full choir of 6 voices, `round(full × 1.2) ≤ 30`; a Slowed hero (move 1) whose whole reach
+  is red without the fix gets a hole; every hero in the red has an unmarked reachable tile; the red loses at most one tile
+  per hero; the shown number matches the voices.
+- The song suite reads `dmg + max(0, voices - 1) × perDmg`.
+
+## v3.7 doors re-check (v37:doors:recheck, Dec 9)
+Checked by running code (probe `.tmp/bal-v37/doors-recheck/probe.js`: random real parties at L5.5, no items, tgMiss 0.33,
+12 fights, seeds 413640-651; and one `tools/sim.sh` start=4 `fair=1&tgmiss=0.33` page, seeds 413500-549, the builder's
+rows). The safe tile holds: 29 songs, 68 heroes in the red when a song began, 0 with no unmarked tile within one move.
+Two wind-ups still broke the lead's "never takes a full-HP hero to 0 on its own", measured against the real lightest
+hero (Syllamin: 32 max HP at level 5, 35 at level 6; Sparrow, Hjalmar and Biz 34 / 37), not the "~37" the fix assumed:
+- **The Unspeakable Fireball 28 → 26, and no high-ground bonus.** Kelek fires it from the podium, and a wind-up landing
+  from high ground got +25% that its marked number (`DD.AI.intentDmg`, the HUD, AutoPlay) never showed: the probe at
+  today's row saw 48 on a full-HP Biz (34 max). At ×1.2 it was 34 from level ground and 42 from the podium. Now its damage
+  call carries `noHighGround: true` (it lands what it shows) and 26 is 31 at ×1.2. A Hexed (Vulnerable) hero still takes
+  +25% (the probe's biggest Fireball at ×1.196 was 39, that size): a two-skill combo, not a wind-up on its own.
+- **The Theme Song 10 → 9 (+3 per further voice).** The fight scales and rounds each part on its own
+  (`DD.AI.fightLevel`), so at ×1.2 a full choir was round(12) + 5 × round(3.6) = 12 + 20 = 32, a one-shot on a 32-HP
+  hero, not the "30" of the fix's arithmetic. Now 11 + 20 = 31 at ×1.2 (2 / 3 voices: 15 / 19). The choir pin computes
+  the rounded number (`≤ 31`).
+- Re-check page (n 48, with both changes): at once 17.0% ✓, biggest Skull Splitter 4.1% ✓, wind-up 19.5%, statuses
+  1.1%, mechanic share 51.8% ✓, won 100%.
+- Tests: the Kelek suite pins a Fireball landed from high ground (an attack would be 25% more) at exactly its shown number,
+  and `round(26 × 1.2) < 32`.

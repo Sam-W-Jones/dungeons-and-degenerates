@@ -4,18 +4,31 @@
  * field, the encounter names the squad in objective.bossIds; 320 HP in all):
  *   Cousin Mildred (night hag, she) — holds the Eye and runs the Coven's turn (E1: Granny and Brine are actsWithOwner
  *     units owned by her, so they act on her initiative entry, right after her). Bedtime Hex (Asleep until the end of the
- *     Coven's next turn), Night Terror (10 psychic, 20 on a sleeper); flies on Granny's broom. Her death drops the Eye:
- *     the others roll their own entries from the next round.
+ *     Coven's next turn), Night Terror (4 psychic, 9 on a sleeper; cooldown 1); flies on Granny's broom. Her death
+ *     drops the Eye: the others roll their own entries from the next round.
  *   Granny Gristle (green hag, she) — the cook and the bruiser: heads for a Stirring Spot, stirs, fights from it; Cheek
- *     Pinch (10 + Root), Eat Your Greens (8 + bog).
- *   Auntie Brine (sea hag, she) — the puller: Undertow (9 + pull 2, heroes off the spots first), I Was Beautiful Once
- *     (Confused within 2); she ends her move where her Hex Threads cross the most heroes.
- * Shared (fight rule cov_coven, a live chip "Brew N/6 · threads N"): Stir the Pot (a hag who starts her turn on a
- * Stirring Spot stirs first: Brew +1, she sips 6 HP; then she acts), the Family Recipe: Hero Pie wind-up at Brew 6 (23 to
+ *     Pinch (5 + Root), Eat Your Greens (5 + bog).
+ *   Auntie Brine (sea hag, she) — the puller: Undertow (5 + pull 2, cooldown 1, heroes off the spots first), I Was
+ *     Beautiful Once (Confused within 2); she ends her move where her Hex Threads cross the most heroes.
+ * Shared (fight rule cov_coven, a live chip "Brew N/5 · threads N"): Stir the Pot (a hag who starts her turn on a
+ * Stirring Spot stirs first: Brew +1, she sips 6 HP; then she acts), the Family Recipe: Hero Pie wind-up at Brew 5 (26 to
  * every hero and hero summon + Slowed; interrupting the cook drops the Brew to 3; tipping the cauldron cancels it), Hex
- * Threads (8 psychic + Weakened on every line between two hags who can see each other within 7, at the end of the
- * Coven's turn), Into the Pot (a fallen hag: Brew +2). The numbers are the plan's after the author sims
- * (docs/notes/boss-coven.md: Night Terror 8 → 10, Greens 7 → 8, Undertow 7 → 9, thread 7 → 8, Hero Pie 20 → 23).
+ * Threads (14 psychic + Weakened on every line between two hags who can see each other within 8, at the START of the
+ * Coven's turn: the lines the heroes saw all round), Into the Pot (a fallen hag: Brew +2). The numbers are the plan's
+ * after the author sims (docs/notes/boss-coven.md: Night Terror 8 → 10, Greens 7 → 8, Undertow 7 → 9, thread 7 → 8,
+ * Hero Pie 20 → 23).
+ * v3.7 (Fair Fights, plan §2.2): the at-once hits came down (Night Terror 10/20 → 7/11 and Undertow 9 → 7, each now
+ * cooldown 1; Greens 8 → 7, Cheek Pinch 10 → 7; every squad hit stays in the band 7-11) and the telegraphed and
+ * positional ones carry the fight (Hero Pie 23 → 28, Hex Thread 8 → 14, above the hit band). v3.7 fix (doors review): the
+ * threads snap at the start of the Coven's turn, before any hag moves, and only once a hero has had a turn since both
+ * hags last acted, so the purple lines are a telegraph a turn ahead: step off them, stun / sleep / charm / sheep a hag,
+ * or cut the line (smoke, a shove). They used to snap at the turn's end, after the hags had walked onto the heroes.
+ * Honest threads land far less (AutoPlay steps off them unless it misses the telegraph), so the fix also moved the
+ * fight further onto its mechanics: the at-once hits down again (Night Terror 4 / 9 on a sleeper, Cheek Pinch, Eat Your
+ * Greens and Undertow 5: under the squad band, like the League's and the goats'), the threads' reach 7 → 8, and the
+ * Hero Pie back as a regular event (Brew 6 → 5: the lead kept it rare only if the threads carried the fight; they don't).
+ * The doors re-check: the Hero Pie 28 → 26 (28 is 33 at the Coven's ×1.17 row, 34 at ×1.2: a one-shot on a full-HP
+ * level-5 hero of 32-34 max HP; 26 is 30-31).
  * Objects: the Family Cauldron (Tip Over, 2 AP), four Stirring Spots, four Swamp Gas Bubbles (volatile: 10 fire + smoke),
  * the gingerbread cottage. Thread lines go to state.data.zones (E8). All fight state lives in state.data.coven (previews
  * and dry runs copy it); cosmetic picks use DD.rng only.
@@ -40,11 +53,11 @@
   // ---- knobs (BAL tunes these; the descs read them) ---------------------------------------------------------------
   const N = {
     hp: { cov_mildred: 105, cov_granny: 115, cov_brine: 100 },
-    brewMax: 6,        // the Hero Pie's line
+    brewMax: 5,        // the Hero Pie's line (v3.7 doors fix: 6 → 5, the pie a regular event again)
     stirAt: 3,         // below it a hag with a hero next to her fights instead of stirring
     interrupt: 3,      // the Brew after an interrupted Hero Pie
     intoPot: 2,        // a fallen hag's spirit
-    range: 7,          // Hex Thread reach (Manhattan)
+    range: 8,          // Hex Thread reach (Manhattan; v3.7 doors fix: 7 → 8)
     tip: 8, tipPoison: 2, bubble: 10, smoke: 2, fall: 15,
     remedy: false,     // Grandma's Remedy: a per-hag stun guard (risk 13's knob; off)
     banterChance: 0.25, banterGap: 2, namedChance: 0.35,
@@ -237,8 +250,19 @@
     return out;
   }
   /**
-   * Fire the threads with an end in `group` (the hags of the turn that just ended), each at most once a round: every hero
-   * or hero summon on a thread takes the thread's damage and is Weakened through its next turn. Returns threads fired.
+   * v3.7 fix: a thread snaps only once a hero turn has begun since both its hags last ended a turn (D.woven: s.heroTurns
+   * at a hag's turn end), so after the split a line a sister has just walked into place never snaps before the heroes
+   * have seen it (the engine's wind-up window, §5.6). Before the split the whole Coven ends its turn together and every
+   * hero acts before the next one.
+   */
+  function threadSeen(s, D, th) {
+    const w = D.woven || {};
+    return (s.heroTurns || 0) > Math.max(w[th.a.id] || 0, w[th.b.id] || 0);
+  }
+  /**
+   * Fire the threads with an end in `group` (the hags whose turn starts), each at most once a round and only once the
+   * heroes have seen it (threadSeen): every hero or hero summon on a thread takes the thread's damage and is Weakened
+   * through its next turn. Returns threads fired.
    */
   function fireThreads(s, group) {
     const D = CD(s);
@@ -248,7 +272,7 @@
     let n = 0;
     threadsOf(s).slice().forEach(function (th) {
       if (ids.indexOf(th.a.id) < 0 && ids.indexOf(th.b.id) < 0) return;
-      if (D.fired[th.key] === s.round) return;
+      if (D.fired[th.key] === s.round || !threadSeen(s, D, th)) return;
       D.fired[th.key] = s.round;
       const victims = threadHits(th);
       if (!victims.length) return;
@@ -267,7 +291,22 @@
     });
     return n;
   }
-  /** threatAt (pure): the thread damage a hero-side unit would take on `tile` from the threads `enemy` heads. */
+  // v3.7 (sims only): the threads are a telegraph (the lines show a turn ahead), so the sims' telegraph-miss knob covers
+  // them as it covers the wind-ups' marked tiles: on a unit-turn DD.AutoPlay.tgMissed() blanks, AutoPlay plays as if it
+  // had not seen them. DD.AutoPlay.tgMiss is 0 outside tests/sim (no draw at all): the HUD and real play always see them.
+  let missMemo = { k: '', v: false };
+  function telegraphMissed() {
+    const AP = DD.AutoPlay, s = S();
+    if (!AP || !(+AP.tgMiss > 0) || typeof AP.tgMissed !== 'function' || !s) return false;
+    const u = DD.Combat.current ? DD.Combat.current() : null;
+    const k = s.seed + ':' + s.round + ':' + (u ? u.id : '') + ':' + AP.tgMiss;
+    if (missMemo.k !== k) missMemo = { k: k, v: !!AP.tgMissed(u) };
+    return missMemo.v;
+  }
+  /**
+   * threatAt (pure): the thread damage a hero-side unit would take on `tile` from the threads `enemy` heads, i.e. what
+   * snaps at the start of the Coven's next turn if the lines stay as they are (telegraph: true, a turn ahead).
+   */
   function threadThreat(enemy, unit, tile) {
     if (!enemy || !unit || !tile || unit.side !== 'hero' || !CD()) return 0;
     let dmg = 0;
@@ -275,9 +314,13 @@
       if (th.a !== enemy || !th.tiles.some(function (p) { return p.x === tile.x && p.y === tile.y; })) return;
       dmg += DD.AI.estimate(enemy, unit, lvl(SK.thread).dmg, 'psychic');
     });
-    return dmg > 0 ? { dmg: dmg, label: 'Hex Thread' } : 0;
+    if (dmg > 0 && telegraphMissed()) return 0;
+    return dmg > 0 ? { dmg: dmg, label: 'Hex Thread', telegraph: true } : 0;
   }
-  /** Heroes on the threads `unit` would weave standing at p (with every other weaving sister where she stands). */
+  /**
+   * Heroes on the threads `unit` would weave standing at p (with every other weaving sister where she stands): the lines
+   * the heroes will have to step off before the Coven's next turn starts.
+   */
   function threadValue(unit, p) {
     if (!weaves(unit) || !CD()) return 0;
     let n = 0;
@@ -292,7 +335,7 @@
   // The Rite: the Hero Pie, interrupts, the tip
   // =================================================================================================================
   function canCook(u) { return active(u) && isHag(u) && !DD.Act.isStunned(u) && !has(u, 'sheep') && !has(u, 'charmed'); }
-  /** At Brew 6, at the end of the Coven's turn: the first hag of that turn who can (the Eye-holder first) winds up the pie. */
+  /** At Brew N.brewMax (5), at the end of the Coven's turn: the first hag of that turn who can (the Eye-holder first) winds up the pie. */
   function maybePie(s, group) {
     const D = CD(s);
     if (!D || D.pie || D.brew < N.brewMax || !upright(s)) return null;
@@ -390,10 +433,11 @@
   function ruleName(D, n) { return 'Brew ' + D.brew + '/' + N.brewMax + ' · threads ' + n; }
   function ruleDesc() {
     const t = Math.round((lvl(SK.thread).dmg || 0) * fightDmg());
-    return 'Hex Threads: at the end of the Coven\'s turn (once the Eye is gone: of each hag\'s turn, for the threads touching her), ' +
-      'every two hags within ' + N.range + ' tiles who can see each other (not stunned, asleep, frozen, charmed or a sheep) are joined by ' +
-      'a Hex Thread, the straight line between them. Each hero or hero summon on a thread takes ' + t + ' psychic damage and is Weakened ' +
-      'through its next turn, once per thread; a thread fires at most once a round. The Rite: a hag who starts her turn on a Stirring Spot ' +
+    return 'Hex Threads: every two hags within ' + N.range + ' tiles who can see each other (not stunned, asleep, frozen, charmed or a sheep) ' +
+      'are joined by a Hex Thread, the straight line between them. At the start of the Coven\'s turn (once the Eye is gone: of each hag\'s ' +
+      'turn, for the threads touching her), before any hag moves, each hero or hero summon on a thread takes ' + t + ' psychic damage and is ' +
+      'Weakened through its next turn, once per thread; a thread fires at most once a round, and only once a hero has had a turn since both ' +
+      'its hags last acted. The Rite: a hag who starts her turn on a Stirring Spot ' +
       'stirs the pot first (Brew +1), then acts. At Brew ' + N.brewMax + ', at the end of the Coven\'s turn, a hag of that turn (the Eye-holder first) winds up the ' +
       'Hero Pie. Into the Pot: when a hag falls, the Brew rises by ' + N.intoPot + '.';
   }
@@ -493,25 +537,43 @@
     if (!g.lost) g.lost = true; else unit.data.covRemedy = null;
   }
 
-  /** The end of a Coven turn (the turn owner's onTurnEnd: every hag of the turn has acted): threads, then the pie. */
+  /** The hags of `unit`'s Coven turn when `unit` runs it (the turn owner), else null. */
+  function turnHags(unit) {
+    const owner = DD.Combat.turnOwner ? DD.Combat.turnOwner(unit) : unit;
+    if (owner && owner !== unit) return null;
+    return (DD.Combat.groupOf ? DD.Combat.groupOf(unit) : [unit]).filter(function (m) { return active(m) && isHag(m); });
+  }
+  /**
+   * The start of a Coven turn (the turn owner's onTurnStart, before any hag stirs or moves; stuns are still on): the Hex
+   * Threads the heroes have been looking at snap (v3.7 fix: they used to snap at the turn's end, after the hags' walk).
+   */
+  function covenTurnStart(unit) {
+    const s = S(), D = CD(s);
+    if (!s || s.result || !D || !active(unit)) return;
+    const group = turnHags(unit);
+    if (!group) return;
+    fireThreads(s, group);
+    sync(s);
+  }
+  /** The end of a Coven turn (the turn owner's onTurnEnd: every hag of the turn has acted): sleepers, the pie, D.woven. */
   function covenTurnEnd(unit) {
     const s = S(), D = CD(s);
     if (!s || s.result || !active(unit)) return;
-    const owner = DD.Combat.turnOwner ? DD.Combat.turnOwner(unit) : unit;
-    if (owner && owner !== unit) return;
+    const group = turnHags(unit);
+    if (!group) return;
     wakeSleepers(s);
     if (!D) return;
-    const group = (DD.Combat.groupOf ? DD.Combat.groupOf(unit) : [unit]).filter(function (m) { return active(m) && isHag(m); });
+    D.woven = D.woven || {};
+    group.forEach(function (m) { D.woven[m.id] = s.heroTurns || 0; });
     checkPie(s);
-    fireThreads(s, group);
-    if (!s.result) maybePie(s, group);
+    maybePie(s, group);
     sync(s);
   }
 
   function hooksFor(extra) {
     return Object.assign({
       onCombatStart: function (unit) { ensureEye(unit); },
-      onTurnStart: function (unit) { ensureEye(unit); checkPie(); },
+      onTurnStart: function (unit) { ensureEye(unit); checkPie(); covenTurnStart(unit); },
       onTurnEnd: function (unit) { covenTurnEnd(unit); remedyTick(unit); },
       onEnterTile: function () { sync(); },
       onStatusApplied: function (unit, st) { checkPie(); remedyArm(unit, st); sync(); },
@@ -587,8 +649,8 @@
     const L = lvl(SK.terror), m = mult(unit);
     return Math.round(L.sleepDmg * m) - Math.round(L.dmg * m);
   }
-  eskill({ id: SK.terror, name: 'Night Terror', icon: '😱', kind: 'spell', tags: ['ranged', 'psychic'], anchor: 'unit',
-    levels: [{ dmg: 10, sleepDmg: 20, r: 5 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
+  eskill({ id: SK.terror, name: 'Night Terror', icon: '😱', kind: 'spell', tags: ['ranged', 'psychic'], anchor: 'unit', cooldown: 1,
+    levels: [{ dmg: 4, sleepDmg: 9, r: 5 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
     desc: function (L) { return 'Deal ' + L.dmg + ' psychic damage to a foe within ' + L.r + ', or ' + L.sleepDmg + ' if it is asleep (it wakes up).'; },
     flavor: 'Mostly about forgetting to study for an exam you were never enrolled in. Hags are old-fashioned.',
     telegraphFlat: terrorFlat,
@@ -606,7 +668,7 @@
 
   // -- Granny Gristle --
   eskill({ id: SK.pinch, name: 'Cheek Pinch', icon: '🤏', kind: 'attack', tags: ['melee'], anchor: 'self',
-    levels: [{ dmg: 10, turns: 1 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
+    levels: [{ dmg: 5, turns: 1 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to an adjacent foe and Root it through its next turn.'; },
     flavor: 'Look at those cheeks. LOOK at them. You\'re not going anywhere.',
     aiScore: function (ctx) { return sleeperScore(ctx) + (nearSpots(ctx.targetUnit) ? 2 : 0); },
@@ -629,7 +691,7 @@
     });
   }
   eskill({ id: SK.greens, name: 'Eat Your Greens', icon: '🥬', kind: 'attack', tags: ['ranged'], anchor: 'unit', cooldown: 2,
-    levels: [{ dmg: 8, r: 4 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
+    levels: [{ dmg: 5, r: 4 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
     desc: function (L) { return 'Fling mud at a foe within ' + L.r + ': ' + L.dmg + ' damage, and the ground within 1 of it turns to bog for the rest of the fight.'; },
     flavor: 'They\'re good for you. They are also, technically, a curse. The two are not mutually exclusive.',
     aiScore: function (ctx) { return sleeperScore(ctx) + (nearSpots(ctx.targetUnit) ? 3 : 0); },
@@ -669,8 +731,8 @@
     const moved = end.x !== v.x || end.y !== v.y;
     return (moved && onSpot(v) ? 14 : 0) + (asleep(v) ? -8 : 0);
   }
-  eskill({ id: SK.undertow, name: 'Undertow', icon: '🌊', kind: 'attack', tags: ['ranged', 'pull'], anchor: 'unit',
-    levels: [{ dmg: 9, r: 4, pull: 2 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
+  eskill({ id: SK.undertow, name: 'Undertow', icon: '🌊', kind: 'attack', tags: ['ranged', 'pull'], anchor: 'unit', cooldown: 1,
+    levels: [{ dmg: 5, r: 4, pull: 2 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to a foe within ' + L.r + ' and pull it ' + L.pull + ' tiles toward her.'; },
     flavor: 'The tide comes in. The tide goes out. You go wherever Auntie Brine wants.',
     aiScore: function (ctx) { return pullScore(ctx.user, ctx.targetUnit); },
@@ -717,7 +779,7 @@
       bark(ctx.user, 'stir', 0.35);
     } });
   eskill({ id: SK.pie, name: 'Family Recipe: Hero Pie', icon: '🥧', kind: 'attack', tags: ['aoe'], anchor: 'ground', windupOnly: true,
-    levels: [{ dmg: 23, turns: 1 }], target: { type: 'tile', range: [0, 99], filter: 'any', los: false },
+    levels: [{ dmg: 26, turns: 1 }], target: { type: 'tile', range: [0, 99], filter: 'any', los: false },
     area: { shape: 'custom', fn: function (ctx) { return allTiles(ctx.state); } },
     desc: function (L) {
       return 'Wind-up (Brew ' + N.brewMax + '): next Coven turn the cauldron boils over: ' + L.dmg + ' damage to each hero and hero summon, and ' +
@@ -742,13 +804,13 @@
       if (!quiet()) A().narrate('cov_pie', {});
     } });
   eskill({ id: SK.thread, name: 'Hex Thread', icon: '🧶', kind: 'spell', tags: ['psychic', 'thread'], anchor: 'self', windupOnly: true,
-    levels: [{ dmg: 8, turns: 1 }], target: { type: 'self' },
+    levels: [{ dmg: 14, turns: 1 }], target: { type: 'self' },
     desc: function (L) {
-      return 'At the end of the Coven\'s turn: ' + L.dmg + ' psychic damage to each hero or hero summon on the line between two hags within ' + N.range +
-        ' who can see each other, and Weakened through its next turn.';
+      return 'At the start of the Coven\'s turn, before any hag moves: ' + L.dmg + ' psychic damage to each hero or hero summon on the line between ' +
+        'two hags within ' + N.range + ' who can see each other, and Weakened through its next turn. The lines show a turn ahead: step off them.';
     },
     flavor: 'Knitted from spite, gossip and one long grey hair. Do not stand on it. Do not pull it.',
-    execute: function () { /* the threads fire from the Coven's turn end (fireThreads), never as a skill use */ } });
+    execute: function () { /* the threads fire from the Coven's turn start (fireThreads), never as a skill use */ } });
 
   // =================================================================================================================
   // Statuses, terrain and objects
@@ -1171,7 +1233,7 @@
         'the dresser and they take their own turns from the next round. On her turn she keeps 3 tiles from the heroes, where her Hex Threads cross ' +
         'them: Night Terror on a sleeping hero (' + Lt.sleepDmg + ' psychic within ' + Lt.r + '), else Bedtime Hex (Asleep until the end of the ' +
         'Coven\'s next turn, within ' + Lb.r + ', cooldown ' + DD.getSkill(SK.bedtime).cooldown + ') on the hero with a heal ready or the hardest hitter, else Night ' +
-        'Terror (' + Lt.dmg + '). ' + stirLine() + ' She flies on Granny\'s broom: bog, pools and lava never touch her.';
+        'Terror (' + Lt.dmg + '; cooldown ' + DD.getSkill(SK.terror).cooldown + '). ' + stirLine() + ' She flies on Granny\'s broom: bog, pools and lava never touch her.';
     } },
     hooks: hooksFor(),
     barks: {
@@ -1231,7 +1293,7 @@
     passive: { name: 'Low Tide', icon: '🌊', desc: function (u) {
       const Lu = liveLvl(SK.undertow, u), Lv = lvl(SK.visage);
       return stirLine() + ' Then I Was Beautiful Once (Confused) when 2+ heroes within ' + Lv.r + ' can see her, else Undertow (' + Lu.dmg +
-        ', pulled ' + Lu.pull + ' toward her), dragging heroes off the Stirring Spots first; with nobody to pull she takes a free spot. She acts ' +
+        ', pulled ' + Lu.pull + ' toward her; cooldown ' + DD.getSkill(SK.undertow).cooldown + '), dragging heroes off the Stirring Spots first; with nobody to pull she takes a free spot. She acts ' +
         'last and ends her move where her Hex Threads cross the most heroes.';
     } },
     hooks: hooksFor(),
@@ -1275,7 +1337,7 @@
   function encStart(state) {
     const p = state.grid.tiles.filter(function (t) { return t.obj && t.obj.id === CAULDRON; })[0];
     state.data.coven = {
-      brew: 0, pie: null, tipped: 0, eye: false, eyeRound: 0, pot: p ? { x: p.x, y: p.y } : null, fired: {},
+      brew: 0, pie: null, tipped: 0, eye: false, eyeRound: 0, pot: p ? { x: p.x, y: p.y } : null, fired: {}, woven: {},
       banterRound: -9, banter: {}, rolled: false, last: false, over: false,
       stats: { stirs: 0, full: 0, pies: 0, pieLanded: 0, pieStopped: 0, pieTipped: 0, tipped: 0, threads: 0, threadHits: 0, spotsHeld: 0,
         intoPot: 0, eyeDropped: 0, sleeps: 0, terrors: 0, bubbles: 0, bogged: 0, dragged: 0 },
@@ -1381,7 +1443,8 @@
     data: CD, brew: brewOf, setBrew: setBrew, addBrew: addBrew,
     pot: pot, upright: upright, onSpot: onSpot, spots: spotList, stirWhy: stirWhy,
     lineTiles: lineTiles, threads: function (s) { return threadsOf(s).slice(); }, fireThreads: fireThreads, threadThreat: threadThreat,
-    maybePie: maybePie, checkPie: checkPie, tipOver: tipOver, tipValue: tipValue, spotValue: spotValue, turnEnd: covenTurnEnd,
+    maybePie: maybePie, checkPie: checkPie, tipOver: tipOver, tipValue: tipValue, spotValue: spotValue,
+    turnStart: covenTurnStart, turnEnd: covenTurnEnd,
     sync: sync, ruleDesc: ruleDesc, namedLine: namedLine, hexVictim: hexVictim, pullEnd: pullEnd, bogTiles: bogTiles,
     /** Puzzle engagement this fight (sims): stirs, pies, tips, threads, spots held, … */
     stats: function (s) { const d = CD(s); return d ? Object.assign({}, d.stats) : {}; },

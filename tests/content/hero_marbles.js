@@ -1690,3 +1690,21 @@
     t.eq(DD.problems.slice(p0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
   });
 })();
+
+// ---- v3.7 lift (Fair Fights, "the healers": lift the others, never lower anyone) ----------------------------------------
+(function () {
+  'use strict';
+  const T = window.DD_TEST, DD = window.DD;
+  if (!T || !DD || !DD.getHero('marbles')) return;
+  T.suite('hero_marbles: v3.7 lift — 31 max HP (was 28), +4 a level as before', function (t) {
+    const h = DD.getHero('marbles');
+    t.ok(h.stats.hp === 31 && h.growth.hp === 4, 'stats.hp 31, growth +4');
+    [1, 2, 3, 4, 5].forEach(function (lv) {
+      const st = DD.Combat.heroStats(DD.Combat.makeRunHero({ id: 'marbles', level: lv }));
+      t.eq(st.maxHp, 31 + 4 * (lv - 1), 'level ' + lv + ': ' + (31 + 4 * (lv - 1)) + ' max HP (v3.6: ' + (28 + 4 * (lv - 1)) + ')');
+    });
+    const s = DD.Combat.sandbox({ w: 7, h: 7, seed: 3, enemyAi: false, heroes: [{ id: 'marbles', x: 1, y: 1, level: 1 }], enemies: [{ id: 'test_grunt', x: 5, y: 5 }] });
+    const u = s.units.filter(function (x) { return x.defId === 'marbles'; })[0];
+    t.ok(u && u.maxHp === 31 && u.hp === 31, 'in a fight: 31 / 31');
+  });
+})();

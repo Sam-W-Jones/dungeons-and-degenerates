@@ -7,7 +7,7 @@
  * Unit tests start the real arenas as sandboxes (heroes first in a fixed order; turns handed out with giveTurnTo).
  * Sim params (balance work; logs show with verbose=1): sims=<fights per boss> · level=<n> · party=a,b,c,d ·
  * fixture=1 (the fixture party even when real heroes are loaded) · per=1 (a line per fight) · log=<i>&tail=<n> (the last
- * n combat log lines of fight i) ·
+ * n combat log lines of fight i) · tgmiss=<0..1> (AutoPlay walks into that share of the telegraphs; default 0.33, v3.7) ·
  * tune=<def.path:value,...> (temporary overrides: skill / enemy / object / status def paths or the bosses' knobs,
  * e.g. grcfg.noHint:true / rkcfg.noHint:true = AutoPlay ignores the puzzles).
  */
@@ -338,19 +338,35 @@
     t.ok(/next: Levy/.test(passiveText(boss)), 'after four steps the passive says the docket starts over (next: Levy)');
     rec.off();
 
-    // a hero next to him gets the Rubber Stamp instead, and the docket waits
+    // a hero on his 8 surrounding tiles gets the Rubber Stamp raised over him instead (v3.7: a wind-up), and the docket
+    // waits; with a Stamp pending he does his docket and doesn't walk (its tiles follow him)
     put(boss, 5, 3);
-    put(m, 4, 3);
+    put(m, 4, 2);                 // a diagonal neighbour counts
     const stepBefore = boss.data.step;
     DD.AI.act(boss);
-    t.eq(boss.data.lastAct, 'stamp', 'a hero next to him: Rubber Stamp');
+    t.eq(boss.data.lastAct, 'stamp', 'a hero on his 8 tiles (a diagonal): he raises the Rubber Stamp');
     t.eq(boss.data.step, stepBefore, 'a Stamp turn keeps the docket where it was');
-    t.ok(slotOf(boss, 'grim_stamp').cd > 0, 'the Stamp is cooling down');
-    put(boss, 5, 3);
-    put(m, 4, 3);
+    const st1 = pendingOf(boss, 'grim_stamp')[0];
+    t.ok(st1 && st1.windup && st1.anchor === 'self' && st1.turnsLeft === 2 && st1.window === 0 && st1.data.oneRound, 'the Stamp is a one-round wind-up anchored on him');
+    const stT = st1 ? DD.AI.intentTiles(boss, st1) : [];
+    t.eq(stT.length, 8, 'on the 8 tiles around him');
+    t.ok(inList(m, stT) && stT.every(function (p) { return Math.max(Math.abs(p.x - boss.x), Math.abs(p.y - boss.y)) === 1; }), 'diagonals included, his own tile not');
+    t.ok(DD.getEnemy('grimble').skills.indexOf('grim_stamp') < 0, 'wind-up only: not in his skill list (no at-once reach, no attack of opportunity)');
+    const at1 = { x: boss.x, y: boss.y };
     DD.AI.act(boss);
-    t.ok(boss.data.lastAct !== 'stamp', 'with the Stamp on cooldown he does his docket instead (' + boss.data.lastAct + ')');
+    t.ok(boss.data.lastAct !== 'stamp' && pendingOf(boss, 'grim_stamp').length === 1, 'with a Stamp pending he does his docket instead (' + boss.data.lastAct + ')');
     t.eq(boss.data.step, stepBefore + 1, 'and that step is used up');
+    t.ok(boss.x === at1.x && boss.y === at1.y, 'and he stays put while it is raised');
+    // a stun calls the raised Stamp off, like the Audit
+    DD.Act.addStatus(boss, 'stun', { turns: 1 }, m);
+    t.eq(pendingOf(boss, 'grim_stamp').length, 0, 'a stun calls the raised Stamp off');
+    DD.Act.removeStatus(boss, 'stun', { silent: true });
+    // never raised over a pinned hero (Rooted / stunned: his one turn could not take him off the tiles)
+    boss.intents = [];
+    DD.Act.addStatus(m, 'root', { turns: 1 }, null);
+    DD.AI.act(boss);
+    t.ok(boss.data.lastAct !== 'stamp' && !pendingOf(boss, 'grim_stamp').length, 'a Rooted hero on his tiles: no Stamp (' + boss.data.lastAct + ')');
+    DD.Act.removeStatus(m, 'root', { silent: true });
 
     // playtest bosses-objectives-1 (Nov 12): wind-ups stay dodgeable. Please Hold never roots a hero standing in the
     // pending Audit's lane (his one turn to step out would be gone), and an Audit never aims down a Rooted hero's lane
@@ -425,7 +441,8 @@
     c.hp = c.maxHp;
     h0 = c.hp;
     now(boss, 'grim_levy', c);
-    t.eq(h0 - c.hp, LV.dmg + gains, 'holding ' + LV.gold + ' gold: the next Levy deals ' + (LV.dmg + gains));
+    t.ok(gains > 0, 'he holds Ill-Gotten Gains (+' + gains + ')');
+    t.eq(h0 - c.hp, LV.dmg, 'holding ' + LV.gold + ' gold: the next Levy still deals ' + LV.dmg + ' (v3.7: the gains ride on the Audit only)');
     t.eq(DD.Act.gold(), 0, 'he steals what the party has');
     t.eq(boss.block, Math.ceil(LV.gold / 2) + 2, '3 gold buys 2 more Block (rounded up)');
     boss.block = 0;
@@ -438,20 +455,24 @@
     put(c, 2, 9);
     t.ok(!DD.Grid.los(boss, c), 'behind a filing cabinet');
     t.eq(GB().levyTarget(boss, boss, [c], 'grim_levy'), null, 'the Levy finds nobody to tax');
-    t.eq(GB().levyTarget(boss, boss, [c], 'grim_garnish'), c, 'Garnish Wages (phase 2) needs no line of sight');
+    t.eq(GB().levyTarget(boss, boss, [c], 'grim_garnish'), null, 'Garnish Wages (phase 2) needs line of sight too (v3.7)');
+    t.ok(DD.getSkill('grim_garnish').target.los === true, 'its target needs line of sight');
     boss.data.step = 0;
     const hc = c.hp;
     DD.AI.act(boss);
     t.ok(boss.data.lastAct === null && c.hp === hc, 'a Levy step with nobody in sight does nothing');
 
-    // Garnish Wages: through walls
+    // Garnish Wages: any range, in sight; mostly gold (it feeds the Audit), a little damage
+    put(c, 5, 11);
+    t.ok(DD.Grid.los(boss, c) && DD.Grid.dist(boss, c) > 7, 'in sight down the middle, beyond the Levy\'s 7 tiles');
+    t.eq(GB().levyTarget(boss, boss, [c], 'grim_garnish'), c, 'Garnish Wages reaches him (any range)');
     g.s.sandboxGold = 50;
     const GW = L1('grim_garnish');
     h0 = c.hp;
-    const gn = Math.min(GB().GAIN_MAX, Math.floor(boss.data.stolen / GB().GAIN_PER));
     now(boss, 'grim_garnish', c);
-    t.eq(h0 - c.hp, GW.dmg + gn, 'Garnish Wages deals ' + GW.dmg + ' (+' + gn + ' gains) behind the cabinet');
+    t.eq(h0 - c.hp, GW.dmg, 'Garnish Wages deals ' + GW.dmg + ' (no gains on it)');
     t.eq(DD.Act.gold(), 50 - GW.gold, 'and steals ' + GW.gold + ' gold');
+    t.ok(GW.gold > LV.gold && GW.dmg < LV.dmg, 'more gold than the Levy, less damage');
 
     // Please Hold: damage + Root for the hero's next turn
     g = grimbleAlone(6);
@@ -468,25 +489,31 @@
     DD.Combat.endTurn();
     t.ok(!has(m, 'root'), 'the Root is gone after that turn');
 
-    // Rubber Stamp: both sides, pushed 2 away
+    // Rubber Stamp (v3.7 a wind-up on his 8 tiles): both sides and a diagonal, pushed 2 away (a diagonal one sideways)
     g = grimbleAlone(7);
     boss = g.boss;
-    const m3 = hero('test_mage'), c3 = hero('test_cleric');
-    put(m3, 4, 3); put(c3, 6, 3);
+    const m3 = hero('test_mage'), c3 = hero('test_cleric'), k3 = hero('test_knight');
+    put(m3, 4, 3); put(c3, 6, 3); put(k3, 4, 2);
+    [m3, c3, k3].forEach(function (h) { h.armor = 0; h.block = 0; });   // the plain number (the knight wears armor)
     const SP = L1('grim_stamp');
-    const hm = m3.hp, hc3 = c3.hp;
+    const hm = m3.hp, hc3 = c3.hp, hk3 = k3.hp;
     now(boss, 'grim_stamp', boss);
     t.eq(hm - m3.hp, SP.dmg, 'the Stamp deals ' + SP.dmg + ' to the west neighbour');
     t.eq(hc3 - c3.hp, SP.dmg, 'and to the east neighbour');
+    t.eq(hk3 - k3.hp, SP.dmg, 'and to the diagonal one');
     t.ok(m3.x === 4 - SP.push && m3.y === 3, 'knocked back ' + SP.push + ' tiles: ' + key(m3));
     t.ok(c3.x === 6 + SP.push && c3.y === 3, 'both ways: ' + key(c3));
-    t.eq(DD.getSkill('grim_stamp').cooldown, 1, 'cooldown 1: never two of his turns in a row');
+    t.ok(k3.x === 4 - SP.push && k3.y === 2, 'the diagonal one goes sideways: ' + key(k3));
+    const spDesc = DD.skillDesc(DD.getSkill('grim_stamp'), 1, null);
+    t.ok(/^Wind-up/.test(spDesc) && /8 tiles around him/.test(spDesc) && new RegExp('deal ' + SP.dmg + ' damage').test(spDesc), 'desc: a wind-up, 8 tiles, ' + SP.dmg + ' damage');
+    t.ok(DD.getSkill('grim_stamp').tags.indexOf('windup') >= 0 && !DD.getSkill('grim_stamp').cooldown, 'a wind-up tag, no cooldown (one pending at a time)');
 
     // the Audit: every hero in the lane, nobody else (a wind-up landing at his turn start)
     g = grimbleAlone(8);
     boss = g.boss;
     const hs = ['test_cleric', 'test_mage', 'test_knight', 'test_rogue'].map(hero);
     put(hs[0], 2, 7); put(hs[1], 9, 7); put(hs[2], 1, 10); put(hs[3], 11, 11);
+    sturdy(hs);                                   // v3.7: the Audit (26) outhits a level-2 mage's HP
     DD.AI.act(boss);
     const au = pendingOf(boss, 'grim_audit')[0];
     t.ok(au && laneOf(au.tiles) === 'row' && au.tiles[0].y === 7, 'the row with two heroes is audited');
@@ -680,16 +707,16 @@
     const au = pendingOf(boss, 'grim_audit');
     t.eq(au.map(function (it) { return laneOf(it.tiles); }).sort().join(','), 'col,row', 'a crossing Audit: a row and a column');
     t.ok(/Garnish Wages, Hire Interns, Garnish Wages, Please Hold/.test(passiveText(boss)) && /a row and a column/.test(passiveText(boss)), 'the passive shows the phase 2 docket');
-    t.ok(!inZone(boss) && (k.x !== 4 || k.y !== 5), 'the Stamp is ready: he walks out from behind his desk (' + key(boss) + ') and stamps the knight away (' + key(k) + ')');
-    t.eq(boss.data.lastAct, 'stamp', 'and stamps');
-    // Stamp cooling down: back toward his desk (and he does his docket)
-    const d0 = Math.min.apply(null, ZONE.map(function (p) { return Math.abs(p[0] - boss.x) + Math.abs(p[1] - boss.y); }));
+    const stp = pendingOf(boss, 'grim_stamp')[0];
+    t.ok(!inZone(boss) && !!stp && inList(k, DD.AI.intentTiles(boss, stp)), 'no Stamp raised: he walks out from behind his desk (' + key(boss) + ') and raises it over the knight (' + key(k) + ')');
+    t.eq(boss.data.lastAct, 'stamp', 'that is his action');
+    // Stamp raised: he stays put (its tiles follow him) and works the docket
+    const at2 = key(boss);
     DD.AI.act(boss);
-    const d1 = Math.min.apply(null, ZONE.map(function (p) { return Math.abs(p[0] - boss.x) + Math.abs(p[1] - boss.y); }));
-    t.ok(d1 < d0 || inZone(boss), 'Stamp on cooldown: he heads back to his desk (' + d0 + ' → ' + d1 + ')');
+    t.eq(key(boss), at2, 'Stamp raised: he stays where he is');
     t.ok(boss.data.lastAct !== 'stamp', 'and works the docket (' + boss.data.lastAct + ')');
     const GWd = DD.skillDesc(DD.getSkill('grim_garnish'), 1, null);
-    t.ok(new RegExp('up to ' + L1('grim_garnish').gold + ' party gold').test(GWd) && /no line of sight/.test(GWd), 'Garnish Wages desc: the bigger levy and the reach');
+    t.ok(new RegExp('up to ' + L1('grim_garnish').gold + ' party gold').test(GWd) && /in sight \(any range/.test(GWd), 'Garnish Wages desc: the bigger levy and the reach (in sight, any range)');
     // the cap rises; the takeover happens once
     const H2 = L1('grim_hire', 2);
     for (let i = 0; i < 4; i++) now(boss, 'grim_hire', boss);
@@ -725,32 +752,49 @@
     const held = boss.data.stolen;
     const b = gains(held);
     t.ok(b >= 2, 'holding ' + held + ' gold is worth +' + b);
-    t.ok(new RegExp('\\+' + b + ' damage').test(DD.getStatus('grim_ledger').desc(DD.Act.getStatus(boss, 'grim_ledger'))), 'Ill-Gotten Gains shows the bonus');
+    t.ok(new RegExp('\\+' + b + ' damage on his next Audit').test(DD.getStatus('grim_ledger').desc(DD.Act.getStatus(boss, 'grim_ledger'))), 'Ill-Gotten Gains shows the bonus (on his next Audit)');
+    t.eq(DD.getStatus('grim_ledger').telegraphFlat, undefined, 'no status-wide flat: his at-once numbers stay plain');
+    // v3.7 (plan §2.2): the gains ride on the Audit only — Please Hold, the Levy and the Stamp stay plain
     c.hp = c.maxHp;
     let h0 = c.hp;
     now(boss, 'grim_redtape', c);
-    t.eq(h0 - c.hp, L1('grim_redtape').dmg + b, 'Please Hold gets it: ' + (L1('grim_redtape').dmg + b));
+    t.eq(h0 - c.hp, L1('grim_redtape').dmg, 'Please Hold stays at ' + L1('grim_redtape').dmg);
+    c.hp = c.maxHp; h0 = c.hp;
+    now(boss, 'grim_levy', c);
+    t.eq(h0 - c.hp, L1('grim_levy').dmg, 'so does the Levy (' + L1('grim_levy').dmg + ')');
     put(c, 4, 3);
-    h0 = c.hp;
+    c.hp = c.maxHp; h0 = c.hp;
     now(boss, 'grim_stamp', boss);
-    t.eq(h0 - c.hp, L1('grim_stamp').dmg + b, 'so does the Stamp');
-    // ...but not the Audit: a Levy on his other turn can't raise a pending Audit after the heroes saw it
+    t.eq(h0 - c.hp, L1('grim_stamp').dmg, 'and the Stamp (' + L1('grim_stamp').dmg + ')');
+    // the Audit carries the gains he holds as he winds it up, frozen: a Levy on his other turn can't raise a pending Audit
+    // after the heroes saw it
     boss.intents = [];
     put(c, 5, 7);
     c.hp = c.maxHp;
     DD.AI.act(boss);
     const au = pendingOf(boss, 'grim_audit')[0];
-    t.eq(DD.AI.describe(boss, au).dmg, L1('grim_audit').dmg, 'the Audit shows its plain ' + L1('grim_audit').dmg + ' while he holds ' + boss.data.stolen + ' gold');
-    c.hp = c.maxHp;
-    h0 = c.hp;
-    DD.Combat._action(function () { DD.Combat.resolveSkill(boss, DD.getSkill('grim_audit'), { x: c.x, y: c.y }, { extra: { tiles: [{ x: c.x, y: c.y }] } }); });
-    t.eq(h0 - c.hp, L1('grim_audit').dmg, 'and hits for exactly that');
+    const fz = au ? au.data.gains : -1;
+    t.ok(au && fz === gains(boss.data.stolen) && fz > 0, 'the Audit carries the gains he holds as he winds it up (+' + fz + ')');
+    const AUd = L1('grim_audit').dmg;
+    t.eq(DD.AI.describe(boss, au).dmg, AUd + fz, 'and shows ' + (AUd + fz) + ' while he holds ' + boss.data.stolen + ' gold');
+    for (let i = 0; i < 2; i++) now(boss, 'grim_levy', c);
+    t.ok(gains(boss.data.stolen) > fz, 'two more Levies: he holds more (+' + gains(boss.data.stolen) + ')');
+    t.eq(DD.AI.describe(boss, au).dmg, AUd + fz, 'the pending Audit still shows ' + (AUd + fz));
+    const vic = DD.Combat.heroes().filter(function (h) { return inList(h, DD.AI.intentTiles(boss, au)); })[0];
+    t.ok(!!vic, 'a hero in the audited lane');
+    if (vic) {
+      vic.maxHp = 99; vic.hp = 99; vic.block = 0; vic.armor = 0;
+      DD.Combat._action(function () { DD.AI.executeIntent(boss, au); });
+      t.eq(99 - vic.hp, AUd + fz, 'and lands for exactly that');
+    }
+    t.ok(/\+ Ill-Gotten Gains/.test(DD.skillDesc(DD.getSkill('grim_audit'), 1, null)), 'the Audit desc says it carries the gains');
     // the cap
     const st = DD.Act.getStatus(boss, 'grim_ledger');
     st.stacks = G.GAIN_PER * (G.GAIN_MAX + 3); boss.data.stolen = st.stacks;
-    c.hp = c.maxHp; h0 = c.hp;
-    now(boss, 'grim_redtape', c);
-    t.eq(h0 - c.hp, L1('grim_redtape').dmg + G.GAIN_MAX, 'capped at +' + G.GAIN_MAX);
+    boss.intents = [];
+    DD.AI.act(boss);
+    const au2 = pendingOf(boss, 'grim_audit')[0];
+    t.ok(au2 && au2.data.gains === G.GAIN_MAX && DD.AI.describe(boss, au2).dmg === AUd + G.GAIN_MAX, 'capped at +' + G.GAIN_MAX);
     // the vault door knocks it all loose
     g.s.sandboxGold = 10;
     const all = boss.data.stolen;
@@ -967,7 +1011,7 @@
     const kd = DD.getEnemy('rat_king');
     t.ok(kd.tier === 'boss' && kd.hp >= 150 && kd.hp <= 200, 'Act 1 boss HP ' + kd.hp);
     t.eq(kd.turnsPerRound, 2, 'forty rats: two initiative entries a round');
-    t.ok(kd.skills.indexOf('rat_gnaw') < 0 && kd.skills.indexOf('rat_surge') < 0, 'Gnaw and Sewer Surge are wind-ups only (not in his skill list)');
+    t.ok(kd.skills.indexOf('rat_gnaw') < 0 && kd.skills.indexOf('rat_surge') < 0 && kd.skills.indexOf('rat_gavel') < 0, 'Gnaw, Sewer Surge and (v3.7) the gavel are wind-ups only (not in his skill list)');
     t.ok(kd.flags.immovable, 'the swarm is immovable (only water moves it)');
     t.ok(kd.sprite.base === 'custom' && typeof kd.sprite.draw === 'function' && kd.sprite.scale >= 1.8, 'custom boss sprite');
     ['spawn', 'attack', 'hurt', 'death', 'phase', 'flush'].forEach(function (k) {
@@ -978,7 +1022,7 @@
       ['spawn', 'attack', 'hurt', 'death'].forEach(function (k) { t.ok(b[k].length >= 2 && b[k].every(function (x) { return x.length <= 70; }), id + ' barks.' + k); });
     });
     const pd = passiveText(null, 'rat_king');
-    t.ok(/Two turns a round/.test(pd) && /Tangled Tails, Gnaw, Tangled Tails, Sewer Surge/.test(pd) && /one round later/.test(pd) && !/next:/.test(pd), 'his passive states the rule');
+    t.ok(/Two turns a round/.test(pd) && /Tangled Tails, Gnaw, Order in the Court!, Sewer Surge/.test(pd) && /one round later/.test(pd) && !/next:/.test(pd), 'his passive states the rule');
     const s = fight('boss_rat_king', 1);
     const ch = RK().channels(s);
     t.eq(Object.keys(ch).sort().join(','), 'A,B', 'two channels');
@@ -1033,11 +1077,33 @@
     t.ok(gn && gn.tiles.some(function (q) { return DD.Grid.dist(q, m) <= 1; }), 'next to the hero');
     t.ok(gn && gn.turnsLeft === 2 && gn.window === 0 && gn.data.oneRound, 'a one-round wind-up');
     DD.AI.act(king);
-    t.eq(king.data.lastAct, 'tails', 'step 3: Tangled Tails');
+    t.eq(king.data.lastAct, 'gavel', 'step 3 (v3.7: the second Tangled Tails\' old slot): the gavel wind-up');
+    t.ok(pendingOf(king, 'rat_gavel').length === 1, 'the gavel is wound up');
+    king.intents = king.intents.filter(function (it) { return it.skillId !== 'rat_gavel'; });
     refresh([m]);
     put(m, 11, 6);
     DD.AI.act(king);
-    t.eq(king.data.lastAct, 'gavel', 'step 4: Sewer Surge, but a wind-up is still pending: the gavel instead');
+    t.eq(king.data.lastAct, 'gavel', 'step 4: Sewer Surge, but a wind-up is still pending: the gavel wind-up instead');
+    t.ok(pendingOf(king, 'rat_gavel').length === 1, 'the gavel is wound up (v3.7)');
+    // the gavel step (v3.7): a second gavel on a hero not under the first (up to GAVEL_MAX); with two coming and no
+    // Gnaw / Sewer Surge pending, one of those instead
+    king.intents = king.intents.filter(function (it) { return it.skillId === 'rat_gavel'; });
+    refresh([k, c, m, r]);
+    put(m, 6, 8);
+    const g1 = pendingOf(king, 'rat_gavel')[0];
+    king.data.step = 2;
+    DD.AI.act(king);
+    const g2 = pendingOf(king, 'rat_gavel').filter(function (it) { return it !== g1; })[0];
+    t.ok(RK().GAVEL_MAX === 2 && king.data.lastAct === 'gavel' && !!g1 && !!g2 && !DD.AI.intentTiles(king, g1).some(function (q) { return q.x === g2.abs.x && q.y === g2.abs.y; }),
+      'step 3 with one gavel coming: a second one, on a hero not under the first (' + king.data.lastAct + ')');
+    king.data.step = 2;
+    DD.AI.act(king);
+    t.ok(king.data.lastAct === 'gnaw' || king.data.lastAct === 'surge', 'step 3 with two gavels coming: a Gnaw or a Sewer Surge instead (' + king.data.lastAct + ')');
+    t.ok(pendingOf(king, 'rat_gavel').length === 2 && pendingOf(king).length === 3, 'still two gavels, plus the new wind-up');
+    // a stun calls them all off, both gavels included
+    DD.Act.addStatus(king, 'stun', { turns: 1 }, m);
+    t.eq(pendingOf(king).length, 0, 'a stun calls off both gavels and the other wind-up');
+    DD.Act.removeStatus(king, 'stun', { silent: true });
     // Sewer Surge on the channel with a hero in it
     king.intents = [];
     refresh([k, c, m, r]);
@@ -1052,14 +1118,26 @@
     park([k, c, m, r], [{ x: 6, y: 10 }, { x: 8, y: 10 }, { x: 11, y: 11 }, { x: 12, y: 11 }]);
     king.data.step = 1;
     DD.AI.act(king);
-    t.eq(king.data.lastAct, 'gavel', 'nothing to gnaw or flood: he throws his gavel instead');
-    t.ok(!pendingOf(king).length, 'and winds up nothing');
+    t.eq(king.data.lastAct, 'gavel', 'nothing to gnaw or flood: he winds up his gavel instead');
+    const gv0 = pendingOf(king, 'rat_gavel')[0];
+    t.ok(pendingOf(king).length === 1 && gv0 && gv0.anchor === 'ground' && gv0.turnsLeft === 2 && gv0.window === 0 && gv0.data.oneRound,
+      'a one-round ground wind-up (nothing else pending)');
+    const gvT = gv0 ? DD.AI.intentTiles(king, gv0) : [];
+    const mark = gv0 ? gv0.abs : null;
+    t.ok(!!mark && [k, c, m, r].some(function (h) { return h.x === mark.x && h.y === mark.y; }) && gvT.length >= 6 && gvT.length <= 9 &&
+      gvT.every(function (p) { return Math.max(Math.abs(p.x - mark.x), Math.abs(p.y - mark.y)) <= 1; }), 'on the 3x3 around a marked hero (' + gvT.length + ' tiles in bounds)');
+    DD.AI.act(king);
+    t.ok(pendingOf(king, 'rat_gavel').length === 1, 'no second gavel on the only hero in reach: he is already under one (' + king.data.lastAct + ')');
+    king.intents = [];
     // three heroes next to him: Rat Pile (diagonals count); two free heroes are not enough
     t.eq(RK().cfg.crowd, 3, 'a crowd is three heroes');
     refresh([k, c, m, r]);
     put(m, 7, 6); put(k, 5, 5); put(r, 5, 6);
     DD.AI.act(king);
     t.eq(king.data.lastAct, 'pile', 'three heroes next to him (two diagonal): Rat Pile');
+    refresh([k, c, m, r]);
+    DD.AI.act(king);
+    t.ok(king.data.lastAct !== 'pile' && near8(m, king) && near8(k, king) && near8(r, king), 'v3.7: never two Rat Piles running: the same crowd gets his docket next (' + king.data.lastAct + ')');
     refresh([k, c, m, r]);
     put(r, 12, 11);
     king.data.step = 0;
@@ -1113,9 +1191,17 @@
     t.eq(hc - c.hp, TL.dmg, 'Tangled Tails deals ' + TL.dmg);
     t.ok(c.x === 6 && c.y === 8 - TL.pull, 'and pulls the hero ' + TL.pull + ' tiles closer (' + key(c) + ')');
     t.ok(has(c, 'root'), 'and Roots them');
+    // the gavel (v3.7: a wind-up; done now here): the 3x3 around the marked spot
+    const r1 = hero('test_rogue'), k1 = hero('test_knight');
+    put(r1, 10, 7); put(k1, 11, 6);
     hm = m.hp;
+    const hr1 = r1.hp, hk1 = k1.hp;
     now(king, 'rat_gavel', m);
-    t.eq(hm - m.hp, GV.dmg, 'the gavel deals ' + GV.dmg);
+    t.eq(hm - m.hp, GV.dmg, 'the gavel deals ' + GV.dmg + ' to the marked hero');
+    t.eq(hr1 - r1.hp, GV.dmg, 'and to a hero diagonal to him (the 3x3)');
+    t.eq(hk1 - k1.hp, 0, 'not to one 2 tiles away');
+    const gvd = DD.skillDesc(DD.getSkill('rat_gavel'), 1, null);
+    t.ok(/^Wind-up/.test(gvd) && /3x3/.test(gvd) && new RegExp(GV.dmg + ' damage \\(\\+ Swelling Ranks\\)').test(gvd), 'desc: a wind-up on a 3x3, ' + GV.dmg + ' damage (+ Swelling Ranks)');
     // Gnaw: damage to heroes on the tiles, then pits (a hero on it falls: 25% max HP) and climbs out
     g = kingAlone(12, { still: true });
     king = g.king;
@@ -1297,7 +1383,7 @@
     t.eq(units('rat_lawyer').length, RK().LAWYER_CAP, 'lawyers split off (capped at ' + RK().LAWYER_CAP + ')');
     t.eq((DD.Act.getStatus(king, 'rat_session') || {}).stacks, 2, 'court status shows phase 2');
     t.ok(g.log.some(function (l) { return /splits/.test(l.text); }), 'the split is announced');
-    t.ok(/Tangled Tails, Sewer Surge, Tangled Tails, Gnaw/.test(passiveText(king)), 'the passive shows the phase 2 docket');
+    t.ok(/Tangled Tails, Sewer Surge, Order in the Court!, Gnaw/.test(passiveText(king)), 'the passive shows the phase 2 docket');
     toHp(king, 0.3);
     t.eq(RK().phaseOf(king), 3, 'below 33%: phase 3 (Closing Arguments)');
     t.eq(units('rat_lawyer').length, RK().LAWYER_CAP, 'never more than ' + RK().LAWYER_CAP + ' lawyers on retainer');
@@ -1417,35 +1503,56 @@
     const king = g.king;
     put(king, 6, 1);
     const SW = DD.getStatus('rat_swarm'), per = RK().cfg.swarmDmg;
-    const ROUNDS = 8;               // well past the v1 cap of 6: the soft timer has no cap now
+    const MAX = RK().SWARM_MAX;
+    const ROUNDS = 8;               // past the v3.7 cap
+    t.eq(MAX, 6, 'v3.7: Swelling Ranks stops at 6 stacks');
     t.ok(!has(king, 'rat_swarm'), 'round 1: just the King');
     for (let i = 1; i <= ROUNDS; i++) {
       DD.Combat.endRound();
-      t.eq((DD.Act.getStatus(king, 'rat_swarm') || {}).stacks, i, 'round ' + (i + 1) + ': ' + i + ' stack(s) of Swelling Ranks');
+      t.eq((DD.Act.getStatus(king, 'rat_swarm') || {}).stacks, Math.min(i, MAX), 'round ' + (i + 1) + ': ' + Math.min(i, MAX) + ' stack(s) of Swelling Ranks');
     }
-    t.ok(g.s.log.some(function (l) { return new RegExp('More sewer rats pile onto the King: Swelling Ranks 1 \\(\\+' + per + ' damage\\)').test(l.text); }), 'the swarm is announced with its bonus');
+    t.ok(g.s.log.some(function (l) { return new RegExp('More sewer rats pile onto the King: Swelling Ranks 1 \\(\\+' + per + ' damage on his next wind-ups\\)').test(l.text); }), 'the swarm is announced with its bonus');
     t.ok(!g.s.log.some(function (l) { return / is (Swelling Ranks|Court in Session|Recess)/.test(l.text); }), 'no "is Swelling Ranks" log lines');
-    t.ok(new RegExp('\\+' + per * ROUNDS + ' damage').test(SW.desc(DD.Act.getStatus(king, 'rat_swarm'))) && /no cap/.test(SW.desc(DD.Act.getStatus(king, 'rat_swarm'))), 'the status shows the bonus (no cap)');
-    const bonus = per * ROUNDS;
+    const swd = SW.desc(DD.Act.getStatus(king, 'rat_swarm'));
+    t.ok(new RegExp('\\+' + per * MAX + ' damage on his wind-ups').test(swd) && new RegExp('up to \\+' + per * MAX).test(swd), 'the status shows the bonus, on his wind-ups, and the cap: ' + swd);
+    t.eq(SW.telegraphFlat, undefined, 'no status-wide flat: his at-once numbers stay plain');
+    const bonus = per * MAX;
+    // v3.7 (plan §2.2): his at-once attacks stay plain at max swarm
     const m = hero('test_mage');
     put(m, 6, 5);
     m.hp = m.maxHp;
     let h0 = m.hp;
-    now(king, 'rat_gavel', m);
-    t.eq(h0 - m.hp, L1('rat_gavel').dmg + bonus, 'a max-swarm gavel hits for ' + (L1('rat_gavel').dmg + bonus));
-    // the swarm does not grow his wind-ups (it grows at the round start, after the heroes' last look)
+    now(king, 'rat_tails', m);
+    t.eq(h0 - m.hp, L1('rat_tails').dmg, 'a max-swarm Tangled Tails still hits for ' + L1('rat_tails').dmg);
+    DD.Act.removeStatus(m, 'root', { silent: true });
+    // the swarm rides on his wind-ups, frozen when he winds one up
     put(m, 3, 6);
+    m.hp = m.maxHp;
     king.data.step = 1;
     DD.AI.act(king);
     const gn = pendingOf(king, 'rat_gnaw')[0];
-    t.ok(!!gn, 'Gnaw wound up');
-    t.eq(gn ? DD.AI.describe(king, gn).dmg : -1, L1('rat_gnaw').dmg, 'with Swelling Ranks ' + ROUNDS + ' the Gnaw still shows its plain ' + L1('rat_gnaw').dmg);
+    t.ok(!!gn && gn.data.swarm === bonus, 'Gnaw wound up, carrying Swelling Ranks ' + bonus);
+    t.eq(gn ? DD.AI.describe(king, gn).dmg : -1, L1('rat_gnaw').dmg + bonus, 'with Swelling Ranks ' + MAX + ' the Gnaw shows ' + (L1('rat_gnaw').dmg + bonus));
     if (!gn) return;
     put(m, gn.tiles[0].x, gn.tiles[0].y);
+    m.maxHp = Math.max(m.maxHp, 60);              // v3.7: Gnaw 13 + 6 + the fall outhits a level-2 mage
     m.hp = m.maxHp;
     h0 = m.hp;
     DD.Combat.giveTurnTo(king);     // both of his turns (wound up on a hero turn)
-    t.eq(h0 - m.hp, L1('rat_gnaw').dmg + Math.ceil(m.maxHp * 0.25), 'and it lands for exactly that (+ the fall)');
+    t.eq(h0 - m.hp, L1('rat_gnaw').dmg + bonus + Math.ceil(m.maxHp * 0.25), 'and it lands for exactly that (+ the fall)');
+    // frozen: a stack added after the wind-up does not raise it
+    king.intents = [];
+    refresh([m]);
+    DD.Act.getStatus(king, 'rat_swarm').stacks = 3;
+    put(m, 6, 5);
+    t.ok(!!RK().gavelTarget(king, null, DD.Combat.heroes()), 'a hero to mark with the gavel');
+    DD.AI.windUp(king, 'rat_gavel', { x: m.x, y: m.y }, { anchor: 'ground', tiles: RK().box3(m), data: { swarm: 3 * per, oneRound: true }, turns: 2, noCooldown: true, label: 'Order in the Court!' });
+    const gv = pendingOf(king, 'rat_gavel')[0];
+    DD.Act.addStatus(king, 'rat_swarm', { stacks: 1, silent: true }, king);
+    t.eq(DD.AI.describe(king, gv).dmg, L1('rat_gavel').dmg + 3 * per, 'one more stack after the wind-up: the gavel still shows ' + (L1('rat_gavel').dmg + 3 * per));
+    m.hp = m.maxHp; h0 = m.hp;
+    DD.Combat._action(function () { DD.AI.executeIntent(king, gv); });
+    t.eq(h0 - m.hp, L1('rat_gavel').dmg + 3 * per, 'and lands for exactly that');
     // a flush washes them all away
     king.intents = [];
     put(king, 5, 4);
@@ -1693,10 +1800,14 @@
    * AutoPlay sims: real heroes (4 random of the loaded ones, v2 loadout at the act 1 level, Blessings rolled) when the
    * hero files are loaded, else the fixture party at FIXTURE_LEVEL. Returns { wins, n, rounds, per, real }.
    */
-  function runSims(t, encId, label, extra) {
+  function runSims(t, encId, label, extra, sims0) {
     const restore = applyTune(t);
+    // v3.7 (plan §2.2 / §5.5): bosses are tuned against a player who walks into a third of the telegraphs
+    // (DD.AutoPlay.tgMiss; tgmiss=<0..1> overrides, tgmiss=0 = perfect dodging)
+    const tg0 = DD.AutoPlay.tgMiss;
+    DD.AutoPlay.tgMiss = Math.max(0, Math.min(1, +t.param('tgmiss', 0.33) || 0));
     try {
-      const n = Math.max(1, +(t.param('sims', 10)) || 10);
+      const n = Math.max(1, +(t.param('sims', sims0 || 10)) || sims0 || 10);
       const pool = realHeroIds();
       const real = pool.length >= 4 && t.param('fixture', '0') !== '1';
       const level = +(t.param('level', real ? BAND : FIXTURE_LEVEL)) || BAND;
@@ -1723,18 +1834,21 @@
       const won = per.filter(function (p) { return p.result === 'W'; });
       t.log(label + (real ? ' (real heroes, level ' : ' (fixture party, level ') + level + '): won ' + wins + '/' + n + ' (' + Math.round(100 * wins / n) + '%), avg rounds ' +
         (rounds / n).toFixed(1) + ', downs ' + (per.reduce(function (a, p) { return a + p.downs; }, 0) / n).toFixed(1) + ', party HP lost in wins ' +
-        Math.round(won.reduce(function (a, p) { return a + p.hpLost; }, 0) / Math.max(1, won.length)) + '%, timeouts ' + timeouts);
+        Math.round(won.reduce(function (a, p) { return a + p.hpLost; }, 0) / Math.max(1, won.length)) + '%, timeouts ' + timeouts + ', tgmiss ' + DD.AutoPlay.tgMiss);
       if (t.param('per', '') === '1') per.forEach(function (p, i) { t.log('  #' + i + ' ' + JSON.stringify(p)); });
       t.eq(timeouts, 0, label + ': AutoPlay battles never time out');
       return { wins: wins, n: n, per: per, rounds: rounds / n, real: real, won: won };
-    } finally { restore(); }
+    } finally { DD.AutoPlay.tgMiss = tg0; restore(); }
   }
   /** The guard: winnable, hard (the party pays for it), fights of a sane length. Target: docs/notes/bosses-act1.md. */
   function hardButFair(t, r) {
     t.ok(r.wins >= 1, 'the fight is winnable: ' + r.wins + '/' + r.n);
     const hurt = r.won.length ? r.won.reduce(function (a, p) { return a + p.hpLost; }, 0) / r.won.length : 100;
     t.ok(r.wins < r.n || hurt >= 30, 'hard: lost now and then, or the winners lose 30%+ of their HP (' + Math.round(hurt) + '%)');
-    t.ok(r.per.filter(function (p) { return p.downs > 0; }).length >= Math.ceil(r.n / 3), 'someone goes down in a third of the fights or more');
+    // v3.7 (plan §2.2): a quarter (was a third): the damage moved into dodgeable wind-ups, which AutoPlay still dodges
+    // about three times in four at tgmiss 0.33 (the v3.7 balance stage sets the rates with the boss HP rows)
+    const downed = r.per.filter(function (p) { return p.downs > 0; }).length;
+    t.ok(downed >= Math.ceil(r.n / 4), 'someone goes down in a quarter of the fights or more (' + downed + '/' + r.n + ')');
     t.ok(r.rounds >= 4 && r.rounds <= 14, 'fights last ' + r.rounds.toFixed(1) + ' rounds on average (4-14)');
   }
 
@@ -1754,11 +1868,14 @@
 
   T.suite('bosses_act1: rat king autoplay sims', function (t) {
     if (!have()) { t.skip('boss content not loaded'); return; }
+    // [v3.7 integrate] 40 fights (was 10): his winners lose about 30% of their HP, the guard's own line, so 10 fights
+    // could not tell 28% from 30%; until v3.7 integrate the tgmiss draws keyed on page-wide unit ids and the 10 fights
+    // changed with the suites run before them (they passed in full runs, failed alone). The tuner's HP rows decide it.
     const r = runSims(t, 'boss_rat_king', 'Rat King', function (s) {
       const d = (s.data && s.data.rat) || {};
       const k = s.units.filter(function (u) { return u.defId === 'rat_king'; })[0];
       return { sluices: d.sluices || 0, flushes: d.flushes || 0, drowned: d.drowned || 0, kingHp: k ? k.hp : null, splits: k ? k.data.splits : null };
-    });
+    }, 40);
     const used = r.per.filter(function (p) { return p.sluices > 0; }).length;
     t.ok(used >= Math.ceil(r.n / 2), 'AutoPlay opens the sluices in most fights (' + used + '/' + r.n + ')');
     t.ok(r.per.some(function (p) { return p.flushes > 0; }), 'the King gets flushed in at least one sim');
@@ -2011,19 +2128,21 @@
     t.ok(new RegExp('^Valve A in ' + RK().cfg.valveCd + ' rounds · Valve B ready').test(g.objective.flavor), 'the hint counts the recharge: ' + g.objective.flavor);
     g = fight('boss_grimble', 34);
     t.ok(/^Loopholes 0\/3\./.test(g.objective.flavor), 'Grimble\'s bar starts at 0/3: ' + g.objective.flavor);
-    // bosses-objectives-3 (the Rat King's part): between his turns, a preview of a turn of his that falls in the next round
-    // carries the stack that round start adds; his wind-up numbers never carry the swarm
+    // bosses-objectives-3 (the Rat King's part), v3.7: the swarm no longer rides on his at-once attacks (nothing for the
+    // reach previews to carry, whatever round his next turn falls in); a wind-up shows the swarm it was wound up with
     const kg = kingAlone(35);
     const kk = kg.king;
     DD.Act.addStatus(kk, 'rat_swarm', { stacks: 2, silent: true }, kk);
     const per = RK().cfg.swarmDmg;
     const saved = { i: kg.s.turnIndex, c: kg.s.current };
-    t.eq(DD.AI.telegraphFlat(kk), 2 * per, 'his turns still to come this round: +' + 2 * per);
+    t.eq(DD.AI.telegraphFlat(kk), 0, 'his turns still to come this round: no flat on his at-once attacks');
     kg.s.turnIndex = kg.s.order.length;                    // past both of his entries: his next turn is next round
     kg.s.current = null;
-    t.eq(DD.AI.telegraphFlat(kk), 3 * per, 'his next turn is next round: +' + 3 * per + ' (the round start adds a stack)');
+    t.eq(DD.AI.telegraphFlat(kk), 0, 'his next turn is next round: still none');
     const gnawDef = DD.getSkill('rat_gnaw');
-    t.eq(gnawDef.telegraphFlat(kk) + DD.AI.telegraphFlat(kk), 0, 'and a wind-up still carries none of it');
+    t.eq(gnawDef.telegraphFlat(kk, { data: { swarm: 2 * per } }), 2 * per, 'a Gnaw wound up with Swelling Ranks 2 carries +' + 2 * per);
+    t.eq(gnawDef.telegraphFlat(kk, { data: { swarm: 5 * per } }), 2 * per, 'never more than he holds now (a flush in between)');
+    t.eq(gnawDef.telegraphFlat(kk, null), 0, 'and an attack that was never wound up carries none');
     kg.s.turnIndex = saved.i; kg.s.current = saved.c;
     // text-tone-19: Class Action's verb follows the count ("2 … Rats crawl", "1 … Rat crawls")
     const gc = kingAlone(36);
@@ -2040,34 +2159,49 @@
   T.suite('bosses_act1: playtest review — Grimble\'s Rubber Stamp never knocks a hero into a pending Audit lane (bosses-objectives-1)', function (t) {
     if (!have()) { t.skip('boss content not loaded'); return; }
     const n0 = DD.problems.length;
+    // v3.7: the Stamp is a wind-up; its push stops short of a pending Audit's lane (DD.GrimbleBoss.stampPush)
     let g = grimbleAlone(41, { heroes: ['test_cleric', 'test_mage'] });
     let boss = g.boss;
     const m = hero('test_mage'), c = hero('test_cleric');
     put(c, 9, 9);
     put(boss, 5, 3);
     put(m, 4, 3);
-    const sl = slotOf(boss, 'grim_stamp');
-    sl.cd = 0;
-    const pv = DD.Targeting.preview(boss, sl, { x: boss.x, y: boss.y });
-    const land = pv && pv.perUnit && pv.perUnit[m.id] && pv.perUnit[m.id].moved;
-    t.ok(!!land && land.x !== m.x, 'the Stamp would knock the mage along his row to ' + (land ? land.x + ',' + land.y : '?'));
-    if (!land) return;
-    const tiles = GB().lane('col', land.x);
-    DD.AI.windUp(boss, 'grim_audit', { x: land.x, y: land.y }, { tiles: tiles, data: { lane: 'col:' + land.x, oneRound: true }, turns: 2, noCooldown: true, label: 'Audit (column)' });
-    t.ok(!inList(m, tiles) && GB().stampTraps(boss), 'an Audit pending down the column he would land in: the Stamp is a trap');
+    const SP = L1('grim_stamp');
+    t.eq(GB().stampPush(boss, m, SP.push), SP.push, 'no Audit pending: the full ' + SP.push + '-tile push');
+    // an Audit pending down column 2 (where the mage would land): the push stops one short, at column 3
+    const tiles = GB().lane('col', 4 - SP.push);
+    DD.AI.windUp(boss, 'grim_audit', { x: 4 - SP.push, y: 3 }, { tiles: tiles, data: { lane: 'col:' + (4 - SP.push), oneRound: true }, turns: 2, noCooldown: true, label: 'Audit (column)' });
+    t.eq(GB().stampPush(boss, m, SP.push), SP.push - 1, 'an Audit pending down the column he would land in: the push stops short');
     DD.AI.act(boss);
-    t.ok(boss.data.lastAct !== 'stamp', 'so he works his docket instead (' + boss.data.lastAct + ')');
-    t.ok(!inList(m, tiles), 'and the mage is not in the lane (' + m.x + ',' + m.y + ')');
-    // the same spot with no Audit pending: he stamps as before
-    g = grimbleAlone(41, { heroes: ['test_cleric', 'test_mage'] });
+    t.eq(boss.data.lastAct, 'stamp', 'he still raises the Stamp over the mage');
+    const stp = pendingOf(boss, 'grim_stamp')[0];
+    m.maxHp = 99; m.hp = 99;
+    DD.Combat._action(function () { DD.AI.executeIntent(boss, stp); });
+    t.ok(m.x === 4 - SP.push + 1 && m.y === 3 && !inList(m, tiles), 'it lands: the mage stops short of the lane (' + m.x + ',' + m.y + ')');
+    t.eq(99 - m.hp, SP.dmg, 'with no bump damage on top (' + SP.dmg + ')');
+    // already standing in a lane: pushed along it is no worse (the lane he is in doesn't stop him)
+    g = grimbleAlone(42, { heroes: ['test_cleric', 'test_mage'] });
     boss = g.boss;
+    const m2 = hero('test_mage');
     put(hero('test_cleric'), 9, 9);
     put(boss, 5, 3);
-    put(hero('test_mage'), 4, 3);
-    slotOf(boss, 'grim_stamp').cd = 0;
-    t.ok(!GB().stampTraps(boss), 'no Audit pending: no trap');
+    put(m2, 4, 3);
+    DD.AI.windUp(boss, 'grim_audit', { x: 4, y: 3 }, { tiles: GB().lane('row', 3), data: { lane: 'row:3', oneRound: true }, turns: 2, noCooldown: true, label: 'Audit (row)' });
+    t.eq(GB().stampPush(boss, m2, SP.push), SP.push, 'in the audited row already: the full push along it');
+    // Please Hold never roots a hero on a pending Stamp's tiles
+    g = grimbleAlone(43, { heroes: ['test_cleric', 'test_mage'] });
+    boss = g.boss;
+    const c3 = hero('test_cleric'), m3 = hero('test_mage');
+    put(boss, 5, 3);
+    put(m3, 6, 2);
+    put(c3, 2, 6);
+    DD.AI.act(boss);                         // raises the Stamp over the mage (and an Audit somewhere)
+    t.ok(pendingOf(boss, 'grim_stamp').length === 1 && GB().stampTiles(boss)[m3.x + ',' + m3.y], 'the Stamp is raised over the mage');
+    boss.intents = boss.intents.filter(function (it) { return it.skillId === 'grim_stamp'; });
+    boss.data.step = 1;                      // Please Hold next
     DD.AI.act(boss);
-    t.eq(boss.data.lastAct, 'stamp', 'and the hero next to him gets the Stamp');
+    t.eq(boss.data.lastAct, 'tape', 'Please Hold');
+    t.ok(!has(m3, 'root') && has(c3, 'root'), 'roots the hero off the Stamp\'s tiles, never the one on them');
     t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
   });
 
@@ -2083,6 +2217,141 @@
     t.ok(new RegExp('Audit wound up: ' + want + ' damage').test(txt), 'rule line: ' + want + ' (raw ' + L1('grim_audit').dmg + ') — ' + txt);
     t.eq(DD.AI.fightLevel(DD.getSkill('grim_audit'), 1, g).dmg, want, 'the wind-up row\'s number is the same');
     t.ok(new RegExp('Audit wound up: ' + L1('grim_audit').dmg + ' damage').test(DD.getEnemy(g.defId).passive.desc(null)), 'a codex card (no unit) keeps the raw number');
+    t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+
+  // ---- v3.7 review (v37:bosses-12:review, Dec 8) ------------------------------------------------------------------------
+  T.suite('bosses_act1: v3.7 review — the gavel needs sight, never marks a pinned hero\'s 3x3, nothing roots a hero under it; wind-ups land as shown at the campaign row; an appeal names what it calls off', function (t) {
+    if (!have()) { t.skip('boss content not loaded'); return; }
+    const n0 = DD.problems.length;
+    const man = function (a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); };
+    const freeAt = function (q) { return DD.Grid.inBounds(q.x, q.y) && DD.Grid.isWalkable(q.x, q.y) && DD.Grid.isFree(q.x, q.y) && !DD.Grid.isDrop(q.x, q.y); };
+    // ---- the gavel's mark: in reach AND in sight (cover counts), a hero to step out of it
+    let g = kingAlone(51, { still: true });
+    let king = g.king;
+    const k = hero('test_knight'), c = hero('test_cleric'), m = hero('test_mage'), r = hero('test_rogue');
+    const all = [k, c, m, r];
+    t.ok(DD.getSkill('rat_gavel').target.los === true, 'the gavel\'s mark needs line of sight');
+    // (nothing in the sewer blocks sight: a pillar is put between them)
+    const spot = { x: 6, y: 1 }, seen = { x: 6, y: 5 };
+    put(king, spot.x, spot.y);
+    put(m, 10, 1);
+    t.ok(man(king, m) <= DD.getSkill('rat_gavel').target.range[1], 'a hero in the gavel\'s reach (' + key(m) + ')');
+    t.eq(RK().gavelTarget(king, null, [m]), m, 'in sight: marked');
+    t.ok(DD.Act.placeObject(8, 1, 'pillar') !== false && !DD.Grid.los(king, m), 'a pillar between them');
+    t.eq(RK().gavelTarget(king, null, [m]), null, 'out of sight: no gavel mark');
+    put(m, seen.x, seen.y);
+    t.ok(DD.Grid.los(king, m), 'in sight across the channel (' + key(m) + ')');
+    t.eq(RK().gavelTarget(king, null, [m]), m, 'marked');
+    // ---- never a 3x3 that holds a pinned hero (his one turn could not take him out of it)
+    const nb = [[1, 1], [1, 0], [0, 1], [-1, 0], [0, -1], [-1, -1], [1, -1], [-1, 1]].map(function (d) { return { x: m.x + d[0], y: m.y + d[1] }; }).filter(freeAt)[0];
+    put(r, nb.x, nb.y);
+    DD.Act.addStatus(r, 'root', { turns: 1 }, null);
+    t.eq(RK().gavelTarget(king, null, [m, r]), null, 'a Rooted hero beside the mark (' + key(r) + '): neither 3x3 is marked');
+    DD.Act.removeStatus(r, 'root', { silent: true });
+    DD.Act.addStatus(r, 'stun', { turns: 1 }, null);
+    t.eq(RK().gavelTarget(king, null, [m, r]), null, 'a stunned one: neither');
+    DD.Act.removeStatus(r, 'stun', { silent: true });
+    t.ok([m, r].indexOf(RK().gavelTarget(king, null, [m, r])) >= 0, 'both free again: one of them is marked');
+    // ---- Tangled Tails never roots a hero under a pending gavel (control first: nothing pending, it roots him)
+    refresh(all); park(all, R_FAR);
+    put(king, spot.x, spot.y); put(m, seen.x, seen.y);
+    king.intents = [];
+    king.data.step = 0; king.data.lastAct = null;
+    DD.AI.act(king);
+    t.ok(has(m, 'root') && king.data.lastAct === 'tails', 'control: nothing pending, Tangled Tails roots him (' + king.data.lastAct + ')');
+    refresh(all); park(all, R_FAR);
+    put(king, spot.x, spot.y); put(m, seen.x, seen.y);
+    king.intents = [];
+    DD.AI.windUp(king, 'rat_gavel', { x: m.x, y: m.y }, { anchor: 'ground', tiles: RK().box3(m), data: { swarm: 0, oneRound: true }, turns: 2, noCooldown: true, label: 'Order in the Court!' });
+    t.ok(!!RK().markedTiles(king)[m.x + ',' + m.y], 'the gavel\'s 3x3 counts as marked');
+    king.data.step = 0; king.data.lastAct = null;
+    DD.AI.act(king);
+    t.ok(!has(m, 'root'), 'a gavel pending over him: Tangled Tails leaves him free to step out (' + king.data.lastAct + ')');
+    // ---- nor does a lawyer's Temporary Injunction
+    g = fight('boss_rat_king', 53);
+    const law = units('rat_lawyer')[0], king2 = units('rat_king')[0], vic = hero('test_knight');
+    put(vic, law.x, law.y + 2 <= 11 ? law.y + 2 : law.y - 2);
+    const cease = DD.getSkill('rat_cease');
+    const sc = function () { return cease.aiScore(DD.Targeting.buildCtx(law, slotOf(law, 'rat_cease'), { x: vic.x, y: vic.y })); };
+    t.ok(sc() > 0, 'control: a fresh hero is worth an Injunction (' + sc() + ')');
+    DD.AI.windUp(king2, 'rat_gavel', { x: vic.x, y: vic.y }, { anchor: 'ground', tiles: RK().box3(vic), data: { swarm: 0, oneRound: true }, turns: 2, noCooldown: true, label: 'Order in the Court!' });
+    t.ok(sc() < 0, 'under a pending gavel: not worth one (' + sc() + ')');
+
+    // ---- the campaign row (act 1 boss ×1.35 today): the shown wind-up number is the hit, Ill-Gotten Gains and Swelling
+    // Ranks included; the passive line shows the same Stamp
+    const plain = function (h) { h.maxHp = 199; h.hp = 199; h.armor = 0; h.block = 0; h.statuses = []; };
+    let s = realFight('boss_grimble', 7001);
+    const f1 = s.difficulty.dmg;
+    t.ok(f1 > 1, 'a real act 1 boss fight scales his damage (×' + f1 + ')');
+    killAll('grim_intern');
+    const boss = units('grimble')[0];
+    const hs = DD.Combat.heroes();
+    park(hs, G_FAR);
+    boss.intents = [];
+    put(boss, 5, 3); put(hs[0], 4, 2);
+    DD.AI.act(boss);
+    const st = pendingOf(boss, 'grim_stamp')[0];
+    const stShown = st ? DD.AI.describe(boss, st).dmg : -1;
+    t.eq(stShown, Math.round(L1('grim_stamp').dmg * f1), 'the raised Stamp shows ' + Math.round(L1('grim_stamp').dmg * f1));
+    t.ok(new RegExp('\\(' + stShown + ' damage and a push, landing one round later; one at a time').test(passiveText(boss)), 'and the passive line says the same, one at a time');
+    if (st) {
+      plain(hs[0]);
+      DD.Combat._action(function () { DD.AI.executeIntent(boss, st); });
+      t.eq(199 - hs[0].hp, stShown, 'and lands for exactly that');
+    }
+    boss.intents = [];
+    DD.Act.addStatus(boss, 'grim_ledger', { stacks: 35, silent: true }, boss);
+    boss.data.stolen = DD.Act.getStatus(boss, 'grim_ledger').stacks;
+    park(hs, G_FAR);
+    put(hs[0], 5, 8);
+    DD.AI.act(boss);
+    const au = pendingOf(boss, 'grim_audit')[0];
+    t.ok(!!au && au.data.gains >= 3, 'an Audit wound up with Ill-Gotten Gains (+' + (au && au.data.gains) + ')');
+    if (au) {
+      const shown = DD.AI.describe(boss, au).dmg;
+      t.eq(shown, Math.round(L1('grim_audit').dmg * f1) + au.data.gains, 'it shows ' + shown + ' (the row on the number, the gains on top)');
+      const vic2 = hs.filter(function (h) { return inList(h, DD.AI.intentTiles(boss, au)); });
+      t.ok(vic2.length > 0, 'a hero in its lane');
+      vic2.forEach(plain);
+      DD.Combat._action(function () { DD.AI.executeIntent(boss, au); });
+      vic2.forEach(function (h) { t.eq(199 - h.hp, shown, 'and lands for exactly that on ' + h.name); });
+    }
+    s = realFight('boss_rat_king', 7002);
+    const f2 = s.difficulty.dmg;
+    killAll('rat_lawyer');
+    const kr = units('rat_king')[0];
+    kr.intents = [];
+    const hk = DD.Combat.heroes();
+    park(hk, [{ x: 6, y: 10 }, { x: 8, y: 10 }, { x: 11, y: 11 }, { x: 12, y: 11 }]);
+    DD.Act.addStatus(kr, 'rat_swarm', { stacks: 4, silent: true }, kr);
+    kr.data.step = 2;                                     // the gavel step
+    DD.AI.act(kr);
+    const gv = pendingOf(kr, 'rat_gavel')[0];
+    t.ok(!!gv && gv.data.swarm === 4 * RK().cfg.swarmDmg, 'a gavel wound up with Swelling Ranks 4 (' + kr.data.lastAct + ')');
+    if (gv) {
+      const shown = DD.AI.describe(kr, gv).dmg;
+      t.eq(shown, Math.round(L1('rat_gavel').dmg * f2) + gv.data.swarm, 'it shows ' + shown);
+      const vic3 = hk.filter(function (h) { return inList(h, DD.AI.intentTiles(kr, gv)); });
+      t.ok(vic3.length > 0, 'a hero under it');
+      vic3.forEach(plain);
+      DD.Combat._action(function () { DD.AI.executeIntent(kr, gv); });
+      vic3.forEach(function (h) { t.eq(199 - h.hp, shown, 'and lands for exactly that on ' + h.name); });
+    }
+    t.eq(DD.AI.reachOf(kr).best, Math.max(Math.round(L1('rat_tails').dmg * f2), Math.round(L1('rat_pile').dmg * f2)), 'his at-once reach carries no swarm');
+
+    // ---- an appealed stun names what it calls off (only a Stamp raised: "Stamp", not "Audit")
+    const gg = grimbleAlone(54, { heroes: ['test_cleric', 'test_mage'] });
+    const gb = gg.boss, gm = hero('test_mage');
+    put(gb, 5, 3); put(gm, 4, 3);
+    DD.AI.act(gb);
+    gb.intents = gb.intents.filter(function (it) { return it.skillId === 'grim_stamp'; });
+    t.eq(gb.intents.length, 1, 'only a Stamp raised');
+    DD.Act.addStatus(gb, 'grim_appeal', { turns: 3, silent: true }, gb);
+    DD.Act.addStatus(gb, 'stun', { turns: 1 }, gm);
+    t.ok(!has(gb, 'stun') && !gb.intents.length, 'appeal pending: the stun does not land, the Stamp is called off');
+    t.ok(gg.s.log.some(function (l) { return /Objection! Stamp called off/.test(l.text); }), 'the log says the Stamp was called off');
+    t.ok(!gg.s.log.some(function (l) { return /Objection! Audit called off/.test(l.text); }), 'not an Audit');
     t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
   });
 })();

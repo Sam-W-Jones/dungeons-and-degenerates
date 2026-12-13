@@ -234,3 +234,20 @@ lever that would raise uses and fear, and the lead's condition for it (forced un
 - **auditor** (balance.md, h23-digest.md, release-notes.md): the numbers above; the release note's fear sentence ("his damaging skills (not the
   basic) Frighten ... backs off at the start of its turn") -> every damaging hit in the form, Courtesy Bolt included, Frightens; a Frightened foe
   flees from him and leaves him alone that turn; 26 HP; Dread Dividend 5.
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: 0.80x and 0.81x on integration pages A and B, 1.04x over four pages, 54.5% no-healer; takes 12.1 damage a fight.
+### What changed
+- **The Dread form takes 2 less from every skill hit** (was 1): `TAKEN` -1 -> -2 (`js/data/heroes/deckard.js` 32), read
+  by the status's `takenFlat` (the engine's per-hit rule; DD.AI.estimate reads it, so previews, threat shading and
+  AutoPlay's danger model see 2). New `LESS = -TAKEN` (33) prints the number in every text that used to hard-code "1
+  less": the Dread status desc (107), Form of Dread (`passiveDesc` 230), Drop the Smile's desc (340) and its preview
+  (347). Attacks of opportunity and wind-ups are skill hits (2 less); status ticks are not. Half damage from a Frightened
+  foe still comes first, then the 2.
+### Expected (plan)
+About +1.5 a fight (the form holds ~40% of his turns).
+### Tests
+`tests/content/hero_deckard.js` 1316 "v3.7 lift" (`TAKEN` -2; the status, passive, Drop the Smile I-III and its preview
+all say 2 and none says 1; DD.AI.estimate predicts a 6-damage skill hit out of and in the form; the form takes 2 less).
+Old pins moved: the Dread form suite (359: a skill hit 2 less, the status desc's gain-only check), the Frightened half-then-2
+case (521: 8 -> 2), the attack of opportunity and the wind-up (1099-1128: 2 less), the file header.

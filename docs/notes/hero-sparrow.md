@@ -492,3 +492,28 @@ Replacement (keeps the pinned "*Juice Box* (drain a foe within 3:", i.e. "Box* (
   The user's words ("I want everyone else brought up") are about the heroes; a decoy statue built to be beaten was the
   "most hurt" ally too often. To revert: drop the `bh` (hero) test in `shareTarget` and " (heroes first)" in the desc
   (and in DESIGN §6 / v2-digest §2).
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: the most downs in the game (0.30 a fight); 22 HP, and most of her skills cost 2-4 HP that she pays herself when no
+healer is around. 0.83x in v3.6 no-healer parties, 0.85x on the v3.7 pages, 41.4% no-healer on P+Q.
+### What changed
+- **Max HP 25 (+4 a level)**, was 22 (+3): `js/data/heroes/sparrow.js` 591-592 (level 5: 41, was 34).
+- **Blood Price reaches 2 tiles**: `DONOR_RANGE` 1 -> 2 (17). `donorRange` (46) feeds `donorFor`, so the engine's cost
+  (`DD.Combat.costOf`), the HUD's "paid by" pill (the passive's `hpPayer`), the previews and AutoPlay (which prices a
+  waived cost through `costOf`) all read the same reach. The nearest Bleeding foe pays first, as before. The Organ Donor
+  Card stays at 3 (`CARD_RANGE`; its desc unchanged, still 1 over the base). Texts: the passive (607: "Her skills' HP
+  costs are paid by a Bleeding foe within 2 tiles instead of her, when there is one."), the blurb ("Any Bleeding foe
+  standing close enough picks up the tab."), the file header (3). `DD.Sparrow` exports `DONOR_RANGE`, `CARD_RANGE`,
+  `donorFor` for tests.
+### Expected (plan)
+HP ~+2.5 a fight (more by level 5); the donor is in reach of her range-3 to range-5 skills more often (~+1.5): about +4 a
+fight.
+### Tests
+`tests/content/hero_sparrow.js` 1630 "v3.7 lift" (stats and max HP at levels 1 / 3 / 5; the passive and Card texts word
+for word; a Bleeding foe 1, 2 and 3 tiles away: costOf, hpPayer, the preview and the real cost agree; the Card at 3; the
+nearest donor first; at 3 HP a 2-tile donor makes a 3-HP skill usable). The old pins that assumed 22 HP or an adjacent
+donor (Blood Price, Shiv Happens / Hemo-Glob, Juice Box, Blood Puppet Show's wall case, the definition suite) were moved
+to the new numbers, each with a "since the v3.7 lift" note.
+### Requests
+- Lead / lift integrator: docs/notes/v2-digest.md §2 (her HP line 246 "22 HP (+3/lvl)", the table row at 39 and the
+  Blood Price line 247 "an adjacent Bleeding foe") is stale: regenerate with `kits=1` (not in this grant).

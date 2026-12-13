@@ -3,8 +3,8 @@
  * "Simplicity"): one verb per skill, the power is in the combinations (Taunt, throws, pulls, Stun, Root, Wet).
  * Passive MAGNIFICENCE (status mrw_magnificence, 0-5): each of his skills that reaches a foe (a foe in its area) adds 1;
  * at 5 his NEXT skill unleashes a MAGNIFICENT SURGE (a random good DD.WildMagic effect, +10 party Hype, and he heals
- * 8 HP: D9, sustain from his own verbs; Nov 18 "Standing Ovation": +2 for each foe he has Taunted, max +6, the whole
- * surge heal labelled 'lift:marwyn') and the meter resets. Gains are paid out in onSkillUsed after the surge check,
+ * 10 HP (v3.7 lift, was 8): D9, sustain from his own verbs; Nov 18 "Standing Ovation": +2 for each foe he has
+ * Taunted, max +6, the whole surge heal labelled 'lift:marwyn') and the meter resets. Gains are paid out in onSkillUsed after the surge check,
  * so the surge always belongs to the skill after the one that filled the meter. His melee basic is also his attack of
  * opportunity (DESIGN §4.2): it counts like any other use (+1, and it surges at 5), while his leap, throws, pulls and
  * knockbacks never provoke anyone.
@@ -16,7 +16,7 @@
 
   const MAX = 5;               // MAGNIFICENCE that fills the meter
   const SURGE_HYPE = 10;       // party Hype per MAGNIFICENT SURGE (DESIGN §4.5: Marwyn's passive adds Hype)
-  const SURGE_HEAL = 8;        // MAGNIFICENT SURGE: he heals this much, once per surge (D9: the crowd's applause)
+  const SURGE_HEAL = 10;       // MAGNIFICENT SURGE: he heals this much, once per surge (D9: the crowd's applause; v3.7 lift 8 -> 10)
   // Nov 18 "Standing Ovation": the surge heals +OVATION_PER for each foe he has Taunted (max +OVATION_CAP)
   const OVATION_PER = 2, OVATION_CAP = 6;
   const GAUNTLET_TILES = 2;    // extra YEET distance with the gauntlets
@@ -116,7 +116,7 @@
     });
     return n;
   }
-  /** The surge heal with n Taunted foes watching: 8, +2 each, max +6. */
+  /** The surge heal with n Taunted foes watching: SURGE_HEAL, +2 each, max +6. */
   function ovationHeal(n) { return SURGE_HEAL + Math.min(OVATION_CAP, OVATION_PER * Math.max(0, n || 0)); }
   /** The surge's heal clause (passive, MAXED status, tip all say the same). */
   function ovationText() { return SURGE_HEAL + ' HP, +' + OVATION_PER + ' for each foe he has Taunted, max +' + OVATION_CAP; }
@@ -353,7 +353,7 @@
   skill({
     id: 'mrw_war_cry', name: 'LOOK AT MARWYN!', icon: '📣', kind: 'buff', tags: ['aoe', 'taunt', 'block'],
     ap: 1, cooldown: 2,
-    levels: [{ block: 4, r: 2 }, { block: 6, r: 2 }, { block: 8, r: 3 }],
+    levels: [{ block: 6, r: 2 }, { block: 8, r: 2 }, { block: 10, r: 3 }],   // v3.7 lift: Block 4 / 6 / 8 -> 6 / 8 / 10
     target: { type: 'self' },
     area: { shape: 'circle', size: function (L) { return L.r; } },
     desc: function (L) { return 'Taunt every foe within ' + L.r + ' tiles and gain ' + L.block + ' Block.'; },

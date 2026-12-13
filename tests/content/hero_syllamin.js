@@ -1505,4 +1505,18 @@
       'full HP (the drink healed 0): no reason line, no bark, no label');
     t.ok(sane(t, 'jar of tears'), 'state sane');
   });
+
+  // ---- v3.7 lift (THE HEALERS, docs/notes/hero-syllamin.md "v3.7 lift"): 22 max HP ------------------------------------
+  T.suite('hero_syllamin: v3.7 lift — 22 max HP (was 20), +3 a level; in a fight too; the kit is otherwise untouched', function (t) {
+    if (!guard(t)) return;
+    const h = DD.getHero(HERO);
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 22, ap: 3, mov: 5, armor: 0, init: 4 }), 'stats: 22 HP (v3.7 lift: 20) / 3 AP / move 5 / armor 0 / init +4');
+    t.eq(h.growth.hp, 3, 'growth +3 a level (unchanged)');
+    t.ok(!!(h.flags && h.flags.flying), 'still flying');
+    sb({ heroes: [S(3, 4)], enemies: [E('test_grunt', 6, 4, 1)] });
+    t.ok(syl().maxHp === 22 && syl().hp === 22, 'level 1 in a fight: 22 / 22 (' + syl().hp + ' / ' + syl().maxHp + ')');
+    sb({ heroes: [S(3, 4, { level: 5 })], enemies: [E('test_grunt', 6, 4, 1)] });
+    t.eq(syl().maxHp, 34, 'level 5 in a fight: 34 (22 + 4 x 3)');
+    t.ok(sane(t, 'v3.7 lift'), 'state sane');
+  });
 })();

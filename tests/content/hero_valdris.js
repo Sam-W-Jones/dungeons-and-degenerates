@@ -155,7 +155,7 @@
     t.ok(h.epithet && h.race === 'Human' && /Forge Cleric/.test(h.cls) && h.role && h.blurb.length > 60, 'identity: a human forge cleric, blurb');
     t.ok(h.complexity >= 1 && h.complexity <= 3 && /^#[0-9a-f]{6}$/i.test(h.color), 'complexity + colour');
     t.eq(h.unlock, null, 'available from the start (unlock: null, DESIGN v2)');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 28, ap: 3, mov: 3, armor: 1, init: 0 }), 'L1 stats: 28 HP, 3 AP, move 3, armor 1, initiative 0');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 31, ap: 3, mov: 3, armor: 1, init: 0 }), 'L1 stats: 31 HP (v3.7 lift: 28), 3 AP, move 3, armor 1, initiative 0');
     t.eq(h.growth.hp, 4, 'growth +4 HP per level');
     t.eq(JSON.stringify(h.flags), '{}', 'no special flags');
     t.eq(JSON.stringify(h.startingSkills), JSON.stringify(['val_flame_edge', 'val_forge_armour']), 'starting skills: a weapon (Flame-Forged Edge) and armour (Forge Armour)');
@@ -710,14 +710,14 @@
     });
     // the apron: +6 HP, +1 armor, half damage from fire (Burn ticks too)
     const ap = arena({ at: [3, 4], items: ['val_apron'], enemies: [E(4, 4)] });
-    t.ok(ap.v.maxHp === 34 && ap.v.armor === 2, 'Apron: 34 max HP, armor 2');
+    t.ok(ap.v.maxHp === 37 && ap.v.armor === 2, 'Apron: 37 max HP (31 + 6), armor 2');
     A().damage(ap.foes[0], ap.v, 10, { element: 'fire' });
-    t.eq(ap.v.hp, 34 - (5 - 2), 'Apron: 10 fire → 5, minus armor 2 → 3');
+    t.eq(ap.v.hp, 37 - (5 - 2), 'Apron: 10 fire → 5, minus armor 2 → 3');
     A().damage(ap.foes[0], ap.v, 10, {});
-    t.eq(ap.v.hp, 34 - 3 - 8, 'Apron: other damage as usual (10 − 2)');
+    t.eq(ap.v.hp, 37 - 3 - 8, 'Apron: other damage as usual (10 − 2)');
     // the conditioner: +2 initiative, +4 HP (a rolled fight reads it)
     const co = arena({ at: [3, 4], items: ['val_conditioner'] });
-    t.ok(co.v.init === 2 && co.v.maxHp === 32, 'Conditioner: initiative +2, 32 max HP');
+    t.ok(co.v.init === 2 && co.v.maxHp === 35, 'Conditioner: initiative +2, 35 max HP (31 + 4)');
     // Brightforge: +10% damage; Flame-Forged Edge costs 0 AP (his other skills keep their cost)
     const br = arena({ at: [3, 4], items: ['val_brightforge'], skills: [['val_flame_edge', 1], ['val_forge_armour', 1]],
       heroes: [{ id: 'test_knight', x: 3, y: 6 }], enemies: [E(4, 4, 'test_grunt', 3), E(8, 8)] });
@@ -819,7 +819,7 @@
     t.ok(pv.length === 1 && pv[0].unitId === g.id && pv[0].dmg === 3, 'HUD: "provokes 1" (its Stab 4 − his armor 1 = 3)');
     seen = opportunities(function () { t.ok(DD.Combat.move(v, 0, 4), 'Valdris walks off'); });
     t.ok(seen.length === 1 && seen[0].a === 'test_grunt' && seen[0].m === 'valdris', 'the grunt stabs him in the back');
-    t.ok(v.hp === 28 - 3 && pos(v) === '0,4', '−3 (armor 1), and he walks on');
+    t.ok(v.hp === 31 - 3 && pos(v) === '0,4', '−3 (armor 1), and he walks on');
     t.ok(!DD.Combat.canUndo(), 'a move that provoked can\'t be undone');
     // pushes never provoke: Hammer of Faith knocks the grunt off the knight without the knight swinging
     a = arena({ at: [2, 4], skills: [['val_hammer_faith', 1]], heroes: [{ id: 'test_knight', x: 3, y: 5 }], enemies: [E(3, 4, 'test_grunt', 2)] });
@@ -910,8 +910,8 @@
     t.ok(gone.hero('test_knight').downed, 'the downed knight just keeps it');
     // initiative modifier 0 from the def
     t.eq(DD.Combat.initOf ? DD.Combat.initOf(arena({ at: [1, 4] }).v) : 0, 0, 'initiative modifier 0');
-    // level 5: 28 + 4 × 4 HP
-    t.eq(arena({ at: [1, 4], level: 5 }).v.maxHp, 44, 'level 5: 44 max HP');
+    // level 5: 31 + 4 × 4 HP (v3.7 lift: 28)
+    t.eq(arena({ at: [1, 4], level: 5 }).v.maxHp, 47, 'level 5: 47 max HP (31 + 4 x 4)');
   });
 
   // ---- combos ---------------------------------------------------------------------------------------------------------

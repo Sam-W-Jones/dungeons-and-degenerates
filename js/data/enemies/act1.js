@@ -35,12 +35,17 @@
   function lvl(skillId) { return DD.skillLevel(DD.getSkill(skillId), 1) || {}; }
   /** Attack bark (cosmetic, never during previews). */
   function say(ctx, chance) { if (ctx.isIntent) A().maybeBark(ctx.user, 'attack', chance === undefined ? 0.3 : chance); }
+  /**
+   * [v3.7 integrate] Damage options for a hit of ctx: a wind-up that lands deals the number its marked tiles showed, so
+   * no high-ground +25% (DD.AI.intentDmg, the HUD and AutoPlay leave it out; the doors' rule, ARCHITECTURE §5.6).
+   */
+  function landOpts(ctx, opts) { return ctx && ctx.intent && ctx.intent.windup ? Object.assign({}, opts || {}, { noHighGround: true }) : opts; }
   /** Deal dmg to every standing unit of the list except the user; returns the units that were hit. */
   function strike(ctx, list, dmg, opts) {
     const out = [];
     (list || []).forEach(function (u) {
       if (!active(u) || u === ctx.user) return;
-      A().damage(ctx.user, u, dmg, opts);
+      A().damage(ctx.user, u, dmg, landOpts(ctx, opts));
       out.push(u);
     });
     return out;
@@ -114,7 +119,8 @@
   }
   /**
    * Use one skill now: walk to the best spot for it first (unless noMove), then act from there (v2: move first, then
-   * act). A walk cut short (a web, a trap) aims again from where it ended. Returns true if the skill fired.
+   * act). A walk cut short (a web, a trap) aims again from where it ended. A fromStand skill never walks first, and after
+   * any walk this turn api.canUse says no to it (v3.7: DD.AI's move-or-shoot guard). Returns true if the skill fired.
    */
   function actSkill(unit, api, skillId, noMove) {
     if (!api.canUse(unit, skillId)) return false;
@@ -370,9 +376,10 @@
       strike(ctx, ctx.units, ctx.L.dmg);
       smashObjects(ctx.user, ctx.tiles, ctx.L.dmg);
     } });
-  eskill({ id: 'a1_gob_rock', name: 'Rock Toss', icon: '🪨', kind: 'attack', tags: ['ranged'], anchor: 'unit', cooldown: 1,
-    levels: [{ dmg: 4 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: false },
-    desc: function (L) { return 'Lob a rock over anything in the way: deal ' + L.dmg + ' damage to a target up to 5 tiles away.'; },
+  // v3.7 (plan §2.1, move or shoot): r5 over walls → r4 in line of sight, only from where he stands
+  eskill({ id: 'a1_gob_rock', name: 'Rock Toss', icon: '🪨', kind: 'attack', tags: ['ranged'], anchor: 'unit', cooldown: 1, fromStand: true,
+    levels: [{ dmg: 4 }], target: { type: 'unit', range: [1, 4], filter: 'enemy', los: true },
+    desc: function (L) { return 'Throw a rock at a target up to 4 tiles away in line of sight: deal ' + L.dmg + ' damage. Only from where he stands: he can\'t move and use it in the same turn.'; },
     flavor: 'Goblin artillery: a rock, thrown, with feeling.',
     execute: function (ctx) {
       if (ctx.target) DD.FX.projectile(ctx.user, ctx.target, { kind: 'rock', arc: true, color: '#8c8478' });
@@ -381,7 +388,7 @@
 
   DD.registerEnemy({ id: 'a1_gob_grunt', name: 'Goblin Grunt', act: 1, tier: 'normal', hp: 18, mov: 4, armor: 1, init: 2,
     tags: ['goblin'], flags: {}, resist: {},
-    passive: { name: 'Long Spear', icon: '🔱', desc: 'On his turn he walks up and spears both tiles in front of him, hitting friend, foe or object (he goes for protected kegs), and keeps at the hero he is next to; with nobody in reach he lobs a rock instead.' },
+    passive: { name: 'Long Spear', icon: '🔱', desc: 'On his turn he walks up and spears both tiles in front of him, hitting friend, foe or object (he goes for protected kegs), and keeps at the hero he is next to; with nobody in reach he throws a rock from where he stands (never after a walk).' },
     sprite: { base: 'humanoid', scale: 0.9, build: 'slim', outfit: 'rags',
       palette: { skin: '#6fa04a', cloth: '#7a5a3a', cloth2: '#4e3a26', hair: '#2a2a1a', metal: '#8d9096', eye: '#ffde59', accent: '#c0392b',
         shield: '#a0a3a8', wood: '#7b5530', outline: '#1a1014' },
@@ -401,8 +408,9 @@
   // =====================================================================================================
 
   // pierce: false — the line (its area, what the HUD and the AI see) ends at the first unit or object in the way
+  // v3.7 (plan §2.1): a line of 6 → 5
   eskill({ id: 'a1_kid_sling', name: 'Slingshot', icon: '🎯', kind: 'attack', tags: ['ranged', 'line'], anchor: 'self',
-    levels: [{ dmg: 5, len: 6 }], target: { type: 'dir' }, area: { shape: 'line', size: function (L) { return L.len; }, pierce: false },
+    levels: [{ dmg: 5, len: 5 }], target: { type: 'dir' }, area: { shape: 'line', size: function (L) { return L.len; }, pierce: false },
     desc: function (L) { return 'Fire a pebble down a straight line of ' + L.len + ' tiles: deal ' + L.dmg + ' damage to the first unit it hits, friend or foe (walls and obstacles stop it).'; },
     flavor: 'Aim is a skill. The kid has confidence instead.',
     execute: function (ctx) {
@@ -483,9 +491,10 @@
       say(ctx, 0.6);
       ctx.friends.forEach(function (u) { if (active(u)) A().addStatus(u, 'inspired', { turns: ctx.L.turns }, ctx.user); });
     } });
+  // v3.7 (plan §2.1): r6 → r5
   eskill({ id: 'a1_rep_memo', name: 'Strongly Worded Memo', icon: '📝', kind: 'attack', tags: ['ranged'], anchor: 'unit',
-    levels: [{ dmg: 5 }], target: { type: 'unit', range: [1, 6], filter: 'enemy', los: true },
-    desc: function (L) { return 'Deal ' + L.dmg + ' damage to a target up to 6 tiles away in line of sight.'; },
+    levels: [{ dmg: 5 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: true },
+    desc: function (L) { return 'Deal ' + L.dmg + ' damage to a target up to 5 tiles away in line of sight.'; },
     flavor: 'Per my last memo. Paper cuts are a workplace hazard.',
     execute: function (ctx) {
       if (ctx.target) DD.FX.projectile(ctx.user, ctx.target, { kind: 'bolt', color: '#f3ecd0', size: 0.8 });
@@ -760,9 +769,10 @@
   // Bandit Bard Critic — Bad Review (Weakened); silence-able
   // =====================================================================================================
 
+  // v3.7 (plan §2.1): r6 → r5
   eskill({ id: 'a1_critic_review', name: 'Bad Review', icon: '👎', kind: 'spell', tags: ['ranged', 'debuff'], anchor: 'unit', cooldown: 1,
-    levels: [{ dmg: 4, turns: 2 }], target: { type: 'unit', range: [1, 6], filter: 'enemy', los: true },
-    desc: function (L) { return 'Deal ' + L.dmg + ' damage and Weaken the target (−25% damage) for its next ' + plural(L.turns, 'turn') + '. A spell: Silence stops it.'; },
+    levels: [{ dmg: 4, turns: 2 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: true },
+    desc: function (L) { return 'Deal ' + L.dmg + ' damage to a target up to 5 tiles away in line of sight and Weaken it (−25% damage) for its next ' + plural(L.turns, 'turn') + '. A spell: Silence stops it.'; },
     flavor: '★☆☆☆☆ "The fighter\'s footwork was derivative."',
     aiScore: function (ctx) { return ctx.targetUnit && !has(ctx.targetUnit, 'weak') ? 2 : 0; },
     execute: function (ctx) {
@@ -1015,9 +1025,11 @@
       }
     } });
   // v2: Bear Hug is gone — it Rooted heroes so they could not sidestep the telegraphed throw, and throws are immediate now
+  // v3.7 (plan §2.1, move or shoot): over walls → line of sight, only from where he stands
   eskill({ id: 'a1_bugbear_stool', name: 'Bar Stool Toss', icon: '🪑', kind: 'attack', tags: ['ranged', 'aoe', 'objects'], anchor: 'ground', cooldown: 2,
-    levels: [{ dmg: 6 }], target: { type: 'tile', range: [2, 5], filter: 'any', los: false }, area: { shape: 'circle', size: 1 },
-    desc: function (L) { return 'Lob a bar stool over anything in the way: deal ' + L.dmg + ' damage to everything within 1 tile of the target tile (friend, foe or furniture).'; },
+    fromStand: true,
+    levels: [{ dmg: 6 }], target: { type: 'tile', range: [2, 5], filter: 'any', los: true }, area: { shape: 'circle', size: 1 },
+    desc: function (L) { return 'Throw a bar stool at a tile 2-5 tiles away in line of sight: deal ' + L.dmg + ' damage to everything within 1 tile of it (friend, foe or furniture). Only from where he stands: he can\'t move and use it in the same turn.'; },
     flavor: 'The stool was also asked to leave.',
     execute: function (ctx) {
       if (ctx.target) DD.FX.projectile(ctx.user, ctx.target, { kind: 'rock', arc: true, size: 1.6, color: '#8a5a2b' });
@@ -1070,15 +1082,17 @@
 
   /**
    * One move and one action a turn: throw the adjacent foe whose throw hurts most (he walks around his victim to aim it
-   * at walls, friends, barrels and pits, if that beats the attack of opportunity the walk provokes) or lob a bar stool
-   * into a group further away, whichever scores higher; else walk closer. Like every brute he sticks to the hero who
-   * stood next to him when his turn began (DD.AI.targetValue: engaged, threat, kills).
+   * at walls, friends, barrels and pits, if that beats the attack of opportunity the walk provokes) or throw a bar stool
+   * from where he stands into a group he can see further away (v3.7: never after a walk), whichever scores higher; else
+   * walk closer. Like every brute he sticks to the hero who stood next to him when his turn began (DD.AI.targetValue:
+   * engaged, threat, kills).
    */
   function bugbearPlan(unit, api) {
     const foes = api.foes(unit);
     if (!foes.length) return;
     const LB = lvl('a1_bugbear_bounce'), LS = lvl('a1_bugbear_stool');
-    const canThrow = api.canUse(unit, 'a1_bugbear_bounce'), canStool = api.canUse(unit, 'a1_bugbear_stool');
+    const canThrow = api.canUse(unit, 'a1_bugbear_bounce');
+    let canStool = api.canUse(unit, 'a1_bugbear_stool');
     const rg = DD.Targeting.range(unit, DD.getSkill('a1_bugbear_stool'), 1);
     const origin = { x: unit.x, y: unit.y };
     let best = null;
@@ -1092,7 +1106,10 @@
             const focus = DD.AI.targetValue(unit, f, DD.AI.estimate(unit, f, LB.dmg), 'melee', origin);
             offer({ p: p, skill: 'a1_bugbear_bounce', target: { x: f.x, y: f.y }, score: throwValue(unit, f, U.dirTo(p, f), LB) + focus + bias });
           }
-          if (canStool && d >= Math.max(2, rg[0]) && d <= rg[1]) offer({ p: p, skill: 'a1_bugbear_stool', target: { x: f.x, y: f.y }, score: stoolValue(unit, f, LS) - 1 + bias });
+          // the stool goes off from where he stands, at a foe he can see (move or shoot)
+          if (canStool && p.here && d >= Math.max(2, rg[0]) && d <= rg[1] && G().los(p, f)) {
+            offer({ p: p, skill: 'a1_bugbear_stool', target: { x: f.x, y: f.y }, score: stoolValue(unit, f, LS) - 1 + bias });
+          }
         });
       });
     };
@@ -1100,9 +1117,10 @@
     if (!best) { approach(unit, api); return; }
     if (!stepTo(unit, api, best.p)) {
       if (!active(unit)) return;
-      // the walk was cut short (a web, a trap): act from here if anything still works
+      // the walk was cut short (a web, a trap): throw from here if a foe is still next to him (no stool after a walk)
       best = null;
-      consider({ x: unit.x, y: unit.y, cost: 0 });
+      canStool = api.canUse(unit, 'a1_bugbear_stool');
+      consider({ x: unit.x, y: unit.y, cost: 0, here: unit.x === origin.x && unit.y === origin.y });
       if (!best) return;
     }
     api.act(unit, best.skill, best.target, {});
@@ -1110,7 +1128,7 @@
 
   DD.registerEnemy({ id: 'a1_bugbear', name: 'Bugbear Bouncer', act: 1, tier: 'elite', hp: 70, mov: 3, armor: 2, init: -1,
     tags: ['goblinoid', 'bugbear'], flags: { large: true }, resist: {},
-    passive: { name: 'Bouncer', icon: '🚪', desc: 'On his turn he throws the hero next to him into whatever hurts most (walls, friends, barrels, pits), stepping around them to aim it, or lobs a bar stool into a group further away. Walk away from him and his attack of opportunity is the throw.' },
+    passive: { name: 'Bouncer', icon: '🚪', desc: 'On his turn he throws the hero next to him into whatever hurts most (walls, friends, barrels, pits), stepping around them to aim it, or, without moving, throws a bar stool into a group he can see further away. Walk away from him and his attack of opportunity is the throw.' },
     sprite: { base: 'humanoid', scale: 1.45, build: 'huge', outfit: 'tunic',
       palette: { skin: '#a8743f', cloth: '#1d1d24', cloth2: '#33333d', hair: '#6b4426', metal: '#d4af37', eye: '#ffd23f', accent: '#e23b3b',
         book: '#22222a', outline: '#140c08' },
@@ -1123,7 +1141,7 @@
       hurt: ['That\'s a lifetime ban.', 'Cute.', 'You just bought the bar a new window.'],
       death: ['Tell the manager... I quit...', 'Who\'s gonna... check IDs...', 'Last... call...'],
     },
-    desc: 'Head of security at the Leaky Flagon. Big, and slow to get going (initiative −1), because he checks a list nobody is on. Then he throws whoever is next to him three tiles: into walls, friends, barrels or pits for extra pain. Walking out on him gets you thrown out. Lobs bar stools at groups further away.' });
+    desc: 'Head of security at the Leaky Flagon. Big, and slow to get going (initiative −1), because he checks a list nobody is on. Then he throws whoever is next to him three tiles: into walls, friends, barrels or pits for extra pain. Walking out on him gets you thrown out. Standing still, he throws bar stools at groups he can see further away.' });
 
   // =====================================================================================================
   // ELITE — Gelatinous Cube: immovable, Engulf, Jiggle Slam
@@ -1154,9 +1172,11 @@
         }
       });
     } });
+  // v3.7 (plan §2.1, move or shoot): over walls → line of sight, only from where it stands
   eskill({ id: 'a1_cube_spit', name: 'Spit Out Previous Adventurer', icon: '🦴', kind: 'attack', tags: ['ranged'], anchor: 'unit', cooldown: 1,
-    levels: [{ dmg: 4 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: false },
-    desc: function (L) { return 'Lob a skeleton over anything in the way: deal ' + L.dmg + ' damage to a target up to 5 tiles away and leave a pile of bones on its tile.'; },
+    fromStand: true,
+    levels: [{ dmg: 4 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: true },
+    desc: function (L) { return 'Spit a skeleton at a target up to 5 tiles away in line of sight: deal ' + L.dmg + ' damage and leave a pile of bones on its tile. Only from where it stands: it can\'t move and use it in the same turn.'; },
     flavor: 'He was a level 3 rogue. He did not check for cubes.',
     execute: function (ctx) {
       if (ctx.target) DD.FX.projectile(ctx.user, ctx.target, { kind: 'bone', arc: true, color: '#efe6d2' });
@@ -1178,7 +1198,8 @@
 
   /**
    * One move and one action a turn, and no moving while it digests someone: Jiggle Slam when 2+ foes stand around it,
-   * else Engulf a foe next to it (walking up first), else spit a skeleton at someone further away, else ooze closer.
+   * else Engulf a foe next to it (walking up first), else spit a skeleton at someone further away (v3.7: from where it
+   * stands; after a walk cut short, DD.AI's move-or-shoot guard refuses it), else ooze closer.
    */
   function cubePlan(unit, api) {
     if (!api.foes(unit).length) return;
@@ -1201,7 +1222,7 @@
   DD.registerEnemy({ id: 'a1_cube', name: 'Gelatinous Cube', act: 1, tier: 'elite', hp: 70, mov: 2, armor: 2, init: -3,
     tags: ['ooze', 'cube'], flags: { immovable: true, stunImmune: true, large: true }, resist: { poison: 0, fire: 1.5 },
     passive: { name: 'Acidic Body', icon: '🫧', desc: function () {
-      return 'On its turn it Jiggle Slams when 2+ foes stand around it, else Engulfs the foe next to it (it never moves while digesting), else spits a skeleton. ' +
+      return 'On its turn it Jiggle Slams when 2+ foes stand around it, else Engulfs the foe next to it (it never moves while digesting), else spits a skeleton from where it stands. ' +
         'Walking away from it while Engulf is ready gets you Engulfed. A foe hitting it with a skill from next to it takes ' + ACID_BODY + ' acid. ' +
         lvl('a1_cube_engulf').free + ' damage to it frees everyone inside.';
     } },

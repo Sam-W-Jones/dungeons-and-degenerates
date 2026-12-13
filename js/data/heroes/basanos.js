@@ -1,7 +1,8 @@
 /* Dungeons and Degenerates — js/data/heroes/basanos.js
  * Basanos the Mostly Housebroken, human werewolf (he/him, available from the start): melee in two forms.
  *   Human  — a disciplined swordsman: Silvered Sword basic; hits, shoves, taunts and bodyguarding.
- *   Wolf   — a savage skirmisher: +2 move, Claw basic (Bleed); rends, pounces, howls and bites.
+ *   Wolf   — a savage skirmisher: +2 move, 1 less damage from every skill hit (the hide, v3.7 lift), Claw basic (Bleed);
+ *            rends, pounces, howls and bites.
  * Transform (a skill) swaps the forms; his first Transform each turn, either way, heals him (MEND 2 / 3 / 4: the change
  * knits him back together; Nov 18 "Sorry, It's Crowded In Here": +2 for each foe next to him after the switch, max +4,
  * the whole mend labelled 'lift:basanos'). Skills are tagged 'human' or 'wolf'; the other form's are locked (canUse).
@@ -19,6 +20,8 @@
   const WOLF = 'bas_wolf';             // status: werewolf form
   const SWORD = 'bas_sword', CLAW = 'bas_claw', TRANSFORM = 'bas_transform';
   const WOLF_MOV = 2;                  // werewolf form: +2 move
+  const HIDE = -1;                     // werewolf hide (v3.7 lift): damage taken per skill hit in werewolf form (takenFlat)
+  const HIDE_TEXT = (-HIDE) + ' less damage from every skill hit';
   const COLLAR = 'bas_flea_collar', COAT = 'bas_wolfsbane_coat', MOONFANG = 'bas_moonfang';
   const COAT_BLOCK = 5;                // Wolfsbane-Lined Coat: Block when Transform turns him back into a human
   const CLAW_LV = [{ dmg: 4, bleed: 1 }, { dmg: 5, bleed: 1 }, { dmg: 5, bleed: 2 }];   // Claw by Transform level
@@ -374,7 +377,13 @@
   DD.registerStatus({
     id: WOLF, name: 'Werewolf', icon: '🐺', color: '#8f8c98', type: 'buff', stacking: 'none', maxStacks: 1,
     decay: 'never', defaultTurns: -1,
-    desc: function () { return 'Werewolf form: +' + WOLF_MOV + ' move, Claw basic attack, wolf skills ready, human skills locked. Transform to change back.'; },
+    desc: function () {
+      return 'Werewolf form: +' + WOLF_MOV + ' move, ' + HIDE_TEXT + ', Claw basic attack, wolf skills ready, human skills locked. ' +
+        'Transform to change back.';
+    },
+    // the hide (v3.7 lift): every skill hit on him deals 1 less while he is the wolf (attacks of opportunity and wind-ups
+    // are skill hits too; burns, bleeds, falls and terrain are not). Declared, so DD.AI.estimate and the previews read it.
+    takenFlat: function (st, unit, d) { return d && d.cause === 'skill' ? HIDE : 0; },
   });
 
   // ---- basic attacks (the form decides which one he has) --------------------------------------------------
@@ -424,7 +433,7 @@
     desc: function (L, user) {
       return 'Switch between human and werewolf. Your first Transform each turn heals you ' + L.mend + ' HP, +' + L.perFoe +
         ' for each adjacent foe (max +' + L.foeCap + ')' + (mendSpent(user) ? '; used this turn' : '') + '. Werewolf: +' +
-        WOLF_MOV + ' move; basic attack Claw (' + L.claw + ' damage, ' + bleedN(L.bleed, user) + ' Bleed).' +
+        WOLF_MOV + ' move, ' + (-HIDE) + ' less damage from skill hits; basic attack Claw (' + L.claw + ' damage, ' + bleedN(L.bleed, user) + ' Bleed).' +
         // [playtest desc-sweep-7] the Wolfsbane-Lined Coat changes what this skill does, so its text says so
         (hasItem(user, COAT) ? ' Turning back into a human gives you ' + COAT_BLOCK + ' Block (Wolfsbane-Lined Coat).' : '');
     },
@@ -710,8 +719,8 @@
   // ---- passive ---------------------------------------------------------------------------------------------
   const PASSIVE = {
     name: 'Hair Trigger',
-    desc: 'When damage leaves him below half HP, he turns into the werewolf for free (+' + WOLF_MOV + ' move, Claw basic attack, ' +
-      'wolf skills). Sorry in advance.',
+    desc: 'When damage leaves him below half HP, he turns into the werewolf for free (+' + WOLF_MOV + ' move, ' + HIDE_TEXT +
+      ', Claw basic attack, wolf skills). Sorry in advance.',
     hooks: {
       onTakeDamage: function (d) {
         const u = d && d.target;
@@ -757,7 +766,7 @@
     blurb: 'A scruffy, apologetic monster hunter with a silver sword and a terrible secret: he is, technically, one of the monsters. ' +
       'As a man he holds the line; as a wolf he does not. Please stop asking him who\'s a good boy.',
     color: '#7b93c4', unlock: null,
-    stats: { hp: 28, ap: 3, mov: 4, armor: 0, init: 2 }, growth: { hp: 4 }, flags: {},
+    stats: { hp: 30, ap: 3, mov: 4, armor: 0, init: 2 }, growth: { hp: 4 }, flags: {},   // v3.7 lift: hp 28 -> 30
     sprite: HUMAN_SPRITE,
     basic: SWORD, signature: 'bas_blood_moon',
     passive: PASSIVE,
@@ -844,7 +853,7 @@
 
   // ---- test / debug API ---------------------------------------------------------------------------------------
   DD.Basanos = {
-    WOLF: WOLF, WOLF_MOV: WOLF_MOV, CLAW_LV: CLAW_LV, MEND: MEND, COAT_BLOCK: COAT_BLOCK, CROWD_PER: CROWD_PER, CROWD_CAP: CROWD_CAP,
+    WOLF: WOLF, WOLF_MOV: WOLF_MOV, HIDE: HIDE, CLAW_LV: CLAW_LV, MEND: MEND, COAT_BLOCK: COAT_BLOCK, CROWD_PER: CROWD_PER, CROWD_CAP: CROWD_CAP,
     crowdAt: crowdAt, mendWith: mendWith,
     HUMAN_SPRITE: HUMAN_SPRITE, WOLF_SPRITE: WOLF_SPRITE, DIRE_SPRITE: DIRE_SPRITE,
     isWolf: isWolf, becomeWolf: becomeWolf, becomeHuman: becomeHuman, syncForm: syncForm, transformLevel: transformLevel,

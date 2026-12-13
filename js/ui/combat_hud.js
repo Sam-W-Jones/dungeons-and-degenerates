@@ -2506,7 +2506,7 @@
     E.round.appendChild(el('div.hr-right', null, el('span.hud-phase.' + ph.cls, null, ph.text), who));
     DD.UI.tooltip(E.round, function () {
       return '<div class="tt"><div class="tt-title">' + (round > 0 ? 'Round ' + round : 'Deployment') + (enc.name ? ' — ' + esc(enc.name) : '') + '</div>' +
-        '<div class="tt-desc">Everyone acts once per round in initiative order (the strip at the top). Enemies act on their own turns without warning: hold <b>Alt</b> to see where they can reach. Only bosses and a few elites wind up their biggest attacks (⏳ red tiles).</div>' +
+        '<div class="tt-desc">Everyone acts once per round in initiative order (the strip at the top). Enemies act on their own turns without warning: hold <b>Alt</b> to see where they can reach. Only bosses and a few other enemies wind up their biggest attacks (⏳ red tiles).</div>' +
         '<div class="tt-foot">' + esc(kindTxt + ' fight' + (s.difficultyName ? ' · ' + U.capitalize(s.difficultyName) + ' difficulty' : '')) + '</div></div>';
     }, { pos: 'bottom' });
     E.obj.innerHTML = '';
@@ -3170,7 +3170,7 @@
     return '<div class="tt"><div class="tt-title">🎲 Roll for Initiative! (Space)</div><div class="tt-desc">Ends deployment. Everyone — heroes and monsters — rolls d20 + initiative; the order stays fixed for the whole fight.</div><div class="tt-flavor">The DM has been "pre-rolling" for twenty minutes.</div></div>';
   }
   function threatTip() {
-    return '<div class="tt"><div class="tt-title">👁 Threat shading (hold Alt · T toggles)</div><div class="tt-desc">Tints every tile enemies could hit before this hero\'s next turn (where they can walk + reach with an attack that is ready), plus aura damage. Darker = more damage; hatched = enough to drop the selected hero.</div><div class="tt-foot">An estimate: walls are not counted past their walk. Wind-ups (bosses and a few elites) are always shown (⏳ red tiles).</div></div>';
+    return '<div class="tt"><div class="tt-title">👁 Threat shading (hold Alt · T toggles)</div><div class="tt-desc">Tints every tile enemies could hit before this hero\'s next turn (where they can walk + reach with an attack that is ready), plus aura damage. Darker = more damage; hatched = enough to drop the selected hero.</div><div class="tt-foot">An estimate: walls are not counted past their walk. Wind-ups (bosses and a few other enemies) are always shown (⏳ red tiles).</div></div>';
   }
   /** Why Undo is refused right now. */
   function undoWhy() {
@@ -3250,7 +3250,7 @@
     return null;
   }
 
-  /** A wind-up (bosses, a few elites) in the inspect panel: ⏳ label, damage, when it lands and how to stop it (DD.AI.describe). */
+  /** A wind-up (bosses, a few other enemies) in the inspect panel: ⏳ label, damage, when it lands and how to stop it (DD.AI.describe). */
   /** V3 (E7): a wind-up's own hint line (intent.data.hint: "Bar None → Betty", "Bass → gold squares"), unless its label
    *  already says it. */
   function windupHint(it) {
@@ -3438,7 +3438,7 @@
         hits.forEach(function (x) { (byLabel[x.t.label] = byLabel[x.t.label] || []).push(x.h.name + ' ' + x.t.dmg); });
         Object.keys(byLabel).forEach(function (lab) { box.push(el('div.hi-line.aura', null, '⚠ ' + lab + ' (aura) → ' + byLabel[lab].join(', '))); });
       }
-      // wind-ups (bosses and a few elites): the only telegraphs
+      // wind-ups (bosses and a few other enemies): the only telegraphs
       const its = (u.intents || []).filter(Boolean);
       if (its.length) {
         box.push(el('div.hi-sec', null, '⏳ Winding up'));

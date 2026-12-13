@@ -19,11 +19,12 @@
   const DD = window.DD;
 
   const ENEMIES = ['a2_skeleton_intern', 'a2_zombie_unpaid', 'a2_brunch_cultist', 'a2_hollandaise', 'a2_wisp', 'a2_owlbear_cub',
-    'a2_banshee', 'a2_gargoyle', 'a2_pixie_swarm', 'a2_mama_owlbear', 'a2_necro_ta', 'a2_gary', 'a2_tesla_coil'];
+    'a2_banshee', 'a2_gargoyle', 'a2_pixie_swarm', 'a2_tenured_mummy', 'a2_hall_monitor', 'a2_mama_owlbear', 'a2_necro_ta', 'a2_gary', 'a2_tesla_coil'];
   const SKILLS = ['a2_intern_papercut', 'a2_intern_coffee', 'a2_zombie_overtime', 'a2_zombie_grab', 'a2_cultist_mimosa', 'a2_cultist_latte', 'a2_cultist_summon',
     'a2_hollandaise_slap', 'a2_wisp_zap', 'a2_wisp_lure', 'a2_cub_charge', 'a2_cub_nibble', 'a2_banshee_scream', 'a2_banshee_review',
     'a2_gargoyle_dive', 'a2_gargoyle_stone', 'a2_pixie_glitter', 'a2_pixie_bite', 'a2_mama_maul', 'a2_mama_pounce', 'a2_mama_stomp',
-    'a2_ta_redpen', 'a2_ta_raise', 'a2_ta_detention', 'a2_gary_clobber', 'a2_gary_throw', 'a2_coil_arc', 'a2_coil_overcharge'];
+    'a2_ta_redpen', 'a2_ta_raise', 'a2_ta_detention', 'a2_gary_clobber', 'a2_gary_throw', 'a2_coil_arc', 'a2_coil_overcharge',
+    'a2_mummy_syllabus', 'a2_mummy_tape', 'a2_monitor_pass', 'a2_monitor_charge'];
   const STATUSES = ['a2_stoneform', 'a2_vendetta'];
   const OBJECTS = ['a2_bone_pile', 'a2_bone_wall', 'a2_chafing_dish', 'a2_coffee_machine'];
   const NORMAL = ['a2_unpaid_internship', 'a2_bottomless_brunch', 'a2_cub_scouts', 'a2_follow_the_lights', 'a2_forbidden_buffet',
@@ -35,7 +36,8 @@
   const LV = 3;
   // initiative modifiers (DESIGN §8: quick pests high, lumbering brutes low, tier defaults otherwise)
   const INIT = { a2_skeleton_intern: 1, a2_zombie_unpaid: -2, a2_brunch_cultist: 0, a2_hollandaise: 1, a2_wisp: 3, a2_owlbear_cub: 2,
-    a2_banshee: 1, a2_gargoyle: -1, a2_pixie_swarm: 4, a2_mama_owlbear: 1, a2_necro_ta: 0, a2_gary: -2, a2_tesla_coil: 2 };
+    a2_banshee: 1, a2_gargoyle: -1, a2_pixie_swarm: 4, a2_mama_owlbear: 1, a2_necro_ta: 0, a2_gary: -2, a2_tesla_coil: 2,
+    a2_tenured_mummy: -2, a2_hall_monitor: 2 };
 
   // ---- helpers ------------------------------------------------------------------------------------
   const QUIET = { objective: { type: 'custom', text: 'Testing' }, encounter: { id: 'a2_test_quiet', checkObjective: function () { return null; } } };
@@ -58,6 +60,8 @@
   /** The unit's turn body (DD.AI.act) right now. */
   function turn(u) { return act(function () { return DD.AI.act(u); }); }
   function pos(u) { return u.x + ',' + u.y; }
+  /** Land the unit's pending wind-ups now, as at the start of its next turn after the heroes' window (tests only). */
+  function land(u) { return act(function () { (u.intents || []).forEach(function (it) { it.window = 0; }); return DD.AI.resolveWindups(u); }); }
   function slotOf(u, id) { return DD.Combat.slotsOf(u).filter(function (s) { return s.id === id; })[0]; }
   function sanity(t, label) { return T.contentHelpers && T.contentHelpers.sanity ? T.contentHelpers.sanity(t, label) : true; }
   function dist(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
@@ -182,10 +186,16 @@
     ENEMIES.forEach(function (id) { const e = DD.getEnemy(id); texts.push({ id: id, s: e.desc }, { id: id + '.passive', s: e.passive ? e.passive.desc : '' }); });
     STATUSES.forEach(function (id) { texts.push({ id: id, s: DD.getStatus(id).desc({ id: id, stacks: 1, turns: 1, source: null, data: {} }) }); });
     OBJECTS.forEach(function (id) { texts.push({ id: id, s: DD.getObject(id).desc }); });
-    const STOMP = ['a2_mama_stomp', 'a2_mama_owlbear', 'a2_mama_owlbear.passive'];
+    // v3.7 (plan §2.1): the wisp's zap and Gary's throw are announced wind-ups too
+    const STOMP = ['a2_mama_stomp', 'a2_mama_owlbear', 'a2_mama_owlbear.passive', 'a2_wisp_zap', 'a2_wisp', 'a2_wisp.passive',
+      'a2_gary_throw', 'a2_gary', 'a2_gary.passive'];
     texts.forEach(function (x) {
       t.ok(!/telegraph|planning|enemy phase|next round's/i.test(x.s), x.id + ' has no telegraph-era wording: ' + x.s);
-      if (STOMP.indexOf(x.id) < 0) t.ok(!/⏳|wind-?up|winds up/i.test(x.s), x.id + ' mentions no wind-up (only Mama\'s Stomp is announced)');
+      if (STOMP.indexOf(x.id) < 0) t.ok(!/⏳|wind-?up|winds up/i.test(x.s), x.id + ' mentions no wind-up (only the Stomp, the zap and the Gary Throw are announced)');
+    });
+    ['a2_wisp_zap', 'a2_gary_throw'].forEach(function (id) {
+      const d = DD.skillDesc(DD.getSkill(id), 1, null);
+      t.ok(/⏳ Wind-up/.test(d) && /next turn/.test(d) && /Stun/.test(d) && DD.AI.windupOnly(DD.getSkill(id)), id + ' says it is a wind-up landing next turn that a stun stops (windupOnly)');
     });
     t.ok(/⏳/.test(DD.skillDesc(DD.getSkill('a2_mama_stomp'), 1, null)) && /next turn/.test(DD.skillDesc(DD.getSkill('a2_mama_stomp'), 1, null)), 'the Stomp says it is a wind-up landing at the start of her next turn');
     // encounters
@@ -463,22 +473,25 @@
     turn(w4);
     t.eq(rec.usedBy('a2_wisp').join(), 'a2_wisp_lure', 'over a pit with Lure ready, its turn is a Lure');
     t.ok(pos(w4) === '3,6' && h4 - m4.hp === Math.ceil(m4.maxHp * 0.25), 'the hero takes the plunge');
-    // not over a pit: it blinks into zap range, preferring to hover over the pit (next turn's Lure is a threat you can see)
-    quiet({ w: 11, h: 11, heroes: [H(2, 7)], enemies: [E(7, 4, 'a2_wisp')], terrain: function (tl) { if (tl.x === 5 && tl.y === 5) tl.t = 'pit'; } });
+    // not over a pit: it blinks into zap range (v3.7: 4), preferring to hover over the pit (next turn's Lure is a threat
+    // you can see), and winds the zap up there (v3.7: a wind-up, the target and the jump's tiles marked)
+    quiet({ w: 11, h: 11, heroes: [H(2, 7)], enemies: [E(7, 4, 'a2_wisp')], terrain: function (tl) { if (tl.x === 4 && tl.y === 5) tl.t = 'pit'; } });
     rec = recorder();
     const w5 = byDef('a2_wisp')[0], m5 = heroOf('test_mage'), h5 = m5.hp;
     turn(w5);
-    t.eq(rec.usedBy('a2_wisp').join(), 'a2_wisp_zap', 'not over a pit: it zaps');
-    t.eq(h5 - m5.hp, 6, 'the zap lands at once (6)');
-    t.eq(pos(w5), '5,5', 'from over the pit, blinking there (it never walks)');
-    t.ok(DD.Grid.dist(w5, m5) <= 6 && DD.Grid.los(w5, m5), 'within zap range and sight');
-    // no pit anywhere: it still blinks into range and zaps
+    t.eq(rec.usedBy('a2_wisp').join(), '', 'not over a pit: nothing goes off at once');
+    t.ok(w5.intents.length === 1 && w5.intents[0].windup && w5.intents[0].skillId === 'a2_wisp_zap' && h5 === m5.hp, 'it winds up a Swamp Gas Zap (⏳), no damage yet');
+    t.eq(pos(w5), '4,5', 'from over the pit, blinking there (it never walks)');
+    t.ok(DD.Grid.dist(w5, m5) <= 4 && DD.Grid.dist(w5, m5) >= 3 && DD.Grid.los(w5, m5), 'within zap range (4) and sight, 3+ tiles off');
+    const wz = DD.AI.windups().filter(function (x) { return x.unit === w5; })[0];
+    t.ok(wz && wz.tiles.some(function (p) { return p.x === 2 && p.y === 7; }) && wz.dmg === 6, 'the mage\'s tile glows with a 6');
+    // no pit anywhere: it still blinks into range and winds up
     quiet({ w: 11, h: 11, heroes: [H(1, 9)], enemies: [E(9, 1, 'a2_wisp')] });
     rec = recorder();
     const w6 = byDef('a2_wisp')[0], h6 = heroOf('test_mage').hp;
     turn(w6);
-    t.ok(rec.usedBy('a2_wisp').join() === 'a2_wisp_zap' ? heroOf('test_mage').hp < h6 : DD.Grid.dist(w6, heroOf('test_mage')) < 16, 'far away: it blinks closer (and zaps if it can)');
-    t.eq(w6.intents.length, 0, 'nothing telegraphed');
+    t.ok(heroOf('test_mage').hp === h6 && DD.Grid.dist(w6, heroOf('test_mage')) < 16, 'far away: it blinks closer (nothing lands this turn)');
+    t.ok(w6.intents.length <= 1 && rec.usedBy('a2_wisp').length === 0, 'at most a wind-up, nothing at once');
     sanity(t, 'wisp');
   });
 
@@ -541,20 +554,31 @@
     t.ok(pos(b) === '5,4' && b.intents.length === 0, 'from where she floats, at once (nothing pending)');
     t.ok(hp[0] - hs[0].hp === 6 && hp[1] - hs[1].hp === 6 && has(hs[0], 'stun') && has(hs[1], 'stun'), 'both heroes in the cone take 6 and are Stunned');
     t.ok(hp[2] === hs[2].hp && !has(hs[2], 'stun'), 'the far hero is fine');
-    // nobody in her cone: she floats up to 2 tiles from a hero (her voice is ready) and leaves a One-Star Review
+    // nobody in her cone, a hero 4 tiles off: a One-Star Review from where she floats (v3.7: r4, move or shoot)
+    quiet({ w: 11, h: 11, heroes: [H(3, 5)], enemies: [E(7, 5, 'a2_banshee')] });
+    rec = recorder();
+    const b1 = byDef('a2_banshee')[0], m1 = heroOf('test_mage'), hp1 = m1.hp;
+    turn(b1);
+    t.eq(rec.usedBy('a2_banshee').join(), 'a2_banshee_review', 'out of her cone, 4 tiles off: a One-Star Review');
+    t.ok(hp1 - m1.hp === 7 && has(m1, 'weak') && pos(b1) === '7,5', '7 damage and Weak, without moving');
+    // 6 tiles off: she floats up to 2 tiles from the hero (her voice is ready) and reviews nobody that turn
     quiet({ w: 11, h: 11, heroes: [H(1, 5)], enemies: [E(7, 5, 'a2_banshee')] });
     rec = recorder();
     const b2 = byDef('a2_banshee')[0], m2 = heroOf('test_mage'), hp2 = m2.hp;
     turn(b2);
-    t.eq(rec.usedBy('a2_banshee').join(), 'a2_banshee_review', 'out of her cone: a One-Star Review');
-    t.ok(hp2 - m2.hp === 7 && has(m2, 'weak'), '7 damage and Weak');
+    t.ok(rec.usedBy('a2_banshee').length === 0 && hp2 === m2.hp, 'out of her reach: no review after a float (move or shoot)');
     t.eq(dist(b2, m2), 2, 'she ends 2 tiles away: next turn\'s scream is a threat you can read (and step away from)');
     // her voice on cooldown: she keeps 3 tiles away
     rec.clear();
     act(function () { DD.Act.teleport(m2, 1, 9); });
     slotOf(b2, 'a2_banshee_scream').cd = 3;
     turn(b2);
-    t.ok(rec.usedBy('a2_banshee').join() === 'a2_banshee_review' && dist(b2, m2) === 3, 'scream cooling down: she reviews from 3 tiles');
+    t.ok(rec.usedBy('a2_banshee').length === 0 && dist(b2, m2) === 3, 'scream cooling down: she floats to 3 tiles (no review after it)');
+    rec.clear();
+    slotOf(b2, 'a2_banshee_scream').cd = 3;
+    const hp2b = m2.hp;
+    turn(b2);
+    t.ok(rec.usedBy('a2_banshee').join() === 'a2_banshee_review' && hp2b - m2.hp === 7 && dist(b2, m2) === 3, '... and reviews from there on her next turn');
     // Silenced: no scream (it is a spell), she reviews instead; Stunned: she loses the turn
     quiet({ w: 10, h: 10, heroes: [H(3, 4)], enemies: [E(5, 4, 'a2_banshee')] });
     rec = recorder();
@@ -643,14 +667,20 @@
     t.ok(DD.Combat.useSkill(m, fb, p.x, p.y), 'then fireballs it');
     t.eq(hp - p.hp, 6, 'area damage hits in full (5 + 1 passive)');
     t.eq(prev2.perUnit[p.id] && prev2.perUnit[p.id].dmg, 6, 'preview agrees');
-    // its turn: glitter from range at once; a Dazzled hero has 1 less range on its next turn
-    quiet({ w: 10, h: 10, heroes: [H(2, 4), H(2, 5, 'test_rogue')], enemies: [E(7, 4, 'a2_pixie_swarm')] });
-    const rec = recorder();
+    // its turn: glitter from where it hovers (v3.7: r4 in line of sight, move or shoot); a Dazzled hero has 1 less range
+    quiet({ w: 10, h: 10, heroes: [H(2, 4), H(2, 5, 'test_rogue')], enemies: [E(6, 4, 'a2_pixie_swarm')] });
+    let rec = recorder();
     const px = byDef('a2_pixie_swarm')[0], m2 = heroOf('test_mage'), r0 = DD.Targeting.range(m2, DD.getSkill(m2.basic.id), 1)[1];
     turn(px);
     t.eq(rec.usedBy('a2_pixie_swarm').join(), 'a2_pixie_glitter', 'on its turn: a Fairy Dust-Up');
-    t.ok(has(m2, 'dazzled') && has(heroOf('test_rogue'), 'dazzled') && dist(px, m2) >= 2, 'both heroes glittered, from 2+ tiles away');
+    t.ok(has(m2, 'dazzled') && has(heroOf('test_rogue'), 'dazzled') && pos(px) === '6,4', 'both heroes glittered, from where it hovers (4 tiles)');
     t.eq(DD.Targeting.range(m2, DD.getSkill(m2.basic.id), 1)[1], r0 - 1, 'a Dazzled hero has 1 less range');
+    // 5 tiles off: no glitter after a flight (it flies in, and bites only if it gets next to someone)
+    quiet({ w: 10, h: 10, heroes: [H(2, 4), H(2, 5, 'test_rogue')], enemies: [E(7, 4, 'a2_pixie_swarm')] });
+    rec = recorder();
+    const px2 = byDef('a2_pixie_swarm')[0];
+    turn(px2);
+    t.ok(rec.usedBy('a2_pixie_swarm').indexOf('a2_pixie_glitter') < 0 && !has(heroOf('test_mage'), 'dazzled'), 'out of reach: no Fairy Dust-Up after it moves (' + rec.usedBy('a2_pixie_swarm').join() + ')');
     t.ok(DD.Act2.singleTarget(DD.getSkill('test_bolt')) && !DD.Act2.singleTarget(DD.getSkill('test_fireball')), 'singleTarget helper');
   });
 
@@ -780,15 +810,23 @@
     turn(byDef('a2_necro_ta')[0]);
     t.eq(rec.usedBy('a2_necro_ta').join(), 'a2_ta_detention', 'a hero 2 tiles away: Detention, and only that');
     t.ok(DD.Combat.heroes().every(function (h, i) { return h.hp === hps[i]; }), 'Detention deals no damage');
-    // ... else the Red Pen
-    quiet({ w: 11, h: 11, heroes: [H(5, 8), H(2, 9, 'test_cleric')], enemies: [E(5, 2, 'a2_necro_ta'), E(9, 1, 'a2_skeleton_intern'), E(9, 2, 'a2_skeleton_intern')] });
+    // ... else the Red Pen, from where he stands (v3.7: r5, move or shoot)
+    quiet({ w: 11, h: 11, heroes: [H(5, 7), H(2, 9, 'test_cleric')], enemies: [E(5, 2, 'a2_necro_ta'), E(9, 1, 'a2_skeleton_intern'), E(9, 2, 'a2_skeleton_intern')] });
     rec = recorder();
     hps = DD.Combat.heroes().map(function (h) { return h.hp; });
     const ta5 = byDef('a2_necro_ta')[0];
     turn(ta5);
     const graded = DD.Combat.heroes().filter(function (h, i) { return hps[i] - h.hp === 11 && has(h, 'vulnerable'); });
     t.eq(rec.usedBy('a2_necro_ta').join(), 'a2_ta_redpen', 'interns standing, nobody close: the Red Pen');
-    t.ok(graded.length === 1 && dist(ta5, graded[0]) >= 2 && dist(ta5, graded[0]) <= 6, 'one hero graded (11 + Vulnerable) from 2-6 tiles away');
+    t.ok(graded.length === 1 && dist(ta5, graded[0]) === 5 && pos(ta5) === '5,2', 'one hero graded (11 + Vulnerable) 5 tiles away, without moving');
+    // nobody within 5: he walks closer (keeping 3 tiles away) and grades nobody that turn
+    quiet({ w: 11, h: 11, heroes: [H(5, 9), H(1, 10, 'test_cleric')], enemies: [E(5, 2, 'a2_necro_ta'), E(9, 1, 'a2_skeleton_intern'), E(9, 2, 'a2_skeleton_intern')] });
+    rec = recorder();
+    hps = DD.Combat.heroes().map(function (h) { return h.hp; });
+    const ta6 = byDef('a2_necro_ta')[0];
+    turn(ta6);
+    t.ok(rec.usedBy('a2_necro_ta').length === 0 && DD.Combat.heroes().every(function (h, i) { return h.hp === hps[i]; }), 'nobody within 5: no Red Pen after a walk');
+    t.ok(ta6.y > 2, 'he walks closer instead (' + pos(ta6) + ')');
     sanity(t, 'ta');
   });
 
@@ -824,12 +862,17 @@
     const g4 = byDef('a2_gary')[0];
     turn(g4);
     t.eq(rec.usedBy('a2_gary').join(), 'a2_gary_clobber', 'a hero next to him: Clobber');
+    // v3.7: from afar, the throw is a wind-up from where he stands (the landing tiles glow); it lands at his next turn start
     quiet({ w: 10, h: 10, heroes: [H(8, 5)], enemies: [E(2, 5, 'a2_gary'), E(1, 5, 'a2_zombie_unpaid')] });
     rec = recorder();
     const g5 = byDef('a2_gary')[0], z5 = byDef('a2_zombie_unpaid')[0], m5 = heroOf('test_mage'), h5 = m5.hp;
     turn(g5);
-    t.eq(rec.usedBy('a2_gary').join(), 'a2_gary_throw', 'a hero 6 tiles away: Gary Throw');
-    t.ok(h5 - m5.hp === 11 && dist(z5, m5) <= 1, 'the coworker flies (11) and lands next to the hero');
+    t.ok(rec.usedBy('a2_gary').length === 0 && h5 === m5.hp && pos(g5) === '2,5', 'a hero 6 tiles away: nothing at once, and no walk');
+    t.ok(g5.intents.length === 1 && g5.intents[0].skillId === 'a2_gary_throw' && g5.intents[0].windup, 'he winds up a Gary Throw (⏳)');
+    const gw = DD.AI.windups().filter(function (x) { return x.unit === g5; })[0];
+    t.ok(gw && gw.dmg === 11 && gw.tiles.some(function (p) { return p.x === 8 && p.y === 5; }) && gw.tiles.length >= 4, 'the hero\'s tile and the ones next to it glow with an 11');
+    land(g5);
+    t.ok(h5 - m5.hp === 11 && dist(z5, m5) <= 1, 'it lands (the hero stayed): the coworker flies (11) and lands next to the hero');
     quiet({ w: 10, h: 10, heroes: [H(6, 5), H(5, 8, 'test_cleric')], enemies: [E(5, 5, 'a2_gary'), E(4, 5, 'a2_zombie_unpaid')] });
     rec = recorder();
     const g6 = byDef('a2_gary')[0];
@@ -899,7 +942,12 @@
       { id: 'a2_gargoyle', cfg: { heroes: [H(5, 4)], enemies: [E(1, 4, 'a2_gargoyle')] }, skill: 'a2_gargoyle_dive', also: 'a2_gargoyle_stone',
         check: function (e, h, d) { return d === 8 && has(e, 'a2_stoneform'); }, what: 'dives (8), then turns to stone' },
       { id: 'a2_pixie_swarm', cfg: { heroes: [H(2, 4)], enemies: [E(6, 4, 'a2_pixie_swarm')] }, skill: 'a2_pixie_glitter',
-        check: function (e, h, d) { return d === 5 && has(h, 'dazzled'); }, what: 'throws a Fairy Dust-Up (5 + Dazzle)' },
+        check: function (e, h, d) { return d === 5 && has(h, 'dazzled') && pos(e) === '6,4'; }, what: 'throws a Fairy Dust-Up (5 + Dazzle) from where it hovers' },
+      // v3.7 (plan §2.1): the two new kinds
+      { id: 'a2_tenured_mummy', cfg: { heroes: [H(5, 4)], enemies: [E(3, 4, 'a2_tenured_mummy')] }, skill: 'a2_mummy_tape',
+        check: function (e, h, d) { return d === 3 && has(h, 'root'); }, what: 'ties the hero 2 tiles away up in committee (3 + Root)' },
+      { id: 'a2_hall_monitor', cfg: { heroes: [H(5, 4)], enemies: [E(2, 4, 'a2_hall_monitor')] }, skill: 'a2_monitor_charge',
+        check: function (e, h, d) { return d === 8 && has(h, 'slow') && dist(e, h) === 1; }, what: 'charges down its line (8) and knocks the hero down (Slowed)' },
       { id: 'a2_mama_owlbear', cfg: { heroes: [H(4, 5, 'test_mage', { hp: 60 }), H(5, 4, 'test_cleric')], enemies: [E(4, 4, 'a2_mama_owlbear')] }, skill: null,
         check: function (e) { return e.intents.length === 1 && e.intents[0].windup && e.intents[0].skillId === 'a2_mama_stomp'; }, what: 'mauls or pounces, then winds up the Stomp' },
       { id: 'a2_necro_ta', cfg: { w: 11, h: 11, heroes: [H(5, 8)], enemies: [E(5, 2, 'a2_necro_ta')] }, skill: 'a2_ta_raise',
@@ -933,7 +981,7 @@
   // their distance (a melee hero next to them pins them), only the wisp and the gargoyle dive the weakest hero
   const STYLE = { a2_skeleton_intern: 'melee', a2_zombie_unpaid: 'melee', a2_hollandaise: 'melee', a2_owlbear_cub: 'melee', a2_mama_owlbear: 'melee',
     a2_gary: 'melee', a2_brunch_cultist: 'support', a2_banshee: 'ranged', a2_pixie_swarm: 'ranged', a2_tesla_coil: 'ranged', a2_necro_ta: 'summoner',
-    a2_wisp: 'skirmisher', a2_gargoyle: 'assassin' };
+    a2_wisp: 'skirmisher', a2_gargoyle: 'assassin', a2_tenured_mummy: 'melee', a2_hall_monitor: 'melee' };
   // what the inspect panel's passive line says about it
   const SAYS = { melee: /sticks to that one/, support: /stays near its friends, out of melee/, ranged: /keeps (its|her) distance|Never moves/,
     summoner: /keeping his distance/, skirmisher: /^Sneaky: .*weakest/, assassin: /^Sneaky: .*weakest/ };
@@ -985,8 +1033,11 @@
     const off = DD.Events.on('opportunity:attack', function () { aoo++; });
     const hp3 = [wk.hp, wm.hp, wc.hp];
     try { turn(w); } finally { off(); }
-    t.eq(rec.usedBy('a2_wisp').join(), 'a2_wisp_zap', 'the wisp zaps');
-    t.ok(hp3[1] - wm.hp === 6 && wk.hp === hp3[0] && wc.hp === hp3[2], 'the wounded mage (6), not the healthy knight next to it');
+    t.ok(w.intents.length === 1 && w.intents[0].skillId === 'a2_wisp_zap', 'the wisp winds up a zap (v3.7)');
+    const wt = DD.AI.intentTiles(w, w.intents[0]);
+    t.ok(wt.length && wt[0].x === wm.x && wt[0].y === wm.y && !wt.some(function (p) { return p.x === wk.x && p.y === wk.y; }), 'on the wounded mage\'s tile, not the healthy knight next to it');
+    land(w);
+    t.ok(hp3[1] - wm.hp === 6 && wk.hp === hp3[0] && wc.hp === hp3[2], 'it lands on the mage (6), nobody else');
     t.ok(aoo === 0 && wk.oppRound !== DD.Combat.state.round, 'it blinked away from the knight without an attack of opportunity');
     t.ok(DD.Combat.heroes().every(function (h) { return dist(w, h) >= 3; }), 'and hovers 3+ tiles from every hero (' + pos(w) + ')');
     // ranged: a melee hero next to the banshee pins her (floating off would provoke), until his reaction is spent
@@ -1002,7 +1053,7 @@
     let bc = bansheeCase(false);
     t.ok(bc.rec.usedBy('a2_banshee').join() === 'a2_banshee_review' && pos(bc.b) === '5,4' && has(bc.k, 'weak'), 'pinned by the knight, the banshee stays put and reviews him');
     bc = bansheeCase(true);
-    t.ok(bc.rec.usedBy('a2_banshee').join() === 'a2_banshee_review' && DD.Combat.heroes().every(function (h) { return dist(bc.b, h) >= 2; }), 'unpinned, she floats off to keep her distance, then reviews');
+    t.ok(bc.rec.usedBy('a2_banshee').join() === 'a2_banshee_review' && pos(bc.b) === '5,4' && has(bc.k, 'weak'), 'unpinned, she still reviews the knight from where she floats (v3.7: a float would cost the review)');
     // the TA with nothing to cast stays pinned too (walks price attacks of opportunity: closeIn)
     function taCase(spent) {
       quiet({ w: 10, h: 10, heroes: [H(3, 4, 'test_knight')], enemies: [E(4, 4, 'a2_necro_ta')] });
@@ -1036,7 +1087,8 @@
     // each enemy's attack of opportunity is its first ready melee skill (its basic attack); ranged ones make none
     const AOO = { a2_skeleton_intern: 'a2_intern_papercut', a2_zombie_unpaid: 'a2_zombie_overtime', a2_hollandaise: 'a2_hollandaise_slap',
       a2_owlbear_cub: 'a2_cub_nibble', a2_pixie_swarm: 'a2_pixie_bite', a2_mama_owlbear: 'a2_mama_maul', a2_gary: 'a2_gary_clobber',
-      a2_brunch_cultist: null, a2_wisp: null, a2_banshee: null, a2_gargoyle: null, a2_necro_ta: null, a2_tesla_coil: null };
+      a2_brunch_cultist: null, a2_wisp: null, a2_banshee: null, a2_gargoyle: null, a2_necro_ta: null, a2_tesla_coil: null,
+      a2_tenured_mummy: 'a2_mummy_syllabus', a2_hall_monitor: 'a2_monitor_pass' };
     t.eq(Object.keys(AOO).sort().join(), ENEMIES.slice().sort().join(), 'a case for every act 2 enemy');
     ENEMIES.forEach(function (id) {
       quiet({ heroes: [H(1, 1)], enemies: [E(6, 6, id)] });
@@ -1119,7 +1171,8 @@
     byDef('a2_gary')[0].mov = 0;
     m = heroOf('test_mage'); z = byDef('a2_zombie_unpaid')[0]; hm = m.hp;
     turn(byDef('a2_gary')[0]);
-    t.ok(hm - m.hp === 11 && z.hp === z.maxHp, 'Gary throws (11) at the mage the zombie is fighting, sparing the zombie (he used to stand there doing nothing)');
+    land(byDef('a2_gary')[0]);
+    t.ok(hm - m.hp === 11 && z.hp === z.maxHp, 'Gary throws (11, a wind-up since v3.7) at the mage the zombie is fighting, sparing the zombie (he used to stand there doing nothing)');
     // pixies glitter a hero a zombie is fighting
     quiet({ heroes: [H(4, 4), H(8, 8, 'test_cleric')], enemies: [E(1, 4, 'a2_pixie_swarm'), E(4, 5, 'a2_zombie_unpaid')] });
     byDef('a2_pixie_swarm')[0].mov = 0;
@@ -1769,6 +1822,263 @@
       DD.AutoPlay.takeTurn();
       t.ok(!tl.obj, who + ' (rooted, 3 tiles off) shoots the pile to bits on its own turn');
     });
+    t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+
+  // ---- v3.7 "Fair Fights" (B1 `v37:enemies-12`, plan §2.0, §2.1): move or shoot, wind-ups, the new kinds, rosters ----
+  /**
+   * Run `id`'s real planner after a walk this turn: a wrapper walks it from `from` to `to`, pins it there (mov 0, so the
+   * planner can't walk on into melee) and calls the def's own ai. Control: the same tile, no walk. Returns
+   * { walked: [skills used], still: [skills used] }.
+   */
+  function afterWalk(cfg, id, from, to, setup) {
+    const def = DD.getEnemy(id), real = def.ai;
+    const run = function (walk) {
+      quiet(Object.assign({ w: 11, h: 9 }, cfg, { enemies: [E(walk ? from.x : to.x, walk ? from.y : to.y, id)].concat(cfg.more || []) }));
+      const u = byDef(id)[0];
+      if (setup) setup(u);
+      const rec = recorder();
+      def.ai = function (unit, api) {
+        if (walk) api.moveTo(unit, to.x, to.y);
+        unit.mov = 0;
+        return real(unit, api);
+      };
+      try { turn(u); } finally { def.ai = real; }
+      return { used: rec.usedBy(id), at: pos(u) };
+    };
+    return { walked: run(true), still: run(false) };
+  }
+
+  T.suite('enemies_act2: v3.7 move or shoot — no fromStand attack after a walk, whichever planner (defaultThen, bansheePlan, taPlan, monitorPlan)', function (t) {
+    const n0 = DD.problems.length;
+    const CASES = [
+      { id: 'a2_skeleton_intern', skill: 'a2_intern_coffee', from: { x: 1, y: 4 }, to: { x: 3, y: 4 }, cfg: { heroes: [H(6, 4)] }, planner: 'defaultThen (BRUTE)' },
+      { id: 'a2_brunch_cultist', skill: 'a2_cultist_latte', from: { x: 1, y: 4 }, to: { x: 3, y: 4 }, cfg: { heroes: [H(7, 4)] }, planner: 'defaultThen (SUPPORT)',
+        setup: function (u) { slotOf(u, 'a2_cultist_summon').cd = 5; } },
+      { id: 'a2_pixie_swarm', skill: 'a2_pixie_glitter', from: { x: 1, y: 4 }, to: { x: 3, y: 4 }, cfg: { heroes: [H(7, 4)] }, planner: 'defaultThen (PIXIE)' },
+      { id: 'a2_banshee', skill: 'a2_banshee_review', from: { x: 1, y: 4 }, to: { x: 3, y: 4 }, cfg: { heroes: [H(7, 4)] }, planner: 'bansheePlan' },
+      { id: 'a2_necro_ta', skill: 'a2_ta_redpen', from: { x: 1, y: 4 }, to: { x: 3, y: 4 }, cfg: { heroes: [H(8, 4)] }, planner: 'taPlan',
+        setup: function (u) { slotOf(u, 'a2_ta_raise').cd = 5; slotOf(u, 'a2_ta_detention').cd = 5; } },
+      { id: 'a2_hall_monitor', skill: 'a2_monitor_charge', from: { x: 1, y: 4 }, to: { x: 3, y: 4 }, cfg: { heroes: [H(6, 4)] }, planner: 'monitorPlan' },
+    ];
+    CASES.forEach(function (c) {
+      t.ok(DD.AI.fromStand(DD.getSkill(c.skill)), c.skill + ' is flagged fromStand');
+      const r = afterWalk(c.cfg, c.id, c.from, c.to, c.setup);
+      t.ok(r.still.used.indexOf(c.skill) >= 0, c.id + ' (' + c.planner + '): standing on ' + c.to.x + ',' + c.to.y + ' it uses ' + c.skill + ' (' + r.still.used.join() + ')');
+      t.ok(r.walked.at === c.to.x + ',' + c.to.y && r.walked.used.indexOf(c.skill) < 0, c.id + ' (' + c.planner + '): walked there this turn, ' + c.skill + ' does not fire (' + r.walked.used.join() + ')');
+    });
+    // the HUD's threat shading and AutoPlay's danger model read a fromStand shot from the unit's own tile only
+    quiet({ w: 11, h: 9, heroes: [H(1, 4)], enemies: [E(7, 4, 'a2_banshee')] });
+    const b = byDef('a2_banshee')[0];
+    slotOf(b, 'a2_banshee_scream').cd = 3;
+    const r = DD.AI.reachOf(b);
+    t.ok(r.tiles.has('3,4') && !r.tiles.has('2,4') && !r.tiles.has('1,4'), 'the banshee\'s review shades 4 tiles from where she floats, her float not added');
+    t.eq(DD.AutoPlay.incomingAt(heroOf('test_mage'), 1, 4).dmg, 0, 'AutoPlay: 6 tiles off she can\'t review the mage next turn');
+    t.ok(DD.AutoPlay.incomingAt(heroOf('test_mage'), 3, 4).dmg > 0, 'AutoPlay: 4 tiles off she can');
+    t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+
+  T.suite('enemies_act2: v3.7 wind-ups — the wisp\'s zap and Gary\'s throw mark their tiles a turn ahead, land at the start of the owner\'s next turn, a stun cancels them', function (t) {
+    const n0 = DD.problems.length;
+    // the real turn flow: the wisp winds up, the heroes get their turn, it lands at the start of the wisp's next turn
+    live({ w: 11, h: 11, heroes: [H(2, 7), H(2, 8, 'test_cleric')], enemies: [E(6, 4, 'a2_wisp')] });
+    let rec = recorder();
+    const w = byDef('a2_wisp')[0], mage = heroOf('test_mage'), cler = heroOf('test_cleric');
+    mage.maxHp = mage.hp = cler.maxHp = cler.hp = 99;
+    DD.Combat.endRound();
+    t.ok(w.intents.length === 1 && w.intents[0].windup && w.intents[0].skillId === 'a2_wisp_zap' && w.intents[0].turnsLeft === 1, 'its turn: a Swamp Gas Zap wound up (⏳)');
+    const wu = DD.AI.windups().filter(function (x) { return x.unit === w; })[0];
+    const marked = wu ? wu.tiles.map(key).sort() : [];
+    t.ok(wu && wu.dmg === 6 && marked.length === 2, 'two tiles glow with a 6: the target and the jump (' + marked.join(' ') + ')');
+    t.ok(marked.indexOf('2,7') >= 0 && marked.indexOf('2,8') >= 0, 'the mage and the cleric next to her are marked');
+    t.ok(rec.dealt('a2_wisp_zap') === 0, 'nothing lands on the turn it is announced');
+    t.ok(/start of Will-o'-the-Wisp's next turn/.test(DD.AI.describe(w, w.intents[0]).text), 'it says when it lands');
+    // the cleric steps off; the mage stays: only the mage's tile is hit when it lands
+    act(function () { DD.Act.teleport(cler, 6, 9); });
+    rec.clear();
+    DD.Combat.endRound();
+    t.eq(rec.dealt('a2_wisp_zap', mage), 6, 'it lands on the marked tile the mage stayed on (6)');
+    t.eq(rec.dealt('a2_wisp_zap', cler), 0, 'the cleric stepped off the glow: nothing');
+    // a stun cancels it
+    live({ w: 11, h: 11, heroes: [H(2, 7), H(2, 8, 'test_cleric')], enemies: [E(6, 4, 'a2_wisp')] });
+    rec = recorder();
+    const w2 = byDef('a2_wisp')[0];
+    DD.Combat.heroes().forEach(function (h) { h.maxHp = h.hp = 99; });
+    DD.Combat.endRound();
+    t.eq(w2.intents.length, 1, 'wound up');
+    act(function () { DD.Act.addStatus(w2, 'stun', { turns: 1 }, heroOf('test_mage')); });
+    t.eq(w2.intents.length, 0, 'a Stun cancels the zap at once');
+    rec.clear();
+    DD.Combat.endRound();
+    t.eq(rec.dealt('a2_wisp_zap'), 0, 'and nothing lands');
+    // Gary: from where he stands, the throw is wound up at a hero 2-6 tiles away; the hero steps off and it whiffs
+    quiet({ w: 10, h: 10, heroes: [H(7, 5)], enemies: [E(2, 5, 'a2_gary'), E(1, 5, 'a2_zombie_unpaid')] });
+    rec = recorder();
+    const g = byDef('a2_gary')[0], m = heroOf('test_mage');
+    turn(g);
+    t.ok(g.intents.length === 1 && g.intents[0].skillId === 'a2_gary_throw' && pos(g) === '2,5', 'Gary winds up a throw from where he stands');
+    const gt = DD.AI.intentTiles(g, g.intents[0]).map(key);
+    t.ok(gt.indexOf('7,5') >= 0 && gt.indexOf('6,5') >= 0 && gt.indexOf('7,4') >= 0, 'the hero\'s tile and the tiles next to it are marked');
+    const hm = m.hp;
+    act(function () { DD.Act.teleport(m, 7, 8); });
+    land(g);
+    t.ok(m.hp === hm && rec.dealt('a2_gary_throw') === 0, 'the hero stepped off the marks: the throw lands on nobody');
+    // Gary who has to walk to Clobber does not also wind up a throw that turn
+    quiet({ w: 10, h: 10, heroes: [H(5, 5)], enemies: [E(2, 5, 'a2_gary'), E(1, 5, 'a2_zombie_unpaid')] });
+    rec = recorder();
+    const g2 = byDef('a2_gary')[0];
+    turn(g2);
+    t.ok(rec.usedBy('a2_gary').join() === 'a2_gary_clobber' && g2.intents.length === 0, 'a hero 3 tiles away: he walks up and Clobbers, no throw wound up after the walk');
+    // windupOnly: neither is an instant strike in the reach shading or AutoPlay's danger model; Mama's Stomp neither (v3.7)
+    ['a2_wisp_zap', 'a2_gary_throw', 'a2_mama_stomp'].forEach(function (id) { t.ok(DD.AI.windupOnly(DD.getSkill(id)), id + ' is windupOnly'); });
+    quiet({ w: 11, h: 9, heroes: [H(2, 4)], enemies: [E(6, 4, 'a2_wisp')] });
+    const wr = DD.AI.reachOf(byDef('a2_wisp')[0]);
+    t.ok(!wr.units.has(heroOf('test_mage').id), 'the wisp shades no instant zap (only Lure, which deals no damage): its wind-up marks show it');
+    t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+
+  T.suite('enemies_act2: v3.7 Tenured Mummy — slow, armored, a reach-2 Required Reading, Tied Up in Committee Roots', function (t) {
+    const n0 = DD.problems.length;
+    const def = DD.getEnemy('a2_tenured_mummy');
+    t.ok(def.mov === 2 && def.armor === 2 && def.hp === 30 && def.tier === 'normal', 'slow (move 2), armored (2), 30 HP');
+    t.ok(def.resist.fire === 1.5, 'Tenure: it can\'t be fired, but fire disagrees (+50%)');
+    // the syllabus: both tiles in front, foes only
+    quiet({ heroes: [H(4, 4), H(5, 4, 'test_cleric')], enemies: [E(3, 4, 'a2_tenured_mummy'), E(4, 5, 'a2_zombie_unpaid')] });
+    const mu = byDef('a2_tenured_mummy')[0], a = heroOf('test_mage'), b = heroOf('test_cleric'), z = byDef('a2_zombie_unpaid')[0];
+    const ha = a.hp, hb = b.hp;
+    now(mu, 'a2_mummy_syllabus', { x: 4, y: 4 });
+    t.ok(ha - a.hp === 7 && hb - b.hp === 7, 'Required Reading: 7 to each foe on the 2 tiles in front');
+    // a coworker in the line is spared
+    quiet({ heroes: [H(5, 4)], enemies: [E(3, 4, 'a2_tenured_mummy'), E(4, 4, 'a2_zombie_unpaid')] });
+    const z2 = byDef('a2_zombie_unpaid')[0], m2 = heroOf('test_mage'), h2 = m2.hp;
+    now(byDef('a2_tenured_mummy')[0], 'a2_mummy_syllabus', { x: 4, y: 4 });
+    t.ok(h2 - m2.hp === 7 && z2.hp === z2.maxHp, 'it reaches over a coworker, sparing it');
+    t.eq(z.hp, z.maxHp, '(the first zombie was never in the line)');
+    // the tape: 3 + Root
+    quiet({ heroes: [H(5, 4)], enemies: [E(3, 4, 'a2_tenured_mummy')] });
+    const m3 = heroOf('test_mage'), h3 = m3.hp;
+    now(byDef('a2_tenured_mummy')[0], 'a2_mummy_tape', m3);
+    t.ok(h3 - m3.hp === 3 && has(m3, 'root'), 'Tied Up in Committee: 3 and Rooted');
+    // its turn: tape the hero first (not yet Rooted), slam on the next; it sticks to the hero next to it
+    quiet({ w: 10, h: 10, heroes: [H(4, 4)], enemies: [E(3, 4, 'a2_tenured_mummy')] });
+    let rec = recorder();
+    const mu4 = byDef('a2_tenured_mummy')[0], m4 = heroOf('test_mage');
+    turn(mu4);
+    t.eq(rec.usedBy('a2_tenured_mummy').join(), 'a2_mummy_tape', 'first: Tied Up in Committee on the hero next to it');
+    rec.clear();
+    turn(mu4);
+    t.eq(rec.usedBy('a2_tenured_mummy').join(), 'a2_mummy_syllabus', 'then (already Rooted, tape cooling down): Required Reading');
+    // slow: a hero 5 tiles off is out of its reach this turn (2 to walk + 2 to reach = 4)
+    quiet({ w: 10, h: 10, heroes: [H(6, 4)], enemies: [E(1, 4, 'a2_tenured_mummy')] });
+    rec = recorder();
+    const mu5 = byDef('a2_tenured_mummy')[0], h5 = heroOf('test_mage').hp;
+    turn(mu5);
+    t.ok(rec.usedBy('a2_tenured_mummy').length === 0 && heroOf('test_mage').hp === h5 && pos(mu5) === '3,4', 'a hero 5 tiles away: it shuffles 2 closer, nothing lands');
+    // AoO: the syllabus (a 'dir' line) is its attack of opportunity
+    t.eq((DD.Act.opportunitySlot(mu5) || {}).id, 'a2_mummy_syllabus', 'walking away from it provokes Required Reading');
+    // the threat shading: 2 to walk + 2 to reach
+    const r = DD.AI.reachOf(mu5);
+    t.ok(r.tiles.has('7,4') && !r.tiles.has('8,4'), 'its reach shades 4 tiles out (move 2 + reach 2), not 5');
+    t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+
+  T.suite('enemies_act2: v3.7 Hall Monitor Skeleton — lines up, then No Running in the Halls! from where it stands (8 + Slowed)', function (t) {
+    const n0 = DD.problems.length;
+    const def = DD.getEnemy('a2_hall_monitor'), ch = DD.getSkill('a2_monitor_charge');
+    t.ok(DD.AI.fromStand(ch) && def.tags.indexOf('skeleton') >= 0, 'the charge is fromStand; it is a skeleton (Dave Prime has words for it)');
+    // the charge: down a straight line, stops at the first foe, 8 + Slowed for the hero's next turn
+    quiet({ heroes: [H(5, 4)], enemies: [E(2, 4, 'a2_hall_monitor')] });
+    const hm = byDef('a2_hall_monitor')[0], m = heroOf('test_mage'), hp = m.hp;
+    now(hm, 'a2_monitor_charge', { x: 3, y: 4 });
+    t.ok(hp - m.hp === 8 && has(m, 'slow') && pos(hm) === '4,4', 'it runs 2 tiles and hits the mage (8), knocked down (Slowed)');
+    t.eq(DD.Act.getStatus(m, 'slow').turns, 1, 'Slowed for the hero\'s next turn');
+    // stopped by a coworker in the way
+    quiet({ heroes: [H(5, 4)], enemies: [E(2, 4, 'a2_hall_monitor'), E(3, 4, 'a2_zombie_unpaid')] });
+    const m2 = heroOf('test_mage'), h2 = m2.hp;
+    now(byDef('a2_hall_monitor')[0], 'a2_monitor_charge', { x: 3, y: 4 });
+    t.ok(m2.hp === h2 && pos(byDef('a2_hall_monitor')[0]) === '2,4', 'a coworker in the hall stops it before it starts');
+    // its turn, nobody in line and nobody it can reach to hit: it lines up (2-3 tiles down a clear line from a hero), nothing else
+    quiet({ w: 10, h: 10, heroes: [H(5, 4)], enemies: [E(2, 2, 'a2_hall_monitor')] });
+    let rec = recorder();
+    const hm3 = byDef('a2_hall_monitor')[0], m3 = heroOf('test_mage');
+    m3.maxHp = m3.hp = 99;
+    const h3 = m3.hp;
+    turn(hm3);
+    const lined = (hm3.x === m3.x || hm3.y === m3.y) && dist(hm3, m3) >= 2 && dist(hm3, m3) <= 3;
+    t.ok(rec.usedBy('a2_hall_monitor').length === 0 && m3.hp === h3, 'no attack on the turn it walks');
+    t.ok(lined, 'it lines up 2-3 tiles from the hero in a straight line (' + pos(hm3) + ')');
+    // ... and charges on its next turn if the hero stays on its line
+    rec.clear();
+    turn(hm3);
+    t.ok(rec.usedBy('a2_hall_monitor').join() === 'a2_monitor_charge' && h3 - m3.hp === 8 && has(m3, 'slow'), 'next turn: No Running in the Halls! (8 + Slowed)');
+    // next to a hero with the charge cooling down: Hall Pass, Please (6); it sticks to that one
+    rec.clear();
+    const h4 = m3.hp;
+    turn(hm3);
+    t.ok(rec.usedBy('a2_hall_monitor').join() === 'a2_monitor_pass' && h4 - m3.hp === 6, 'charge cooling down, the hero next to it: Hall Pass, Please (6)');
+    // the threat shading reads the charge from where it stands only (3 tiles), never after its walk
+    quiet({ w: 11, h: 9, heroes: [H(1, 4)], enemies: [E(7, 4, 'a2_hall_monitor')] });
+    const hm5 = byDef('a2_hall_monitor')[0];
+    slotOf(hm5, 'a2_monitor_pass').cd = 9;   // (the hall pass would shade its walk)
+    const r = DD.AI.reachOf(hm5);
+    t.ok(r.tiles.has('4,4') && !r.tiles.has('3,4'), 'its charge shades 3 tiles from where it stands, its walk not added');
+    t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+
+  T.suite('enemies_act2: v3.7 rosters — one shooter became a melee unit in five normal encounters', function (t) {
+    const list = function (id) { return (DD.getEncounter(id).enemies || []).map(function (e) { return e.id + '×' + (e.n === undefined ? 1 : e.n); }).sort().join(' '); };
+    t.eq(list('a2_unpaid_internship'), 'a2_brunch_cultist×1 a2_skeleton_intern×2 a2_zombie_unpaid×3', 'The Unpaid Internship: the banshee became a zombie');
+    t.eq(list('a2_follow_the_lights'), 'a2_skeleton_intern×2 a2_tenured_mummy×1 a2_wisp×1 a2_zombie_unpaid×2', 'Don\'t Follow the Lights: 1 wisp (was 2) and a Tenured Mummy');
+    t.eq(list('a2_graveyard_shift'), 'a2_banshee×1 a2_hall_monitor×1 a2_skeleton_intern×2 a2_zombie_unpaid×2', 'Graveyard Shift: a Hall Monitor Skeleton instead of the wisp');
+    t.eq(list('a2_last_coffee'), 'a2_skeleton_intern×3 a2_tenured_mummy×1 a2_zombie_unpaid×2', 'The Last Coffee: a Tenured Mummy instead of the banshee');
+    t.eq(list('a2_bottomless_brunch'), 'a2_brunch_cultist×2 a2_hollandaise×2 a2_zombie_unpaid×2', 'Bottomless Brunch: a second hollandaise instead of the pixies');
+  });
+
+  // [v37:enemies-12:review] the plan §2.1 numbers as data AND as what the targeting allows (a range one tile further, a
+  // pillar in the way), plus the desc saying each of them, so a later tuning pass can't drift one without the other.
+  T.suite('enemies_act2: v3.7 numbers — ranges, line of sight, move or shoot and wind-ups as the plan\'s table says (data, targeting, descs)', function (t) {
+    const n0 = DD.problems.length;
+    // [user, skill, max range, line of sight needed, fromStand, windupOnly, cooldown]
+    const TABLE = [
+      ['a2_skeleton_intern', 'a2_intern_coffee', 3, true, true, false, 2],
+      ['a2_wisp', 'a2_wisp_zap', 4, true, false, true, 0],
+      ['a2_pixie_swarm', 'a2_pixie_glitter', 4, true, true, false, 1],
+      ['a2_banshee', 'a2_banshee_review', 4, true, true, false, 0],
+      ['a2_brunch_cultist', 'a2_cultist_latte', 4, true, true, false, 0],
+      ['a2_tesla_coil', 'a2_coil_arc', 4, true, false, false, 0],
+      ['a2_necro_ta', 'a2_ta_redpen', 5, true, true, false, 0],
+      ['a2_gary', 'a2_gary_throw', 6, false, false, true, 2],
+    ];
+    /** Can `id` standing on 1,4 target a hero d tiles east of it (a pillar on 2,4 if asked)? */
+    const canHit = function (id, sk, d, pillar) {
+      quiet({ w: 11, h: 9, heroes: [H(1 + d, 4)], enemies: [E(1, 4, id)], objects: pillar ? [{ x: 2, y: 4, id: 'pillar' }] : [] });
+      const u = byDef(id)[0];
+      return DD.Targeting.validTargets(u, slotOf(u, sk)).some(function (p) { return p.x === 1 + d && p.y === 4; });
+    };
+    TABLE.forEach(function (r) {
+      const s = DD.getSkill(r[1]), d = DD.AI.skillDesc(s, 1, null);
+      t.ok(s.target.range[1] === r[2] && (s.target.los !== false) === r[3], r[1] + ': range ' + r[2] + ', line of sight ' + (r[3] ? 'needed' : 'not needed'));
+      t.ok(DD.AI.fromStand(s) === r[4] && DD.AI.windupOnly(s) === r[5] && (s.cooldown || 0) === r[6],
+        r[1] + ': fromStand ' + r[4] + ', windupOnly ' + r[5] + ', cooldown ' + r[6]);
+      t.ok(canHit(r[0], r[1], r[2]) && !canHit(r[0], r[1], r[2] + 1), r[1] + ': a hero ' + r[2] + ' tiles off is a target, ' + (r[2] + 1) + ' tiles off is not');
+      t.eq(canHit(r[0], r[1], 2, true), !r[3], r[1] + ': a pillar in the way ' + (r[3] ? 'blocks it' : 'does not block it'));
+      t.ok(d.indexOf(r[2] + ' tiles') >= 0 && (/line of sight/.test(d) === r[3]), r[1] + ': the desc names the range and ' + (r[3] ? 'line of sight' : 'no line of sight'));
+      if (r[4]) t.ok(/can't move and use it in the same turn/.test(d), r[1] + ': the desc says it never follows a walk');
+      if (r[5]) t.ok(/^⏳ Wind-up/.test(d) && /next turn/.test(d) && /Stun/.test(d), r[1] + ': the desc says it is a wind-up that lands next turn and a Stun stops it');
+    });
+    // Mama's Stomp and the Hall Monitor's charge (no range of their own)
+    t.ok(DD.AI.windupOnly(DD.getSkill('a2_mama_stomp')) && !DD.AI.fromStand(DD.getSkill('a2_mama_stomp')), 'a2_mama_stomp: windupOnly (never an instant 13 in the shading)');
+    t.ok(DD.AI.fromStand(DD.getSkill('a2_monitor_charge')) && DD.skillLevel(DD.getSkill('a2_monitor_charge'), 1).len === 3, 'a2_monitor_charge: fromStand, 3 tiles');
+    // the coil's own turn honours its sight line: a pillar between it and the only hero → it Overcharges instead
+    quiet({ w: 10, heroes: [H(4, 4)], enemies: [E(2, 4, 'a2_tesla_coil'), E(8, 8, 'a2_gary')], objects: [{ x: 3, y: 4, id: 'pillar' }] });
+    let rec = recorder();
+    const m = heroOf('test_mage'), hp = m.hp;
+    turn(byDef('a2_tesla_coil')[0]);
+    t.ok(rec.usedBy('a2_tesla_coil').join() === 'a2_coil_overcharge' && m.hp === hp, 'a Tesla Coil with a pillar between it and the hero Overcharges (' + rec.usedBy('a2_tesla_coil').join() + ')');
+    quiet({ w: 10, heroes: [H(4, 4)], enemies: [E(2, 4, 'a2_tesla_coil'), E(8, 8, 'a2_gary')] });
+    rec = recorder();
+    turn(byDef('a2_tesla_coil')[0]);
+    t.eq(rec.usedBy('a2_tesla_coil').join(), 'a2_coil_arc', 'in the open it arcs into the hero 2 tiles off');
     t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
   });
 })();

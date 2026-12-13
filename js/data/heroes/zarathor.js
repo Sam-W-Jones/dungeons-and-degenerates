@@ -7,7 +7,8 @@
  * set up the party. Starters: Gold-Plated Fireball + Throw Money At It. Gold skills spend real run gold through
  * DD.Act.spendGold (sandbox: state.sandboxGold). Conditional heal (Nov 18, "Loyalty Card (Platinum Pending)"): the
  * common trinket zar_loyalty_card; while he wears it, paying for one of his skills with gold from the purse (payGold,
- * never the Hellcard's HP) heals him 3, once per turn (unit.data.zar.card = state.turn, via 'lift:zarathor').
+ * never the Hellcard's HP) heals him 4 (v3.7 lift, was 3), once per turn (unit.data.zar.card = state.turn, via
+ * 'lift:zarathor').
  * Registers: hero zarathor, 12 skills, 3 statuses, summon zar_statue, 4 items (all ids zar_*).
  */
 (function () {
@@ -26,7 +27,7 @@
   const U = DD.util;
 
   const DRIP_STEP = 50, DRIP_STEP_RING = 30, DRIP_MAX = 3;
-  const CARD = 'zar_loyalty_card', CARD_HEAL = 3;   // Loyalty Card (Nov 18): a gold-paid skill heals him 3, once per turn
+  const CARD = 'zar_loyalty_card', CARD_HEAL = 4;   // Loyalty Card (Nov 18): a gold-paid skill heals him 4 (v3.7 lift, was 3), once per turn
   const GOLD = '#ffd23a', FLAME = '#ff7a1a', PURPLE = '#b46cff';
 
   // ---- helpers ------------------------------------------------------------------------------------

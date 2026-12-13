@@ -471,7 +471,7 @@
       'Everyone takes one turn per round in initiative order (a few bosses take two). Summons act on their owner\'s turn: corgis move with Ellaria.',
       'Unused AP is lost when a turn ends. There is no Guard: spend it or lose it.',
       'Nobody starts a fight with Block. You earn it mid-fight, and it lasts until the start of its owner\'s next turn.',
-      'Monsters act the moment their turn comes up, without warning. Only bosses and a few elites wind up their big moves first.',
+      'Monsters act the moment their turn comes up, without warning. Only bosses and a few others wind up their big moves first.',
       'Hold Alt (or press T) for threat shading: every tile an enemy could hit before this hero\'s next turn.',
       'The initiative tracker shows who acts next. Hover a portrait to light that unit up on the board.',
       'Inspect an enemy to see its move, reach, initiative and abilities. Knowing beats guessing.',
@@ -484,7 +484,7 @@
       'A Taunted enemy must attack its taunter if it can reach it, and walks toward it if it can\'t.',
       'A Charmed enemy fights for your side on its next turn. Point it at its friends.',
       'A Dazzled enemy\'s attack lands 1 tile off in a random direction. A Confused one may turn and hit its friends.',
-      // wind-ups (bosses, and a few elites' signature moves)
+      // wind-ups (bosses, a few elites' signature moves and, v3.7, a few act 2-3 normal enemies' moves)
       'Wind-ups mark their tiles in red with a ⏳ and land at the start of their owner\'s next turn (⏳2: the one after). Get clear!',
       'Stun, Sleep or Freeze whoever is winding up and the wind-up is interrupted on the spot, if it sticks. Bosses can\'t be sheeped.',
       'Wind-ups aimed at the floor stay put. Ones aimed from the monster itself move with it when you shove it.',
@@ -606,7 +606,7 @@
       'Heals aimed at a downed ally still bring them back up. Svammiel calls it cheating. It isn\'t.',
       'A bar takes two goats: one starts it, another finishes it. Shut one up in between and the bar hangs.',
       'Clap back at the Rapping Goats\' mic stand: their verse turns on you. Send your sturdiest hero.',
-      'The goats need to see who they diss. Hay bales and barn posts hide you. Lil\' Kid just yells, though.',
+      'The goats need to see who they diss. Hay bales and barn posts hide you, even from Lil\' Kid.',
       'At half health the Rapping Goats wake whatever is snoring in the hay. It is a bear. It writes poetry.',
     ],
     // run-start lines that join `run_start` once the twist was seen (the lie of "three acts" is the setup until then)

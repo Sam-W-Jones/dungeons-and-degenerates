@@ -113,7 +113,10 @@ naming Zarathor, Syllamin, Marbles, Marwyn, Ellaria, Josiah, Buga, Kiri, Betty, 
   `flight(from, dir, n, mover)` (pure: where a thrown thing comes down), `throwUnit(user, unit, dir, n, dmg)`,
   `throwObject(user, at, dir, n, dmg)`, `objThrowable(obj)`; since Nov 12 `tickHold(holder)` (one of the holder's turn
   ends: Short Fuse calls it; another caller of `grab` whose holder has no Short Fuse must call it at that holder's turn
-  ends), `HOLD_AI` (1.5) and `holdValue(ctx)` (Hold Still's `autoplayValue`, exported for tests).
+  ends), `HOLD_AI` (1.5) and `holdValue(ctx)` (Hold Still's `autoplayValue`, exported for tests). [v3.7] Also
+  `lockValue(ctx)`, `landingValue`, `strongFoe(v)` (an elite that isn't lock-free), `holdsNow(st, v)`, `LOCK_FLAT`,
+  `planThrow` / `planSlam` / `landing`, and (fix pass, Dec 8) `lockFree(v)` (a boss: exempt from the lock) and
+  `locks(st, v)` (held and not lock-free), all pure, for tests and probes.
 - **Throwable objects**: crate, barrel, barrel_explosive, keg, mushroom, coffin, candles, brazier, sla_boulder, plus any
   object def or instance with `throwable: true` (`throwable: false` opts out). The `protect` objective's object never.
 - Statuses `sla_rage` / `sla_grappled` and the `sla_boulder` object are safe for other content to read.
@@ -714,3 +717,251 @@ One behaviour moved with it, and its test with it: at level I the hold heal (now
 squeeze trades the turn-end heal for an equal one plus 3 damage, and AutoPlay rightly prefers Love Tap's 5; at II (and
 in the campaign sims) it still squeezes. "AutoPlay grabs and squeezes" asks for the squeeze from II and, at I, checks
 that Stress Ball I's heal is no more than the hold heal it replaces. Stress Ball's numbers and desc are unchanged.
+
+## v3.7 (Fair Fights, Dec 7; v37:heroes, plan §2.5 W7, rank I)
+### What changed
+- **The lock** (`js/data/heroes/slate.js` 233-305, the Grappled status 609-666): while held, a foe can't move or attack.
+  `shuns` (616) makes it aim nothing at its foes but, for an elite or a boss (`strongFoe` 236), its holder: the
+  targeting rules and every AI planner (`DD.AI.targetsFor`, the planners' foe test, a wind-up tracking someone) skip
+  them, so a held foe waits or uses a skill that neither deals damage nor moves it — never a loop of tries.
+  `modifyOutgoingDamage` (646) nulls any hit it still lands (an elite's on Slate lands in full), `modifyOpportunity`
+  (640) cancels its attacks of opportunity, `modifyOutgoingPush` (654; added after the measure below) stops its pushes
+  and pulls on any of its foes (bump damage is environmental: the damage hook never sees it), `onTurnStart` →
+  `dropWindups` (252) fizzles a wind-up due on a held turn (an elite keeps one that lands on Slate only).
+  `estimateDealt` (660) and `telegraphFlat` (619) give DD.AI.estimate, the threat shading (AI.reachOf / intentDmg) and
+  AutoPlay's danger model the same numbers. [v3.7 review] Only bosses flagged `immovable` can't be lifted (Rat King,
+  Dr. Iris, the Dungeon Master, Zarak, the Gardener's vines): Grimble, Lichtenstein, the Gardener, Kelek, Warduke,
+  Skylla, Zargash, Galbraith, the three hags, Svammiel and his imp, Billy, the Kid, Turnip and Ursa can be lifted, held
+  and thrown, as in v3.6 (the plan's "bosses can't be lifted" is not today's rule). **[lead decision, Dec 8; v37:heroes:fix]
+  Bosses are exempt from the lock** (`lockFree`: boss tier / `isBoss`, or named by the fight's boss objective — a
+  squad's `bossIds` / `bossId`: the League, the Coven, the goats): held as in v3.6 (no walking, dragged along; a
+  teleport like Galbraith's blink still works), its skills, attacks, attacks of opportunity, pushes and wind-ups
+  untouched. Only non-boss foes are locked (`locks(st, v)` = held and not lock-free); `strongFoe` is now elites only.
+- **Hold Still** (790): desc "…it can't move or attack (a boss can still attack; an elite can still hit you) and is
+  dragged along…". `holdValue` (749) adds `lockValue` (731): the damage AutoPlay expects that foe to deal before Slate's
+  next turn (`DD.AutoPlay.threats`), an elite's share on Slate taken off, × (1 + 0.8 × (turns − 1)); quick pass only;
+  0 for a boss.
+- **Free aim** (307-600, 817-887): Personal Space (888) and Air Mail (962) aim at ANY tile in range (Manhattan, over
+  units and low clutter, line of sight) — `freeAim` flag, `target.range` [2, throw range + 1], `canTarget` = `throwPlan`
+  (820, memoised per board). The held foe flies first, else the liftable thing next to him nearest the landing
+  (`liftables` 313, `pickThing`). `landing` (408) / `planThrow` (438): on a foe both take the damage and the thrown one
+  drops on the nearest free tile (`dropNear` 357, DROP_R 3); a barrel / crate takes the hit (barrels go off); a pit or
+  deep water swallows; a hazard is entered; a thrown object shatters. Rock Bottom (1051) slams onto ANY tile next to
+  him (`planSlam` 457; aimed at a foe he can lift: over the shoulder onto the tile behind him, in place if no room).
+  Get Over Here stays a line. The arc flight is FX point to point (`throwUnit` 518, `throwObject` 577). Aim previews
+  (`throwArea` / `slamArea` 839-840) show the landing tile and what happens there (the dry run). Every number is the
+  same or up (ranges 3/3/4, damage 7/9/11, Air Mail 3/4/4, Rock Bottom 10/12/12+Stun).
+- **AutoPlay** (`landingValue` 860, `throwValue` / `slamValue` 878-886, quick pass only; 0 in the exact pass, whose dry
+  run sees the landing): + left HP and 15 + threat for a foe dropped into a pit, the hazard's damage (a kill: 15 +
+  threat), a barrel's blast (`blastGuess` 843: foes hit / killed minus 1.5× allies hit). `js/engine/autoplay.js`
+  block "[v3.7 free aim]" (1183-1225): a `freeAim` def returns no targets when nothing can be thrown (`freeAim(unit)`
+  false), and past 14 valid tiles keeps 12 landings that do something + the 4 plain tiles nearest a unit
+  (ARCHITECTURE §5.7 "Free aim").
+- Tips (loading screen): the lock and free aim, each one line.
+- Tests: `tests/content/hero_slate.js` 2026 (the lock: grunt and elite, estimates, shading, AoO, wind-up, pushes), 2091
+  (every liftable act 1-3 enemy kind held next to Slate and two allies: no damage but an elite's on Slate, no move, no
+  loop), 2131 (free aim: foes, barrels, crates, pits, lava, walls, friends, AutoPlay's pit throw, Rock Bottom); the
+  older Personal Space / Hold Still / holdValue pins updated to the new rules and descs.
+
+### Numbers
+- Planning time (`.tmp/bal-v37/v37-heroes/bench*.txt`, 30 boards, seeds 411900-411929, AutoPlay.takeTurn on Slate):
+  before 392 ms total, mean 13 ms (median 12, max 44); after 454 ms, mean 15 ms (median 14, max 39). The first free-aim
+  draft read 659 ms / 22 ms; the precheck (`freeAim(unit)`), the throw memo, the bounded pick and the lazy
+  `landingValue` brought it back.
+- The lock sweep (2091): 37 liftable act 1-3 kinds; held foes that still used a skill: a1_bugbear_bounce,
+  a1_mimic_chomp, a2_cultist_summon, a2_ta_raise, a3_dk_cleave, a3_kobold_wall, a3_dragon_tail (the elites' on Slate
+  only).
+- Measure (`.tmp/bal-v37/v37-heroes/probe37.sh` + `watch37.js`; 100 runs, seeds 411000-411099, normal, fair=1, Slate and
+  Rasma seated in every party; pages `m37_a.txt` / `m37_b.txt`; read before `modifyOutgoingPush`):
+  - grabs: 1,421 Hold Still uses in 1,311 fights with Slate = **1.08 a fight**; held after the grab 89.6%.
+  - the held foe on its own held turns: minions **0 damage in 467 turns** (moved 0%); elites and bosses 10.5 a turn on
+    Slate, 2.2 on others — of that, 59 HP in 318 turns while still held (bumps from pushes — grim_stamp,
+    a3_dragon_tail, a1_bugbear_bounce — and Svammiel's Floor Collapse falls); the rest after the hold broke mid-turn
+    (Slate downed). Any time (incl. not its turn): held minions only status ticks of earlier Burns / Poisons (42 HP).
+  - matched baseline (same kinds, unheld own turns next to Slate): minions 6.6 / 6.2 a turn (2.4 / 2.3 on others) →
+    held 0; elites 13.7 / 14.5 (7.1 / 7.9 on others) → held 14.1 / 12.0 (3.3 / 1.4 on others).
+  - Personal Space landings (1,356 throws): **foe 709 (52%) · pit / drop 275 (20%) · empty 221 (16%) · crate / object
+    91 (7%) · barrel 34 (2.5%) · hazard 26 (2%)**; thrown: a foe 804, the held foe 286, an object 229, a barrel 37;
+    2.45 tiles a throw. Rock Bottom (91): empty 68, crate 9, foe 8, pit 4, hazard 1, in place 1.
+  - per AP: Hold Still 5.21 dealt + 1.63 kept off the rest of the party (the lock, matched kinds) = **6.85** vs Love
+    Tap **5.70**; Personal Space 4.9, Rock Bottom 7.4.
+  - after `modifyOutgoingPush` (page `m37_a2.txt`, seeds 411000-411049 again, on a tree other lanes were changing): no
+    bump from a held foe; held minions 0 in 277 turns; held elites/bosses 8.5 a turn on Slate, 1.05 on others (23 HP
+    while held: the Gardener's Harvest Festival gourds, a telegraphed boss mechanic); Hold Still 5.70 + 2.02 = 7.72 /
+    AP vs Love Tap 6.33.
+  - win rate with Slate and Rasma seated: 19% (19/100; Slate 1.33× the median hero, 14.3%).
+
+### Deviations
+- Hold Still's desc drops "with Stress Ball" from its squeeze clause ("…(not on a turn you squeeze it)") to stay within
+  the 250-character cap with the lock clause.
+- ~~A held boss's telegraphed arena mechanics still go off~~ (Svammiel's Floor Collapse, the Gardener's Harvest
+  Festival). Superseded by the lead's decision (Dec 8): bosses are exempt from the lock altogether (below).
+- Status ticks (Burn, Poison) a foe applied before the grab keep ticking (status damage, not an attack).
+- [v37:heroes:fix] The plan (2.5) and the user's answer 3 say "the held foe can't move or attack"; the lead's decision
+  (Dec 8, plan §5.8) exempts bosses: a boss (boss tier, or named by the fight's boss objective) is held as in v3.6.
+  The descs say it ("a boss can still attack").
+
+### Requests
+- combat.js owner (optional, perf): `Combat.canUse` → `validTargets` costs ~0.15 ms per free-aim slot per position in
+  AutoPlay's quick pass; a short-circuit on `def.freeAim(unit) === false` before the target scan would take most of the
+  remaining +2 ms a decision.
+- [v37:heroes:fix] ai.js owner (v37:integrate or the engine owner; optional, honesty of the threat display): a held
+  elite's wind-up numbers. `AI.intentDmg` (`js/engine/ai.js` 275) adds the attacker's `telegraphFlat` once for every
+  marked tile, so a held elite's wind-up that also covers a hero who is not Slate shows its full number there, though
+  that hero takes 0 (the lock nulls it), and one due to fizzle shows its number until then. Asking `DD.AI.estimate`
+  per victim (the Grappled `estimateDealt` reads `e.target`) would make it exact. The wind-up tooltip (`ai.js` 1792)
+  could add "or have Slate grab it" for a non-boss foe. Overstated, never understated; bosses are exempt, so it never
+  touches a boss's numbers.
+- [v37:heroes:fix] lead / v37:integrate: `docs/notes/v2-digest.md` 284, 285, 287, 290, 400 quote the old kit wording
+  (With All Due Respect, Personal Space "in a line", Air Mail, Rock Bottom, Hot Zoomies); the lines are generated: rerun
+  the digest with kits=1 (not this grant).
+- [v37:heroes:recheck, Dec 8] v37:bosses-12 (B3: `js/data/bosses/grimble.js`, `lich.js`) or v37:integrate: give
+  Grimble and Lich-tenstein `pronoun: 'he'` in their enemy defs (their own texts, DESIGN §9 and their notes all say
+  he). Neither def sets a pronoun, so `DD.Act.pronouns` falls back to 'it', and the Grappled tooltip on them now reads
+  "A boss: it can still attack, and its wind-ups go off. … while he holds it." (v3.6 said "it" for every held unit;
+  the fix pass's tooltip names the unit's own pronouns, so the gap now shows). One line each; the boss sweep's pin
+  reads `DD.Act.pronouns`, so it follows on its own (its log then says 15 of the 16 he / she, the Gardener "it").
+
+### v3.7 review (v37:heroes:review, Dec 7)
+Probes through the real engine (`.tmp/bal-v37/heroes-review/probe.js`, seeds 411500-411899; shots `ps.png`, `rb.png`,
+`ras.png` there): every liftable act 1-3 kind held with the party next to it and at range (3 seeds each, 184 held
+turns): no damage but an elite's on Slate, no move, no loop; elites' estimates on Slate unchanged, on others 0; free aim
+over an ally and a crate, not past a pillar; barrels / pits / deep water / lava landings; a crate onto a barrel next to
+an ally (preview = reality); Air Mail across him; a held foe that is also Taunted, Charmed, Confused or Dazzled
+(`probe2.js`: 6 kinds × 4 statuses, seeds 411800+): no damage except the Death Knight's (an elite) on Slate, no move, no
+error. Found and fixed:
+- **Rock Bottom's desc** didn't say a held foe is slammed first: holding one foe and aiming at another slams the held one
+  onto it (both take the damage), though the desc read "aim at it: behind you". Now "Slam an adjacent foe (a held one
+  first) beside you (aim at it: behind you, if there's room): it and what it lands on take N damage[; it is Stunned for
+  its next turn]." Pinned word for word, plus the aimed-at cases (holding none; holding the one aimed at).
+- **"an elite can still hit you"** → "an elite or a boss can still hit you" (Hold Still, Grappled, the tip): a held boss
+  is a `strongFoe` and hits Slate (17 boss-tier kinds can be held, above). [Superseded Dec 8: bosses are exempt, below.]
+- New suite "v3.7 the lock — every liftable boss-tier kind" (seeds 411300+, two placements): it hits Slate only, never
+  moves itself, never loops. Skills held boss-tier kinds still used (probe): grim_levy, lich_overdue_notice,
+  gard_plant, lg_missiles, lg_skull, lg_blah, lg_smite, cov_bedtime + cov_terror, cov_pinch, cov_undertow,
+  svam_nat20, rap_gruff, rap_kid_stuff, rap_scratch, rap_block: damage on Slate only (Galbraith aside, below).
+  [Superseded Dec 8: the suite now pins the exemption, below.]
+
+- **AutoPlay's Air Mail** saw only the 4 plain tiles nearest a unit once it had more than 14 landings (the free-aim pick
+  keeps 12 "special" landings, and an ally can only land on plain ones), where the straight throw saw all of its line.
+  The "[v3.7 free aim]" pick is now for throws of foes only; a `kind: 'move'` free-aim slot (Air Mail) keeps the generic
+  nearest 14. Bench (`.tmp/bal-v37/heroes-review/bench.js`, the builder's 30 boards with an ally next to Slate, seeds
+  411900-411929): 530 → 550 ms in all (mean 18 ms both), Air Mail used 1 → 2.
+
+Deviation (review): Rock Bottom's desc cap is 170 (III reads 165), like Hold Still's 250: the free aim, the held-first
+rule and the Stun don't fit 160 exactly.
+
+Still open at the review (outside this grant), as settled by the fix pass below:
+- ~~Galbraith blinks out of the hold~~: he is a boss, so the lead's exemption (below) holds him as in v3.6, where his
+  Mildly Forbidden Teleport already took him out of a hold (a teleport is no walk). The Request to v37:doors is
+  withdrawn; the sweep logs his blink as a v3.6 move, not a failure.
+- A held ELITE's wind-up (bosses are exempt now) that will fizzle, or that lands on Slate and on someone else (who takes
+  0), keeps its full number on the marked tiles (`AI.intentDmg` `ai.js` 275 adds the status `telegraphFlat(st, unit)`,
+  which can't see the tile or the victim), and the wind-up tooltip (`ai.js` 1792) lists stun / sleep / freeze /
+  polymorph as interrupts, not a grab. Overstated, never understated. Request (below) to the ai.js owner.
+- ~~Lead decision~~: made Dec 8 — bosses are exempt (below).
+
+### v3.7 fix (v37:heroes:fix, Dec 8) — the lead's decision: bosses are exempt from the lock
+- `js/data/heroes/slate.js`: `lockFree(v)` (boss tier / `isBoss`, or named by the fight's boss objective: a squad's
+  `bossIds` / `bossId`); `locks(st, v)` = held and not lock-free, used by `shuns`, `modifyOpportunity` (its second
+  clause: the v3.6 one — no swing at the golem walking off with it — stays for everyone), `modifyOutgoingDamage`
+  (it now also marks `d.slaLock`), `modifyOutgoingPush`, `lockedNext` (→ `estimateDealt`, `telegraphFlat`, the grab's
+  fizzle); `dropWindups` returns at once for a boss; `strongFoe` = elite and not lock-free; `lockValue` = 0 for a boss.
+  `DD.Slate` exports `locks` and `lockFree`. The Grappled tooltip names the rule for the unit it is on (`victimOf`):
+  a boss "can't move, and is dragged along when he walks. A boss: it can still attack, and its wind-ups go off."; an
+  elite "can't move or attack (an elite: it can still hit Slate) … (one that lands on Slate goes off)"; anyone else
+  "can't move or attack … A wind-up it would land while held fizzles."; off the board (codex) both clauses. On a
+  unit, its own pronouns (`DD.Act.pronouns`: "A boss: he can still attack, and his wind-ups go off." on Galbraith, she on
+  the hags and Skylla, it on the Gardener; "…while he holds him / her / it.").
+- Descs: Hold Still "…it can't move or attack (a boss can still attack; an elite can still hit you) and is dragged
+  along." (III without Stress Ball: 241 characters, cap 250); the tip "A foe Slate is holding can't move or attack (a
+  boss can still attack; an elite can still hit him), …". DESIGN §5 Slate entry: the exemption.
+- Tests (`tests/content/hero_slate.js`): the lock suite's part 7 — a held boss (the fixture grunt made a boss) is
+  lock-free, its marked wind-up survives the grab and goes off on the knight, it shuns nobody, its estimates on others
+  stand, it still makes attacks of opportunity and shoves (a push into a wall hurts), it can't walk (v3.6 noMove), its
+  turn hit someone other than Slate with no hit nulled, `lockValue` 0 (the same grunt not a boss: > 0); an elite
+  outside a squad fight is locked, and the same elite named by `objective.bossIds` is lock-free; the three tooltips.
+  The boss sweep is now "liftable bosses and act-4 kinds": 17 kinds (16 bosses — squad members get their real
+  `bossIds` objective — and Svammiel's imp, locked), 34 held turns, seeds 411300+: no boss hit nulled by the lock,
+  32 of 32 held boss turns used a skill (on others: Grimble 7, Kelek 4, Warduke 11, Skylla 8, Zargash 8, Granny 10,
+  Billy 10, the Kid 9, Turnip 9, Ursa 11, Svammiel 8 / 12, Galbraith 24 / 14 after his blink), no loop; the imp:
+  locked, no damage, no move; each boss's tooltip in its own pronouns (13 of the 16 he / she). `LOCK_KNOWN` is gone.
+  `watchFoe` records `lock` per hit (`d.slaLock`). Runs: `tools/test.sh "suite=hero_slate&isolate=slate,enemies,bosses,
+  svammiel_lines,valdris"` 35 suites, 2,454 ok; the full `tools/test.sh` PASS: 1,651 suites, 208,020 assertions, 0
+  failures, 0 "Error in" (the first full run had one real-page UI resize flake, `ui: h25 review — the scrolling roster…`,
+  that passed alone and in the second run).
+- Requests withdrawn: v37:doors (Galbraith's blink). Requests standing: the ai.js owner (the wind-up numbers above), the
+  combat.js perf short-circuit, `docs/notes/v2-digest.md` (generated kit lines: rerun with kits=1; not this grant).
+- Re-measure with the exemption (`.tmp/bal-v37/heroes-fix/probe37f.sh` + `watch37f.js`: the builder's watch with the
+  held foes split minion / elite / boss by `lockFree`; 50 runs, seeds 411000-411049 — the builder's `m37_a2` seeds, on a
+  tree lane B has changed since — normal, fair=1, Slate and Rasma seated; page `m37f.txt`):
+  - grabs 990 in 859 fights = **1.15 a fight**; held after the grab 90.6%.
+  - held minions (and normals): **0 damage in 286 own turns**, moved 0% (only earlier Burn / Poison ticks: 29 HP in
+    all, never on their turn); held elites: 2.95 a turn, all on Slate (19 turns); **held bosses: 12.0 a turn (6.1 on
+    Slate, 5.9 on others; moved 8.7%: their own teleports and skill moves, as v3.6 allowed)** against 11.5 (4.4 / 7.2)
+    for unheld bosses next to Slate — a held boss acts as in v3.6, as decided.
+  - per AP: Hold Still 5.66 dealt + 0.70 kept off the rest of the party (matched kinds, 508 held turns) = **6.36 vs
+    Love Tap 6.15** (the builder's 7.72 vs 6.33 counted the bosses' lock: 2.02 → 0.70 kept off). A grab is still worth
+    more than a Love Tap per AP; the margin is thin, a lever for the lift step if Slate needs one.
+  - Personal Space 916 throws: foe 467 (51%) · pit / drop 189 (21%) · empty 160 (17%) · object 57 (6%) · barrel 27
+    (3%) · hazard 16 (2%); Rock Bottom 59 (7.09 dmg / AP).
+  - the page's win rate (30%, 15/50) is not comparable with `m37_a2`'s 46%: the enemies and bosses changed in between.
+
+### v3.7 re-check (v37:heroes:recheck, Dec 8)
+- Each review item checked against the code (the review's state rebuilt from `.tmp/bal-v37/snap/v37-heroes.diff`, then
+  diffed with today's files): Rock Bottom's "(a held one first)" desc and its pins, the 170 cap, the Air Mail
+  `freeAimPick` fix (`autoplay.js` unchanged since the review) and the Rasma object-range Request are all still in;
+  the lead's exemption is in every lock path of Grappled (`shuns`, `modifyOpportunity`'s second clause,
+  `modifyOutgoingDamage`, `modifyOutgoingPush`, `estimateDealt` / `telegraphFlat` through `lockedNext`,
+  `dropWindups`, `lockValue`); nothing outside `slate.js` reads the lock. `lockFree` matches `Combat.bossUnits` /
+  Priscilla's `isBossUnit` (boss tier or `isBoss`, or named by a `type: 'boss'` objective). Galbraith's Request
+  withdrawn rightly: a teleport already slipped a v3.6 hold.
+- Observed, kept: the fix pass also fizzles, AT the grab, a non-boss foe's due wind-up the hold will cover (pinned,
+  part 5b). If the hold then breaks before that foe's turn (Slate stunned by someone else), the wind-up is already
+  gone; the player sees it vanish at once, and the tooltip says a wind-up it would land while held fizzles.
+- Runs (`.tmp/bal-v37/heroes-recheck/`): `suite=hero_slate&isolate=slate,enemies,bosses,svammiel_lines,valdris` 35
+  suites, 2,454 ok; the lock suites verbose: 17 kinds (16 bosses, 1 locked: Svammiel's imp), 34 held turns, every
+  held boss used a skill, no lock-nulled boss hit, Galbraith's blink logged as a v3.6 move; `suite=hero_pebbles,
+  hero_rasma&isolate=pebbles,rasma` 43 suites, 10,190 ok; the full `tools/test.sh` PASS: 1,651 suites, 208,020
+  assertions, 0 failures (the review's two lane-B failures are gone on lane B's current files).
+- Fixed here: DESIGN §6 Slate's entry reflowed (two lines ran past 130 characters; no wording changed). New Request
+  above: Grimble's and Lich-tenstein's pronoun.
+
+### v3.7 integrate (`v37:integrate`, Dec 9)
+- Request done: Grimble and Lich-tenstein say `pronoun: 'he'`; so do the Rat King and the DM, Dr. Iris `'she'`, and the
+  two new act-3 kinds (Bearded Devil from HR, Minotaur Middle Manager) `'he'`. v2-digest §2: Slate's Hold Still,
+  Personal Space, Air Mail and Rock Bottom lines and Pebbles' Hot Zoomies re-generated (`kits=1`).
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+On top of A2's lock and free aim (above). Why: still 0.76x the median on the v3.7 pages (0.71x on B and Q), 0.84x in
+v3.6 no-healer parties, healer dependence 0.24, 17.6 damage taken a fight, 41.7% no-healer on P+Q.
+### What changed
+- **Short Fuse hardens him**: at 3+ Rage (`FLARE`) every skill hit on him deals `FLARE_GUARD` (1) less. It is the Rage
+  status's `takenFlat` (`js/data/heroes/slate.js` 642: `st.stacks >= FLARE && d.cause === 'skill' ? -1 : 0`), the
+  engine's per-hit rule (actions.js `takenFlat`), which DD.AI.estimate reads, so the HUD previews, the threat shading
+  and AutoPlay's danger model see it (as Deckard's Dread form). Attacks of opportunity and wind-ups are skill hits;
+  Burn, Bleed, falls and terrain are not. Texts: the Rage status desc (636-638), the passive (1445-1446: "At 3+ Rage his
+  runes flare: his skills deal +2 damage and he takes 1 less damage from every skill hit."), the flare's log line (108).
+- **It Is Not a Hug heals 5 / 6 / 6** (was 4 / 5 / 5): `HUG` (47). Hold Still's levels and `hugOf` read it, so the desc
+  ("You heal 5 HP at each of your turn ends while you hold it"), the Grappled instance's `hug` and `holdValue`'s heal
+  term (AutoPlay) follow. Still his ONE conditional self-heal (the Stress Ball squeeze replaces that turn's hold heal,
+  as before; Stress Ball's own numbers are unchanged).
+### Expected (plan)
+About -2 damage a regular fight and -5 a boss fight from the rider; the hug +1 on ~1.3 holds a fight: about +3.5 a fight,
+~+6 in boss fights.
+### Tests
+`tests/content/hero_slate.js` 2432 "v3.7 lift" (the status and passive texts; a skill hit at Rage 0 / 2 / 3 / 5 with
+DD.AI.estimate predicting each; none on a Burn tick; an attack of opportunity and a wind-up 1 less at Rage 3+; Blow a
+Gasket spends the guard with the Rage; `HUG` [5, 6, 6], the Hold Still desc at I-III and the grab turn's end heal). Pins moved with it: the definition suite's passive length (≤ 220 chars), "conditional heal
+(Nov 18)" (the plan's sentence at hug 5), "AutoPlay grabs and squeezes" (below).
+### Deviations
+- "AutoPlay grabs and squeezes": with hug 5 / 6 / 6, Stress Ball I-III (heal 4 / 5 / 6) now heals no more than the
+  hold heal of the same level, so a squeeze is a damage trade, not a heal upgrade, and AutoPlay rightly prefers Love Tap
+  at equal levels. The case that asks for the squeeze now pairs Hold Still I (hug 5) with Stress Ball III (6 + 5
+  damage); the level-I case checks Stress Ball I's heal is no more than the hug it replaces. No number went down: a
+  squeeze turn heals what it did in v3.6, a hold turn heals 1 more.
+### Requests
+- Lead / lift integrator: docs/notes/v2-digest.md §2 Short Fuse and Hold Still lines (the flare's 1 less; "heal 4 / 5")
+  are stale: regenerate with `tools/test.sh "suite=docs: v2-digest&kits=1&verbose=1"` (not in this grant).
+- Tuner (optional): if the squeeze should stay a heal upgrade over the hold, Stress Ball's heal 4 / 5 / 6 -> 5 / 6 / 7
+  (an upward knob, not built: the lift brief names only the rider and the hug).

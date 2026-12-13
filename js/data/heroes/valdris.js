@@ -648,7 +648,7 @@
       'holds the line with a very large hammer and would like you to mind the hair.',
     color: GOLD,
     unlock: null,
-    stats: { hp: 28, ap: 3, mov: 3, armor: 1, init: 0 },
+    stats: { hp: 31, ap: 3, mov: 3, armor: 1, init: 0 },   // v3.7 lift: hp 28 -> 31
     growth: { hp: 4 },
     flags: {},
     sprite: VAL_SPRITE,

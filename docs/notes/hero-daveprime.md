@@ -284,3 +284,60 @@ suites, 206,604 asserts, 0 failures, 0 "Error in". hero_daveprime: 26 suites PAS
 ## Accepted (Dec 6)
 The user accepted the shipped numbers: about one double call every three fights (T7 0.30 a fight, T8 Bring It In 0.24
 fires) stands. Stepdave, No! stays at reach 3.
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 BIG)
+The user (Dec 7): the healers are outliers; "bring other characters up rather than nerf winrate across the board". Every
+number below goes up; nothing of his goes down (a double turn heals 6, was 4; with the Milk 8, was 6).
+### What changed
+- **Bring It In on every Dave**: each Dave that strikes on his turn hugs him on the way out for 3 HP (4 with the Big
+  Carton of Milk), once per Dave per turn, so a turn when both strike heals 6 (8); v3.6 healed 4 (6) and only on a turn
+  both struck. `HUG` / `HUG_MILK` 4 / 6 -> 3 / 4 per Dave (`js/data/heroes/daveprime.js` 34); `struck()` (271) calls
+  `bringItIn(u, kind)` on every strike (the `doubles` tally is unchanged); `bringItIn()` (318) keeps one hug per Dave per
+  turn in `data.dav.hug = { turn, davimoto, stepdave }` (replaces `healTurn`); a hug that heals 0 does not use up that
+  Dave's turn; the log line names the Dave ("Davimoto hugs Dave Prime on the way out."). Still his one heal, self only,
+  behind `active()`, label 'lift:daveprime' (the sim's WORN entry stays). Davalanche!: Davimoto's cuts always hug him;
+  Stepdave's only when he turns up (a survivor), so a Davalanche! that kills everything with the cuts now heals 3.
+- **Armor 0 -> 1** (1222): the smiley-face shield. The Hi-Vis Tabard's +1 stacks (2).
+- Texts: the passive (404: "... Bring It In: each Dave that strikes also hugs him on the way out, and Dave Prime heals 3
+  HP (once per Dave per turn)."; liveDesc 4 with the Milk), the Milk ("Each Dave's hug (Bring It In) heals 4 HP instead of
+  3."), the loading tip ("... 3 HP each, once a turn. Call both on one turn for 6.").
+- HUD preview, DD.AI.estimate, AutoPlay: the hug happens inside the call's execute, so each call's preview shows +3 on
+  him and the exact pass reads that dry run; armor is in AI.estimate (a foe's 4 reads 3) and every preview. The quick
+  pass prices a call's hug with `hugQuick(ctx, kind)` (308: `healWorth(him, hugHp)`, 0 in the exact pass, on an object
+  hit, once that Dave hugged him this turn, or at full HP), added to both calls' aiScore; `HOLD_PAIR` / `DOUBLE_WORTH`
+  are unchanged.
+### Why (lifts plan §1)
+Bottom of the hard pages (0.55x on P, 0.48x on Q; 33.3% no-healer, n 18), 0.80x over the four v3.7 pages, 0.90x v3.6;
+downs 0.31 a fight on P+Q, the second highest; his heal fired 0.42 times a fight (1.17 HP). Expected: the hug ~1.2 ->
+~3.5 HP a fight; armor ~+4 a regular fight and ~+10 a boss fight (rays, Fudged Rolls and the gavel are skill hits):
+~+6 a fight.
+### Tests
+`tests/content/hero_daveprime.js`: the stats pin (armor 1), the text pins (the passive's 3 / 4, the Milk, the log lines),
+the Bring It In suite (now "each Dave that strikes hugs him for 3 ... once per Dave per turn": two hugs of 3 on a double
+either order, no second hug from either Dave the same turn, a 0 hug spends nothing, 4 + 4 at 1 HP with the Milk, a
+downed Dave Prime heals nothing, Davalanche! 3 + 3 with a survivor and 3 when the cuts kill everything, Echo Chamber
+still one hug per Dave), the Tabard (armor 2), the sim counters (both hugs counted) and the suite "hero_daveprime: v3.7
+lift - armor 1 (the smiley shield), and every Dave that strikes hugs him for 3 (preview, AutoPlay quick price)" (armor
+and AI.estimate, a single call's preview +3, hugQuick in both passes, after the hug, and for the other Dave).
+### Deviations
+- None. (The plan let the builder add the single hug's worth to the calls' AutoPlay value; it is added in the quick pass
+  only, as Pebbles' and Zarathor's heal terms are, so the exact pass never counts it twice.)
+### Requests
+- None (he is not in `docs/notes/v2-digest.md` §2; the sim's `WORN['lift:daveprime']` still reads the Milk).
+
+## v3.7 lift review (v37:lifts-a:review, Dec 13)
+Checked against the lifts plan and 23eecfe: both lifts built as planned; every text reads its constant; the preview shows
+each hug, AI.estimate the armor, and no preview, AI.estimate or turnPlan leaks `data.dav.hug` while he is hurt (probe).
+### Fixed
+- `hugQuick` (AutoPlay quick pass) priced a hug for any hurt unit holding a Dave call (a knight with `dav_trip`: 4.5),
+  though `bringItIn` needs Dave Prime's own `data.dav` and no hug comes. It now returns 0 unless the user is Dave Prime
+  with his bookkeeping (`isDave(u) && peek(u)`). Pinned in the v3.7 lift suite ("a hurt knight holding Stepdave, No! is
+  priced no hug").
+### Deviations
+- Edge case of the plan's per-Dave rule, kept: at full HP the first Dave's hug heals 0 (and stays unspent); if he is then
+  hurt before the second Dave strikes the same turn (an attack of opportunity on a walk between the calls), that turn
+  heals 3 where v3.6's double healed 4. Every other turn heals as much or more (3 for a single call, 6 / 8 for a double).
+  Left for the lead's ruling (a "pending hug" would fix it but adds a clause to the passive).
+### Requests
+- Lead: `tests/sim/sim.js` 205's comment still says the Milk "lifts his Bring It In from 4 to 6"; it is 3 -> 4 a Dave now
+  (comment only; the WORN entry is right).

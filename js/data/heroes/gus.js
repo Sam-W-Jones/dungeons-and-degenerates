@@ -9,8 +9,8 @@
  *   the passive's onCostPaid (an object hit still eats; an Echo Chamber echo eats nothing; previews and AutoPlay dry
  *   runs pay on the copy). Acorns never touch the party's consumable pockets.
  *   Stress eating (his ONE conditional heal, Nov 18, D9): once per turn, when an active foe stands next to him after an
- *   eating skill resolved (never on an object hit), he heals STRESS_HEAL 3 (+ COAT_HEAL 2 with the Winter Coat (Built
- *   In)), through DD.Act.heal(u, u, n, { via: 'lift:gus' }); a meal at full HP heals 0 and leaves the turn's heal unused.
+ *   eating skill resolved (never on an object hit), he heals STRESS_HEAL 4 (v3.7 lift, was 3; + COAT_HEAL 2 with the
+ *   Winter Coat (Built In)), through DD.Act.heal(u, u, n, { via: 'lift:gus' }); a meal at full HP heals 0 and leaves the turn's heal unused.
  *   Never a button, an HP threshold, a revive or a combat-start shield.
  * Registers: hero gus, 11 skills (gus_*), status gus_cheeks, 3 hero items, 3 loading tips. Test / debug API: DD.Gus.
  */
@@ -21,7 +21,7 @@
 
   const HERO = 'gus', CHEEKS = 'gus_cheeks', INCISOR = 'gus_incisor';
   const CAP = 3, START = 1, HOLD_CAP = 4, HOLD_START = 2;
-  const STRESS_HEAL = 3, COAT_HEAL = 2, NOMICON_DMG = 2, NOMICON_RANGE = 3;
+  const STRESS_HEAL = 4, COAT_HEAL = 2, NOMICON_DMG = 2, NOMICON_RANGE = 3;   // v3.7 lift: STRESS_HEAL 3 -> 4
   const ACORN_VALUE = 3;   // AutoPlay: a held acorn ≈ the edge one eater has over a basic attack
   const NOMICON = 'gus_nomnomicon', HOLDING = 'gus_cheeks_of_holding', COAT = 'gus_winter_coat';
   const PLUM = '#a05a9c', WRONG = '#c6e04a', CRUMB = '#8a5a2b', SNACK = '#e8c48a';

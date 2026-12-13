@@ -228,3 +228,124 @@ Zarathor, Marbles, Syllamin 80% (1.5 counters a fight).
   reached with it, colour and width unchanged, the three lightning hits unchanged, the ray still his). The renderer's
   half is "sprites: h19 qa-rasma-1". `bash tools/test.sh "suite=boss_galbraith&isolate=galbraith,svammiel"`: 19 suites,
   381 assertions, PASS (one review suite skips isolated, as before).
+
+## v3.7 "Fair Fights" (v37:doors, Dec 8; plan `.tmp/bal-fairness/plan.md` §2.2 / W6, gates `docs/notes/v37-contract.md`)
+The plan: gal_chain a 1-turn wind-up that marks its first target and chains to anyone within 2 of it when it lands,
+gal_ray about -30%; Meteor, Power Word: Ouch, the Grand Finale and the Wall carry the fight; fix the h25 lone-survivor
+stalls if the cause is boss-side.
+- **Chain Lightning (Abridged) is a wind-up** (`js/data/bosses/galbraith.js`): `windChain` (:610) winds it up with
+  `track: true` on the cluster pick of `castSpell` (:630, :656): the mark follows the hero, the 3 slots are spent at the
+  wind-up, `stats.chains` counts wind-ups and the landing counts `stats.chainHits` (:91, :759). The skill (:748) is
+  `windupOnly` (out of threat shading and AutoPlay's reach; it stays in his slots for its cooldown), its custom area
+  (`chainTiles`) is recomputed live from the marked hero, so the marked tiles show the hops a turn ahead and shrink when
+  the heroes spread out. It lands if he still sees the hero within 6 ("Lost track of them!" otherwise); a stun cancels it
+  (engine: `DD.AI.resolveWindups`). Desc: "Wind-up (3 slots): he marks a foe within 6 he can see (the mark follows it).
+  Next turn, if he can still see it within 6, 18 lightning damage to it and to up to 2 more foes within 2 of it. Spread
+  out." `windNext` (:660) lets a Meteor / Power Word wind-up ride along with a pending chain (one of each at most).
+- **Numbers** (`N`, :49-52): ray 14 → **9** (a cantrip), chain 14 at once → **18** a turn later, meteor 20 → **26**, the
+  Grand Finale 20 → **26**, Power Word 26 (the skills read `N`).
+- **The h25 stalls** (`.tmp/h25/audit/replay_323245.txt`, `replay_323356.txt`: a lone hero kiting him out of sight,
+  "Lost track of them!" and Intermissions round after round; `.tmp/h21/audit/stall_113066.txt`: a lone Marwyn against an
+  Encore fed +8 a turn by the crystals). Both causes were boss-side:
+  - the **audience teleport** (`audienceBlink`, :621; called from `castSpell` :650): nobody to cast at after his walk →
+    the Mildly Forbidden Teleport (1 slot, never two turns running) to the spot that sees the most heroes
+    (`blinkSpot(...).seen`); log "Nobody was watching, so he reappears where somebody is.", bark key `audience`
+    (:1161), `stats.audience`. The teleport desc and his inspect line say both triggers (`BLINK_WHEN`, `SPELL_TEXT`,
+    :275-276).
+  - the **Encore heal cap** (:381-383): the crystals heal him only up to the Encore threshold (100); the inspect line
+    says "never above 100 HP" (:290).
+  - The replay seeds no longer reproduce (the other lanes changed the runs before act 4); the guard is the new test and
+    0 timeouts in 196 fights on the final pages (and 0 in all ~490 Galbraith fights I ran).
+- Barks: `chain` (2 lines) and `audience` (2 lines), he / him, first person; no line removed.
+
+### Numbers (v3.7; `tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, 50-seed pages pooled with `tools/fair_pool.sh`)
+Overrides on every page: `bal=encounters.boss_galbraith.dmg:0.92,encounters.boss_goats.dmg:0.92,
+encounters.boss_league.dmg:0.92,encounters.boss_gardener.dmg:0.92,encounters.boss_svammiel.dmg:0.92` (the rows I request
+below; ×1.3 × 0.92 = ×1.196, G16). Shares of party max a fight (~191). Caveat: start=4 parties (L5.5, random, no
+act 1-3 loot) are weaker than real arrivals.
+
+| page (seeds) | numbers | n | at once | biggest | wind-up | mechanic share | rounds | won |
+|---|---|---|---|---|---|---|---|---|
+| sv7 baseline (412600-699, A3's page; row 0.95) | v3.6: ray 14, chain 14 at once | 82 | 56.6% ✗ | chain 37.7% ✗ | 7.3% | 11.3% ✗ | 9.1 | 95% (78/82) |
+| d2 (413000-099) | ray 10, chain 18 wind-up, meteor / Finale 26 | 99 | 13.2% | ray 13.2% | 19.2% | 59.1% | 7.5 | 100% (99/99) |
+| d3 (413100-199) | same | 99 | 15.2% | ray 15.2% ✗ | 17.7% | 53.8% | 7.7 | 100% (99/99) |
+| **d4+d5 (413200-399)** | **as landed: ray 9** | **196** | **12.5%** | **ray 12.5%** | **18.0%** | **59.1%** | **7.4** | **99.5% (195/196)** |
+
+Final: all of his damage 31.9% of party max a fight (65.4% in v3.6); wind-ups 5.40 started / 4.28 landed a fight, 27%
+of the landings hit a hero; Power Words 0.18 a fight, rests 0.75, crystal heal 10.0 HP a fight (11.0 in sv7).
+**For the tuner**: he is a walkover at start=4 (99.5%); the plan's door band is 91-95%. The shares do not move with his
+HP row, so the lever is `encounters.boss_galbraith.hp` (today none; try ×1.2-1.3).
+
+### Deviations
+- The ray is **9**, under the solo hit band 10-14 (the plan's ~-30% of 14 is 10; at 10 it read 15.2% on d3, over G14's
+  15%). The band test reads "9-14" now (`tests/content/boss_galbraith.js` :204).
+- Chain Lightning 18 sits under the "big wind-up 20-26" band: it is the small wind-up, the meteors / Power Word / Finale
+  are the big ones (all 26).
+- Meteor and the Grand Finale went up (20 → 26) and the chain went from 14 at once to 18 telegraphed: the plan said the
+  wind-ups "carry the fight"; with the plan's cuts alone he dealt ~30% of party max a fight and won nothing.
+- The h25 stalls: two rules the plan did not list (the audience teleport, the Encore heal cap), both boss-side.
+
+### Requests
+- **tuner (js/data/balance.js)**: `encounters.boss_galbraith.dmg` 0.95 → **0.92** (×1.3 × 0.92 = ×1.196, G16); the
+  numbers above are measured with it. His HP row is the difficulty lever now (see the note above).
+- **tuner / DOCS**: DESIGN §5 "Balance rows" bullet (`docs/DESIGN.md` :398-399) still lists "Galbraith ×0.95 damage";
+  update it with whatever lands.
+
+### Tests (`tests/content/boss_galbraith.js`)
+- New suite "boss_galbraith: v3.7 — Chain Lightning is a tracked wind-up (spread out, hide or stun him), the audience
+  teleport, the Encore heal cap": wound up on a cluster (tracked, nothing lands that turn, the marked number, the slots),
+  the marked tiles reach the ally next to the target and shrink when it steps 4 away, the landing hits the target alone,
+  `chainHits`; out of reach it fizzles ("Lost track of them!"); a stun cancels it; the audience teleport (a lone mage 12
+  away: he teleports, sees her within 6, casts; logged; not two turns running); the Encore crystals heal 3 to the
+  threshold, then nothing; the inspect line says so.
+- Updated pins: the band (ray 9-14; the chain a `windupOnly` wind-up ≤ 26), the chain desc, the landing spends no
+  slots, the meteor / Finale numbers read from the skills (`dmg1`), the cluster test checks the tracked wind-up.
+- `bash tools/test.sh "suite=boss_&isolate=galbraith,goats,league,gardener,coven"`: 93 suites, PASS; the full run: see
+  the report.
+
+## v3.7 review (v37:doors:review, Dec 9)
+- Probe (`.tmp/bal-v37/doors-review/probe.js`, seeds 413900-909, random real parties at L5.5, `tgMiss` 0.33, today's
+  rows): 30 Chain Lightning wind-ups in 10 fights. 5 landed (10 foes struck); the rest fizzled, because AutoPlay takes
+  the marked hero out of his range or sight, which is the counter working. The HUD's describe reads "… 22 lightning
+  damage to it and to up to 2 more foes within 2 of it. Spread out. Tracks <hero>; fizzles if out of range or sight",
+  which is 18 × 1.235 and matches the landing. A shot (`gal_a.png`, round 3) shows the tracked mark on its hero with its
+  number. 1 audience teleport in 10 fights; 0 timeouts.
+- At today's row (×1.235) the ray read 16.2% of party max a fight in that small probe (party max 173, no items). The
+  builder's 12.5% is at the requested ×1.196 and n 196 on start=4 pages. G14's margin depends on the row landing.
+- Test comment fixed (the ray is 9, not 10). No number changed.
+
+## v3.7 doors fix (v37:doors:fix, Dec 9) — checked, no change
+- The step's items hold: Chain Lightning is a 3-slot wind-up (18, tracked, fizzles out of range or sight; jumps to up to
+  2 more foes within 2), the ray 14 → 9, the lone-survivor rules in (the audience teleport, the Encore heal cap): 0
+  timeouts in 100 fights.
+- One-shot check (the lead's decision 2, at a ×1.2 row): Meteoric Displeasure, Power Word: Ouch and the Grand Finale 26
+  → 31.2, Chain Lightning 18 → 21.6: none takes the lightest act-4 hero (~37 max HP) from full to 0 on its own. Each has
+  its counter (step out of the meteors' marks, break sight or stun him for the Power Word and the chain, keep 4+ tiles
+  from him for the Finale).
+- Fix page pair (`tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, seeds 413700-799, the builder's overrides incl.
+  Galbraith 0.92): n 100 · at once 12.8% ✓ (G13) · biggest the ray 12.8% ✓ (G14) · wind-up 17.7% · mechanic share
+  58.0% ✓ (G15) · rounds 7.4 · won 100% (100/100). Caveat: start=4 parties are weaker than real arrivals.
+- **tuner**: G14's margin (12.8% against 15%) and the 60% math depend on the row landing at ≤ ×1.2 (0.92: ×1.196).
+
+## v3.7 doors re-check (v37:doors:recheck, Dec 9)
+- **Fixed: his wind-ups got a hidden high-ground +25%.** `zap` (every Galbraith hit) went through `DD.Act.damage` without
+  `noHighGround`, so from the observatory's rim a landing wind-up dealt 25% more than its marked number (`DD.AI.intentDmg`,
+  the HUD's number and AutoPlay's price leave high ground out). The probe at today's row (×1.235) saw Meteoric
+  Displeasure and Power Word: Ouch land 40 on heroes, flagged high ground; at ×1.2 that is 39, which takes a full-HP
+  level-5 hero of 32-37 max HP (Syllamin 32, Sparrow / Hjalmar / Biz 34; the fix's "~37" missed them) to 0. Now `zap`
+  passes `noHighGround: !!ctx.isIntent`: a landing wind-up (chain, meteor, Power Word, Finale) deals what it showed; the
+  ray (at once, whose estimate reads high ground) keeps the bonus. No number changed: 26 is 31 at ×1.2, under 32.
+- Probe after the change (`.tmp/bal-v37/doors-recheck/probe.js`, 12 fights at L5.5, seeds 413660-671, the requested
+  ×1.196): biggest hits on a hero meteor 31, Finale 31, chain 24, ray 11; no hit from high ground; no one-shot from full.
+- Re-check page (`tools/sim.sh` start=4 `fair=1&tgmiss=0.33`, seeds 413500-549, the builder's rows; n 48): at once 12.4% ✓,
+  biggest the ray 12.4% ✓, wind-up 15.9%, mechanic share 56.3% ✓, won 100%.
+- Tests: the wind-ups suite pins a Power Word landed from high ground (an attack would be 33) at exactly its shown 26, and
+  every wind-up's `round(dmg × 1.2) < 32`.
+
+### v3.7 integrate (`v37:integrate`, Dec 9; the full list: `docs/notes/v37-digest.md`)
+- `zap` (`galbraith.js` ~:734) took the high-ground bonus off on `!!ctx.isIntent`, which is true for EVERY AI action
+  (`DD.AI.useNow` runs through `executeIntent`): his at-once ray lost its +25% while `DD.AI.estimate` (HUD, AutoPlay)
+  still showed it (estimate 11, dealt 9). Now only a wind-up's landing (`ctx.intent.windup`) drops it, as the doors fix
+  meant ("the ray keeps the bonus"). Number change: the ray from high ground deals its v3.6 +25% again. The measured
+  G14 margin (the ray 12.4-12.8% of party max) was taken without that bonus: a watch item for the tuner / auditor.
+  Pinned in `tests/content/boss_galbraith.js` (the wind-ups suite: the at-once ray from high ground deals the estimate).

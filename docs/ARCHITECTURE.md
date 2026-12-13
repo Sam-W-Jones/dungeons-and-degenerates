@@ -176,12 +176,44 @@ the registry; the layout pins become relative to `UI.HERO_ORDER`), so hero 26 ne
 | BAL (`h25:balance`, then `h25:audit`) | `js/data/balance.js`, `tests/balance_tests.js`, the **numbers and AutoPlay terms only** in `js/data/heroes/daveprime.js` (+ his suite's number asserts and sim bands), DESIGN §5 quotes and his brief's numbers, `docs/notes/balance.md` ("h25 pass"); the auditor: the same files and the digest's numbers section |
 | QA (`qa:daveprime`, `qa:screens`, `qa:voice`; then the fixers and `h25:gate`) | the lenses: `.tmp/h25/qa/<lens>/` only (findings go to the owners); the fixers `qa-fix:core` (the `Act.dismiss` block only in `js/engine/`), `qa-fix:render-ui`, `qa-fix:content` by the plan's §2.6 clusters (never Ellaria's files or one of the 24 shipped heroes' files; never a balance number); the gate: any file for a blocker, `.tmp/h25/release-notes.md` |
 
+**v3.7 fairness pass ("Fair Fights", the first half of the big balance pass; plan `.tmp/bal-fairness/plan.md` §1,
+§2.0-2.2, §2.5, §2.6, §3 W1-W8, and §5, the user's answers of Dec 7, which win; the brief `.tmp/bal-fairness/brief.md`;
+the lead's contract, code check and gate checklist `docs/notes/v37-contract.md`).** The earlier rows keep their files;
+v3.7 grants named blocks inside other owners' files (the block, never the whole file). Two lanes build side by side,
+each one step at a time (A1 → A2 → A3 → A4; B1 → B2 → B3); the integrator, the lift, the tuner, the QA lenses and the
+audits follow. **The healer gap is the priority and closes from below** (the user, Dec 7: bring the other heroes up,
+never push win rates down across the board): the fairness changes plus one upward, character-linked lift per non-healer
+hero (all but Ellaria and Josiah; Valdris counts as a non-healer); healer parties stay at or above their v3.6 rates (the
+gates: `docs/notes/v37-contract.md`). Standing rules: no hero number at any level goes down (enemies and bosses are tuned
+instead); Ellaria's files, numbers, items and texts do not change, and Josiah is neither lowered nor lifted; heals stay conditional and character-linked (no new generic heal, at most one
+conditional self-heal per hero); desc == execute at every level, and HUD previews, `DD.AI.estimate` and AutoPlay dry
+runs stay honest; a wind-up shows its marked tiles a turn ahead and a stun cancels it; the Table of Questionable
+Blessings, the stash and the outfits are untouched. DESIGN.md and this file are shared by several owners: re-read just
+before each edit and touch only your own section. A one-line pin in another test file that your change made stale may
+be updated (record it under Deviations). Seeds: only your block.
+
+| v3.7 owner | Files (writes) | Seeds |
+|---|---|---|
+| Lead: contract (wave 0, `v37:contract`) | this file (this table, the §5.6 move-or-shoot placeholder line, the Notes line), `docs/notes/v37-contract.md` (new) | - |
+| A1 TOOLING (`v37:tooling`, plan W1) | `tests/sim/sim.js` (the opt-in `fair=1` section and the `tgmiss=` plumbing only), `tests/sim/sim.html` (only if needed), `js/engine/autoplay.js` (the telegraph-miss knob: one named block), `tests/autoplay_tests.js` (a named suite), `tests/docs_tests.js` (only a sim-tools pin the new section needs), this file's §10.1 / §10.3 lines for `fair=` and `tgmiss=`, `docs/notes/autoplay.md` (a v3.7 section), a pool script in `tools/` or the scratch dir | 410000-410999 |
+| A2 HEROES (`v37:heroes`, plan §2.5, W7) | `js/data/heroes/{slate,pebbles,rasma}.js`, `tests/content/hero_{slate,pebbles,rasma}.js`, `docs/notes/hero-{slate,pebbles,rasma}.md`, their DESIGN hero entries; `js/engine/autoplay.js` (Slate's throw candidates and landing values, ~1164-1240, only); `js/engine/targeting.js`, `js/engine/actions.js`, `js/render/fx_render.js` ONLY as named blocks if free aim or the arc flight needs an engine piece (each with a §5 / §7 line here) | 411000-411999 |
+| A3 BOSSES 3-4 (`v37:bosses-34`, plan §2.2, W5) | `js/data/bosses/{dm,svammiel}.js`, `js/data/svammiel_lines.js` (only lines the honest d20 needs), `tests/content/boss_{dm,svammiel}.js`, `docs/notes/boss-{dm,svammiel}.md`, their DESIGN sections | 412000-412999 |
+| A4 DOORS (`v37:doors`, plan §2.2, W6) | `js/data/bosses/{galbraith,goats,league,gardener,coven}.js`, `tests/content/boss_{galbraith,goats,league,gardener,coven}.js`, their `docs/notes/boss-*.md`, their DESIGN sections | 413000-413999 |
+| B1 ENEMIES 1-2 (`v37:enemies-12`, plan §2.0, §2.1, W2) | `js/engine/ai.js` (the move-or-shoot guard: one named block, nothing else; it fills in the §5.6 placeholder), `tests/engine_tests.js` (the suite "engine: fromStand after a walk (v3.7)" only), `js/data/enemies/{act1,act2}.js`, `tests/content/enemies_act{1,2}.js`, `docs/notes/enemies-act{1,2}.md`, the act 1-2 enemy parts of DESIGN; `js/render/sprites.js` / `js/render/gallery.js` only as named blocks if a new kind's art needs it | 414000-414999 |
+| B2 ENEMIES 3 (`v37:enemies-3`, plan §2.1, W3) | `js/data/enemies/act3.js`, `tests/content/enemies_act3.js`, `docs/notes/enemies-act3.md`, the act-3 enemy part of DESIGN; sprites / gallery named blocks as B1 | 415000-415999 |
+| B3 BOSSES 1-2 (`v37:bosses-12`, plan §2.2, W4) | `js/data/bosses/{grimble,ratking,lich,beholder}.js`, `tests/content/bosses_act{1,2}.js`, `docs/notes/bosses-act{1,2}.md`, their DESIGN sections | 416000-416999 |
+| The tuner (plan W8; nobody else edits these) | `js/data/balance.js` (every row: the boss damage rows, the act rows, brutal, the act-4 bands), `tests/balance_tests.js`, `docs/notes/balance.md`; a lane that wants a row changed writes it under Requests with the value it would set | iteration i: 420000 + 3000 × (i − 1) and the next 2999 (420000-439999) |
+| INTEGRATE (`v37:integrate`, after both lanes; its grant came with its task) | every file a lane touched, for cross-lane fixes only (no new features; a number-changing fix is recorded), `docs/notes/v37-digest.md` (new) | 417000-417999 |
+| THE LIFT, plan (`v37:lifts-plan`, after integration, before the tuner) | read-only | 418000-418999 |
+| THE LIFT, builders (`v37:lifts-a`, `v37:lifts-b`) | the hero files of their group only: `js/data/heroes/<id>.js`, `tests/content/hero_<id>.js`, `docs/notes/hero-<id>.md`, that hero's DESIGN entry; never `ellaria.js` or `josiah.js` (nor their tests, notes or DESIGN entries) | named in their tasks |
+| Later (the QA lenses, the audits; their grants come with their tasks) | - | QA 450000-450999; first audit 440000-444999, second audit 445000-449999 (nobody else uses the audit blocks) |
+
 Notes/hand-offs: `docs/notes/<area>.md` (owned by that area). Never edit another area's files; if you need a change
 there, write it under **Requests** in your notes file (the lead integrates). `docs/notes/v2-digest.md` is the map of
 the whole v2 game (counts, kits, sims, open requests by owner); `docs/notes/v3-contract.md` lists the V3 contract and
 the lead's patches to the V3 plan; `docs/notes/h19-contract.md` lists the h19 contract (heroes 18-20), every owner's
 grant and the READY lines; `docs/notes/h21-contract.md` lists the h21 contract (heroes 21-22 and the quest piece), the
-decisions D1-D16, every owner's grant and the READY lines; `docs/notes/h23-contract.md` lists the h23 contract (heroes 23-24: Deckard and Rai'el), the decisions D1-D20, every owner's grant, the build-time checks and the READY lines. `docs/notes/h25-contract.md` lists the h25 contract (hero 25: Dave Prime), the decisions D1-D20, every owner's grant, the build-time checks, `Act.dismiss`, the sim kit fields and the READY lines; `docs/notes/h25-digest.md` (the integrator) is the map of what h25 built and where.
+decisions D1-D16, every owner's grant and the READY lines; `docs/notes/h23-contract.md` lists the h23 contract (heroes 23-24: Deckard and Rai'el), the decisions D1-D20, every owner's grant, the build-time checks and the READY lines. `docs/notes/h25-contract.md` lists the h25 contract (hero 25: Dave Prime), the decisions D1-D20, every owner's grant, the build-time checks, `Act.dismiss`, the sim kit fields and the READY lines; `docs/notes/h25-digest.md` (the integrator) is the map of what h25 built and where. `docs/notes/v37-contract.md` lists the v3.7 fairness pass: every owner's grant and seed block, the code check of the plan and the gate checklist.
 
 ## 2. Core (already implemented — read the source)
 
@@ -776,8 +808,8 @@ keep their initiative slot.
 `{ id, level, cd: 0, uses: 0, usedThisTurn: false, fresh }` (`fresh`: the cooldown started this turn, the next tick is
 skipped; `usedThisTurn` resets at the start of its owner's turn).
 
-### 4.5 Intent — v2: WIND-UPS of bosses and a few elites (and the record of an AI action)
-Normal enemies keep no intents between turns: an AI action is an intent record built and executed at once (`ctx.isIntent`,
+### 4.5 Intent — v2: WIND-UPS of bosses and a few other enemies (and the record of an AI action)
+Enemies keep no other intents between turns: an AI action is an intent record built and executed at once (`ctx.isIntent`,
 `ctx.intent`). The only stored intents are **wind-ups** (`DD.AI.windUp`): visible pending actions that resolve at the
 START of their owner's next turn (or after `turnsLeft` of its turns), unless it is stunned / asleep / frozen / sheep or
 dead by then. A wind-up never lands before the heroes had a turn to answer it (`window`, §5.6).
@@ -1295,6 +1327,7 @@ clearIntents(u, keepWindups) · cancelIntents(u, reason, { keepUnstoppable }) �
 activeTaunter(u) → Unit|null    // the taunter whose taunt binds u (a taunt from a unit no longer its foe — a hero's taunt
                                 //   on an enemy charmed to the heroes' side — is void); taunter(u) = any taunter
 windupOnly(def) · fromStand(def) // the declarative skill flags (§5.3)
+walkedThisTurn(u) → bool        // v3.7 move or shoot: it walked during the AI turn played now (below); false outside AI.act
 squeeze(u, style?) → bool       // the boxed-in fallback (below), as a move now
 api (passed to custom planners): { state, rng, round, unit, entry (its initiative entry), style, heroes(), foes(u),
   friends(u), reachable(u) (AoO-aware, entries with provokes), reachableTargets(u, opts), engaged(u), provokes(u, x, y),
@@ -1348,6 +1381,10 @@ Custom planner: `def.ai = function (unit, api) { ... }` runs ON THE UNIT'S TURN 
 - **Wind-up numbers** (`intentDmg`, honest by contract: it deals what it shows): `round(L.dmg × attacker multipliers
   (Weak, Inspired, Empowered, item dmg, difficulty)) + Σ status telegraphFlat(st, unit)`, then, if > 0,
   `+ skill.telegraphFlat(unit, intent) + Σ rule.telegraphFlat(unit, intent, rule)` (min 0). An explicit `dmg` shows that.
+  The number leaves high ground out, so a landing passes `noHighGround: true` to `DD.Act.damage` (v3.7 doors, swept for
+  every enemy wind-up by v3.7 integrate: the act files' `landOpts(ctx, opts)`). Tell a landing by `ctx.intent.windup`,
+  never by `ctx.isIntent` alone: an at-once AI action (`useNow`) runs through `executeIntent` too and keeps the bonus
+  `estimate` shows (pinned: "engine: v3.7 integrate — every enemy wind-up lands its shown number from high ground too").
 - **Reach** (`reachOf`, for the HUD's threat shading and AutoPlay; engine requests: honest): its tile + the tiles its
   move action reaches (`Grid.reachable` with `aoo`; a walk whose attacks of opportunity would drop it, or a lethal hazard,
   is left out), then every tile a damaging skill ready on its next turn can hit from there: ready = cooldown / charges /
@@ -1369,6 +1406,17 @@ Custom planner: `def.ai = function (unit, api) { ... }` runs ON THE UNIT'S TURN 
   a walk ended early by an attack of opportunity makes the default turn aim again from where it stopped. Engine
   requests: `moveTo` refuses a stun-like unit (a banana peel mid-turn) and a sheep (it only strolls on its own turn);
   `windUp` refuses a unit that became stun-like / a sheep during its own turn (unless `data.unstoppable`).
+- **Move or shoot (v3.7, plan §2.0)**: a `fromStand` skill is refused once the unit has walked this turn, whichever
+  planner calls it (`useNow` / `api.act` included, not only `bestAttack` with `walked`). The guard is one named block in
+  `ai.js` ("[v3.7 move or shoot]"): `AI.act` keeps the acting unit's turn-start tile for the length of its turn body
+  (a module-level record keyed by state and unit id, dropped when the turn body ends), and every AI walk (`moveTo` /
+  `approach` / `squeeze`) marks its walker. `AI.walkedThisTurn(unit) → bool` (pure) = it stands off
+  its turn-start tile (a move action, a blink or teleport, a forced move all count) or an AI walk moved it this turn
+  (out and back counts); false outside `AI.act` (scripted content, reactions on other turns, tests calling `useNow`
+  directly). While true, its `fromStand` skills are not usable: `bestAttack` / `reachableTargets` / `api.canUse` skip
+  them and `useNow` / `api.act` refuse them (null / false). A skill that moves its user itself (a charge) is checked
+  before it goes off; wind-ups are not touched (the marked tiles are the closing cost). Suite "engine: fromStand after
+  a walk (v3.7)"; the planners it covers: `docs/notes/v37-contract.md` code check (a).
 - **Approach field** (engine requests): units hostile to the walker are walls in it (the targets' tiles aside), so a
   downed hero in a doorway sends enemies round the other way; with no route at all, only a step that gets closer counts.
   **Boxed in** (no route to any foe from where it stands): the default turn, and a custom planner that looked for
@@ -1457,6 +1505,13 @@ actor)` (Δ progress × per, completion to the need, 0.5 × per for progress lyi
 quest terms are read only while the decision's fight has an OPEN record (`ctx.restQ = DD.Quests.anyOpen(state)`, read once
 per decision in `restAt`'s first call; `simGain` uses the same flag), each call through `DD.safe`, a non-finite value → 0.
 The public probe `DD.AutoPlay.restAt(unit, x, y)` includes the quest term.
+**Free aim (v3.7, `docs/notes/hero-slate.md` "v3.7")**: a tile-target skill def may set `freeAim: true | (unit) =>
+bool` (pure, current state, through `DD.safe`; Slate's Personal Space and Air Mail: a throw that lands on any tile in
+range and sight). `(unit) → false` = nothing to throw from where it stands: `targetsFrom` returns no targets for that
+slot. With more than 14 valid tiles, a free-aim slot keeps up to 12 landings that do something (a unit on it, a drop, an
+object with HP or a volatile one, a hazard; nearest a unit first) plus the 4 plain tiles nearest a unit, instead of the
+nearest 14 (`autoplay.js` block "[v3.7 free aim]"); a `kind: 'move'` one (Air Mail: safe empty tiles only, no landing
+to weigh) keeps the nearest 14.
 
 ### 5.8 `DD.MapGen` / `DD.Encounter` (MAPGEN)
 ```
@@ -1889,7 +1944,7 @@ Each frame: `DD.FX.update(dt)`; if FX idle → `DD.FX.syncAll(units)`; draw back
 tiles, targets, AoE) → objects → units (turn ring, selection ring, shadow, sprite) → HP bar, block, status icons, AP pips
 (acting turn only), turn chevron, wind-up bubbles + preview badges → wind-up outlines / tracking lines → ⏳ badges → FX
 layer → floating texts/barks → banner. Units hidden behind tall geometry get a translucent silhouette pass.
-**v2 — wind-ups only** (every stored intent is a wind-up, §4.5: bosses and a few elites): red pulsing tiles with a cream/red "danger tape"
+**v2 — wind-ups only** (every stored intent is a wind-up, §4.5: bosses, a few elites and, v3.7, a few act 2-3 normal enemies): red pulsing tiles with a cream/red "danger tape"
 hatch and a bright outline, a "⏳ label damage" badge at the area's centre (⏳n when it lands in n ≥ 2 of its owner's
 turns) and a "⏳ icon damage" bubble over the owner — no order numbers, no per-enemy telegraphs. They are drawn in every
 phase, **in step with FX playback**: a wind-up whose `windup` marker is still queued stays hidden, and one that already
@@ -2136,7 +2191,7 @@ turn", AP pips), the others show their initiative position and "acts in N" / "�
 the HUD follows the playback through the engine's `turn` markers (tracker, phase pill, round, board ring
 `overlay.turnUnitId`, log headers), the camera gently keeps the acting unit in view (`DD.Render.follow`), input is
 locked and Space skips the animations; a short ribbon greets the next hero.
-**No telegraphs**: normal enemies show nothing ahead of time. **Wind-ups** of bosses and a few elites (§5.6) show as red hatched tiles with ⏳
+**No telegraphs**: enemies show nothing else ahead of time. **Wind-ups** of bosses and a few other enemies (§5.6) show as red hatched tiles with ⏳
 badges (§7.2), a ⏳ mark on the tracker, "⏳ Winding up" rows in the inspect panel (label, damage, "next turn" / "n turns",
 DD.AI.describe text) and a move hint ("⏳ Audit 20 lands here at the start of its next turn").
 **Threat shading** (hold **Alt**, **T** or the 👁 button toggles; remembered): `overlay.threat` = every tile in
@@ -2433,6 +2488,9 @@ QA of phase 2s) · `screen=victory` is the final victory when `act >= DD.finalAc
 scrolled to the bottom; only a roster that scrolls, past 24 heroes) · `hallScroll=1` (the Hall's hero grid scrolled to the
 bottom, past 24). E.g. `tools/shot.sh "debug=1&screen=partySelect&padHeroes=25&psScroll=1" .tmp/x.png 1280x720` and
 `"debug=1&screen=hall&tab=heroes&padHeroes=25&hallScroll=1"`.
+**v3.7 sim page params** (`tests/sim/sim.html` only, read by `tests/sim/sim.js`, never by the game page; §10.3): `fair=1`
+(the "== fairness" report) · `tgmiss=<0..1>` (the share of AutoPlay's unit-turns that miss the wind-ups' marked tiles
+and the Coven's Hex Thread lines: `DD.AutoPlay.tgMiss`, which no game file sets; 0 or absent = today's play).
 `tests/fixtures.js` only registers content (it must not reference `DD_TEST`); it includes at least 4 test heroes,
 6 test enemies (incl. an elite and a boss), 2 test summons and test encounters for every act × kind.
 
@@ -2473,6 +2531,26 @@ holding it ÷ hero turns started after the first record, plus one sub-row per fi
 `R qst.<kind>.<fightKind>.<field>`, `R qst.hero.<defId>.<field>` (+ `.fights`, `.k.<fightKind>.turns`,
 `.k.<fightKind>.held:<statusId>`) and `R qst.x.<owner>.<key>` (+ `._fights`). `DD_SIM.recordQuests(report, fightKind)`
 feeds one fight's report (tests).
+*Sim (v3.7, plan W1; `docs/notes/autoplay.md` "v3.7")*: `fair=1` appends '== fairness' right before '== errors' (off: no
+wrapper, no tally, the report unchanged): per act × fight kind (normal / elite / mini / boss) the enemy side's units with a
+damaging skill reaching 3+ tiles (range + area), the heroes' HP taken by attacker distance (2+ and 4+ tiles), party HP lost
+before the first hero hit and in rounds 1-2 (mean share of party max = the starting heroes' summed max HP, 95% CI), a melee
+hero's (basic range 1-2) own HP lost before his or her own first hit and the share that never land one, wind-up landings
+that hit a hero; per boss fight (boss and gauntlet doors, per encounter; `DD.Combat.bossUnits` are the boss's own) its
+damage as a share of party max split at once / wind-up / positional / statuses / adds / friendly fire, the biggest
+at-once skill, the mechanic share, its wind-ups started / landed / hitting a hero; the gate's healer groups from each run's
+starting lineup whatever `healers=` says (Ellaria or Josiah = healer; Valdris counts as a non-healer), with Wilson 95%
+intervals and act-1 loss; the hero run-win shares × the median. Raw `R fair.<key>` lines (additive);
+`tools/fair_pool.sh <page.txt ...>` (awk, no Chrome) sums them across pages and prints the same section (one page pooled
+alone reprints it byte for byte). `DD_SIM.fair(on?)`, `.fairInstall()`, `.fairBegin(cs, act, kind, encId)` / `.fairEnd()`,
+`.fairRun(r, outcome)`, `.fairGroups(ids)`, `.fairMap()`, `.fairText(map)` (tests). `tgmiss=P` (0..1) sets
+`DD.AutoPlay.tgMiss`: on that share of its unit-turns AutoPlay plans as if the wind-ups' marked tiles (fixed and tracked)
+were blank (one draw per unit-turn from `DD.RNG('tgmiss:<fight seed>:<round>:<unit slot>')`, never `state.rng` or
+`Math.random`; the slot is the unit's place in the fight's unit list, not its id: ids come from a page-wide counter, and
+v3.7 integrate made a seed's fight independent of what the page ran before; 0 or absent: no draw, today's decisions bit
+for bit; `DD.AutoPlay.tgMissed(unit?)` answers for a unit-turn, tests). The Coven's Hex Thread lines (a telegraph read
+through `threatAt`, not a wind-up) follow the same draw: `coven.js` reads `DD.AutoPlay.tgMiss` / `tgMissed()` and its
+thread threat reads 0 on a blind unit-turn (v3.7 doors). Bosses are tuned at `tgmiss=0.33` (plan §2.2, §5.5).
 Headless Chrome only through `tools/test.sh`, `tools/shot.sh` and `tools/sim.sh` (a machine-wide cap of concurrent runs,
 `tools/chrome_slot.sh`: `.tmp/locks/max`, 2 while the user's PC must stay usable, else 3; scratch harnesses source it
 too). One run at a time, never several in the background.

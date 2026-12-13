@@ -10,11 +10,15 @@
  *   - A turn that starts at 2 slots or fewer is an Intermission: no action, +50% damage taken until his next turn
  *     starts, back to 9 slots at its end (the burst window).
  *   - Each turn: a Mildly Forbidden Teleport away from melee (not two turns running), one spell (Wall of Force against
- *     two melee heroes, Chain Lightning on a cluster, else the Frostbite Ray cantrip), then a wind-up he can afford
- *     (Meteoric Displeasure and Power Word: Ouch take turns).
+ *     two melee heroes, the Chain Lightning wind-up on a cluster, else the Frostbite Ray cantrip), then a wind-up he can
+ *     afford (Meteoric Displeasure and Power Word: Ouch take turns).
+ *   - v3.7 "Fair Fights" (plan §2.2): Chain Lightning is a wind-up (it marks the first foe and follows it; when it lands
+ *     it jumps to up to 2 more foes within 2 of that one: spreading out counters it), the ray is a small cantrip, the
+ *     wind-ups carry the threat. With nobody in his sight after his walk he teleports to an audience (the lone-survivor
+ *     stall of the h25 audit), and in the Encore the crystals never heal him past the Encore's threshold.
  *   - Phase 2 "Encore" (≤ 100 of 340 HP; the damage carries over): Overchannelling (+50% damage taken, no slots, no
  *     Counterspell), move 5, two Frostbite Rays at two heroes a turn, the Grand Finale every other turn (anchored on
- *     him); each standing crystal heals him 8 at his turn start.
+ *     him); each standing crystal heals him 8 at his turn start (never past the Encore's threshold).
  *   - Galbraith's Contingency (the DM's stun guard): after a stun lands, stuns from others are refused until the end
  *     of the next turn he really plays.
  * Every bit of boss state lives in the unit's data (previews and dry runs copy it). Cosmetic picks use DD.rng only.
@@ -42,6 +46,10 @@
     blinkMin: 4, blinkMax: 6, wallLen: 5, wallRounds: 2, wallReach: 4,
     meteorN: 3, meteorGap: 3, pwRange: 8, chainHops: 2, chainReach: 2,
     mov: 3, movP2: 5, takenRest: 1.5, takenOver: 1.5, namedChance: 0.25,
+    // v3.7 "Fair Fights" (plan §2.2, docs/notes/boss-galbraith.md "v3.7"): the at-once ray 14 → 9 (a cantrip, just under
+    // the 10-14 band), Chain Lightning a wind-up (14 at once → 18 a turn later), the wind-ups up (meteor 20 → 26, the
+    // Grand Finale 20 → 26; the Power Word stays 26)
+    ray: 9, chain: 18, meteor: 26, pw: 26, finale: 26,
   };
   const KIT = { 1: [SK.ray, SK.chain, SK.wall], 2: [SK.ray] };
   const STYLE = { style: 'ranged', keepDistance: 3 };
@@ -80,7 +88,7 @@
     if (!d.gal) {
       d.gal = { phase: 1, slots: N.slots, counteredRound: -1, turns: 0, lastBlink: -9, restTurn: -1, nextWind: 'meteor', p2Turns: 0,
         guard: null, lostTurn: false, jabbed: false,
-        stats: { turns: 0, counters: 0, rests: 0, restDmg: 0, blinks: 0, walls: 0, chains: 0, rays: 0, meteors: 0, meteorHits: 0, pws: 0, pwLanded: 0,
+        stats: { turns: 0, counters: 0, rests: 0, restDmg: 0, blinks: 0, walls: 0, chains: 0, chainHits: 0, rays: 0, meteors: 0, meteorHits: 0, pws: 0, pwLanded: 0,
           finales: 0, finaleHits: 0, crystals: 0, healed: 0, regen: 0, stuns: 0, refused: 0, lost: 0, encore: 0 } };
     }
     return d.gal;
@@ -90,7 +98,6 @@
     return s && s.grid ? s.grid.tiles.filter(function (t) { return t.obj && t.obj.id === CRYSTAL && t.obj.hp > 0; }) : [];
   }
   function crystalsStanding(state) { return crystalTiles(state).length; }
-  function pendingWindup(u) { return ((u && u.intents) || []).some(function (i) { return i && i.windup; }); }
   function windupOf(u, id) { return ((u && u.intents) || []).filter(function (i) { return i && i.skillId === id; })[0] || null; }
   function bark(u, key, chance) { if (!quiet() && active(u)) A().maybeBark(u, key, chance === undefined ? 1 : chance); }
   function heroFoes(unit) { return DD.AI.targetsFor(unit).filter(function (f) { return f.kind === 'hero'; }); }
@@ -264,12 +271,15 @@
     if (s.objective.flavor !== text) { s.objective.flavor = text; A().touch(); }
   }
   function nextWindName(d) { return d.nextWind === 'pw' ? 'Power Word: Ouch' : 'Meteoric Displeasure'; }
+  // v3.7: the teleport's two triggers and the turn's spell, as every text says them
+  const BLINK_WHEN = 'if a foe is next to him at the start of his turn, or if no foe is in his sight within ' + N.sight + ' after his move (not two turns running)';
+  const SPELL_TEXT = 'one spell (Wall of Force against two melee heroes, the Chain Lightning wind-up on a cluster, else the Frostbite Ray)';
   function passiveText(u) {
     const guard = ' Galbraith\'s Contingency: after a stun lands, he shrugs off stuns until he has played a turn.';
     if (!u || !u.data || !u.data.gal) {
       return 'Spell slots ' + N.slots + '/' + N.slots + ' (+1 at his turn start per standing Focus Crystal). Counterspell: once a round, the first hero spell at him ' +
-        'from within ' + N.sight + ' in his sight does nothing (2 slots). Each turn: a Mildly Forbidden Teleport if a foe is next to him (not two turns running), ' +
-        'one spell, then a wind-up he can afford. A turn that starts at ' + N.restAt + ' slots or fewer is an Intermission: no action, +50% damage taken ' +
+        'from within ' + N.sight + ' in his sight does nothing (2 slots). Each turn: a Mildly Forbidden Teleport ' + BLINK_WHEN + ', ' + SPELL_TEXT +
+        ', then a wind-up he can afford. A turn that starts at ' + N.restAt + ' slots or fewer is an Intermission: no action, +50% damage taken ' +
         'until his next turn, then ' + N.slots + ' slots. Encore at ' + threshold(null) + ' HP.' + guard;
     }
     const d = u.data.gal, n = crystalsStanding();
@@ -277,15 +287,15 @@
       const w = windupOf(u, SK.finale);
       const next = w ? 'it lands at the start of his next turn' : (d.p2Turns % 2 === 0 ? 'next: his next turn' : 'next: the turn after his next');
       return 'ENCORE (Overchannelling): +50% damage taken, no slots, no Counterspell, move ' + N.movP2 + '. Each turn: two Frostbite Rays at two different ' +
-        'foes, then the Grand Finale every other turn (' + next + '). Each standing Focus Crystal heals him ' + N.crystalHeal + ' at his turn start (' + n +
-        ' standing).' + guard;
+        'foes, then the Grand Finale every other turn (' + next + '). Each standing Focus Crystal heals him ' + N.crystalHeal + ' at his turn start, never above ' +
+        threshold(u) + ' HP (' + n + ' standing).' + guard;
     }
     const s = S();
     const cs = has(u, ST.resting) ? 'off (resting)' : d.slots < N.cost.counter ? 'off (under ' + N.cost.counter + ' slots)' :
       s && d.counteredRound === s.round ? 'used this round' : 'ready';
     return 'Spell slots ' + d.slots + '/' + N.slots + ' (+1 at his turn start per standing Focus Crystal: ' + n + ' standing). Counterspell: ' + cs +
-      ' (once a round, the first hero spell at him from within ' + N.sight + ' in his sight; 2 slots). Each turn: a Mildly Forbidden Teleport if a foe is ' +
-      'next to him (not two turns running), one spell, then a wind-up he can afford (next: ' + nextWindName(d) + '). A turn that starts at ' + N.restAt +
+      ' (once a round, the first hero spell at him from within ' + N.sight + ' in his sight; 2 slots). Each turn: a Mildly Forbidden Teleport ' + BLINK_WHEN +
+      ', ' + SPELL_TEXT + ', then a wind-up he can afford (next: ' + nextWindName(d) + '). A turn that starts at ' + N.restAt +
       ' slots or fewer is an Intermission: no action, +50% damage taken until his next turn, then ' + N.slots + ' slots. Encore at ' + threshold(u) + ' HP.' + guard;
   }
 
@@ -368,7 +378,9 @@
           if (!quiet()) DD.FX.text(unit, '🔮 +' + (d.slots - before) + ' (Focus Crystals)', { color: C.soul, size: 14 });
         } else syncSlots(unit);
       } else if (n) {
-        const healed = A().heal(null, unit, n * N.crystalHeal, { cause: 'status' });
+        // v3.7 (the h25 lone-survivor stall): the crystals feed the Encore, never past its threshold
+        const room = Math.max(0, threshold(unit) - unit.hp);
+        const healed = room > 0 ? A().heal(null, unit, Math.min(room, n * N.crystalHeal), { cause: 'status' }) : 0;
         d.stats.healed += healed || 0;
         if (healed && !quiet()) A().log('The Focus Crystals feed Galbraith\'s Encore: he heals ' + healed + ' (' + plural(n, 'crystal') + ' standing).', 'enemy');
       }
@@ -594,7 +606,27 @@
     if (target.kind === 'hero') sayNamed(unit, target, N.namedChance);   // now and then he names whom he aims at
     return api.act(unit, skillId, target, { anchor: 'unit' });
   }
-  /** One spell: Wall of Force against two melee heroes, Chain Lightning on a cluster, else the Frostbite Ray. */
+  /** v3.7: Chain Lightning winds up on its first foe (3 slots now; the mark follows it, the hops are picked as it lands). */
+  function windChain(unit, api, target) {
+    if (!active(target)) return false;
+    const it = api.windUp(unit, SK.chain, target, { track: true, label: 'Chain Lightning (Abridged)' });
+    if (!it) return false;
+    const d = boss(unit);
+    spend(unit, N.cost.chain);
+    d.stats.chains++;
+    if (!(target.kind === 'hero' && sayNamed(unit, target, N.namedChance))) bark(unit, 'chain', 0.8);
+    return true;
+  }
+  /** v3.7 (the h25 lone-survivor stall): nobody to cast at after his walk → teleport to an audience (1 slot), not two turns running. */
+  function audienceBlink(unit, api) {
+    const d = boss(unit);
+    if (d.lastBlink >= d.turns - 1 || d.slots < N.cost.blink || A().cantMove(unit)) return false;
+    const p = blinkSpot(unit);
+    if (!p || !p.seen) return false;
+    d.audience = true;
+    try { return blink(unit, api); } finally { d.audience = false; }
+  }
+  /** One spell: Wall of Force against two melee heroes, the Chain Lightning wind-up on a cluster, else the Frostbite Ray. */
   function castSpell(unit, api, blinked) {
     if (api.canUse(unit, SK.wall)) {
       const w = wallPlan(unit);
@@ -615,14 +647,19 @@
         if (incapacitated(unit) || api.state.result) return true;
       }
       pick = plan();
+      if (!pick && audienceBlink(unit, api)) {
+        if (incapacitated(unit) || api.state.result) return true;
+        pick = plan();
+      }
     }
     if (!pick) return false;
+    if (pick.skillId === SK.chain) return windChain(unit, api, pick.target);
     return fire(unit, api, pick.skillId, pick.target);
   }
-  /** The wind-up he can afford (Meteoric Displeasure and Power Word: Ouch take turns). */
+  /** The wind-up he can afford (Meteoric Displeasure and Power Word: Ouch take turns; a Chain Lightning wind-up may ride along). */
   function windNext(unit, api) {
     const d = boss(unit);
-    if (pendingWindup(unit)) return false;
+    if (windupOf(unit, SK.meteor) || windupOf(unit, SK.pw)) return false;
     const order = d.nextWind === 'pw' ? ['pw', 'meteor'] : ['meteor', 'pw'];
     for (let i = 0; i < order.length; i++) {
       const k = order[i];
@@ -692,11 +729,15 @@
   }
 
   // ---- skills ---------------------------------------------------------------------------------------------------------
+  // v3.7 doors re-check: a landing wind-up deals the number it showed (DD.AI.intentDmg, the HUD and AutoPlay leave high
+  // ground out), so no high-ground +25% on it: from the observatory's rim his 26s were 39 at a ×1.2 row, a one-shot.
+  // [v3.7 integrate] only a wind-up's landing (ctx.intent.windup): ctx.isIntent is true for every AI action (useNow runs
+  // through executeIntent too), which took the bonus off his at-once ray while DD.AI.estimate still showed it
   function zap(ctx, victim, amount, element, tags) {
-    return DD.Act.damage(ctx.user, victim, amount, { element: element || null, tags: tags || [] });
+    return DD.Act.damage(ctx.user, victim, amount, { element: element || null, tags: tags || [], noHighGround: !!(ctx.intent && ctx.intent.windup) });
   }
   eskill({ id: SK.ray, name: 'Galbraith\'s Frostbite Ray', icon: '🥶', kind: 'spell', tags: ['frost', 'ranged'], anchor: 'unit',
-    levels: [{ dmg: 14 }], target: { type: 'unit', range: [1, N.sight], filter: 'enemy', los: true },
+    levels: [{ dmg: N.ray }], target: { type: 'unit', range: [1, N.sight], filter: 'enemy', los: true },
     desc: function (L) { return 'Deal ' + L.dmg + ' frost damage to a foe within ' + N.sight + ' he can see. A cantrip: costs no slots.'; },
     flavor: 'Named after its inventor. Who is also the one firing it. Who would like you to know that.',
     execute: function (ctx) {
@@ -706,18 +747,20 @@
       ctx.foes.forEach(function (f) { if (active(f)) zap(ctx, f, ctx.L.dmg, 'frost'); });
       if (isGal(ctx.user)) boss(ctx.user).stats.rays++;
     } });
+  // v3.7 "Fair Fights": a wind-up (windChain spends the slots and starts it; the hops are picked where everybody stands
+  // when it lands, and the marked tiles show them live: spreading out is the counter)
   eskill({ id: SK.chain, name: 'Galbraith\'s Chain Lightning (Abridged)', icon: '⚡', kind: 'spell', tags: ['lightning', 'ranged', 'aoe'], anchor: 'unit',
-    cooldown: 1, levels: [{ dmg: 14 }], target: { type: 'unit', range: [1, N.sight], filter: 'enemy', los: true },
+    cooldown: 1, windupOnly: true, levels: [{ dmg: N.chain }], target: { type: 'unit', range: [1, N.sight], filter: 'enemy', los: true },
     area: { shape: 'custom', fn: function (ctx) { return ctx.target ? chainTiles(ctx.user, ctx.target, ctx.state) : []; } },
     canUse: slotGate(N.cost.chain),
     desc: function (L) {
-      return 'Spend ' + N.cost.chain + ' slots: deal ' + L.dmg + ' lightning damage to a foe within ' + N.sight + ' and to up to ' + N.chainHops +
-        ' more foes within ' + N.chainReach + ' of it.';
+      return 'Wind-up (' + N.cost.chain + ' slots): he marks a foe within ' + N.sight + ' he can see (the mark follows it). Next turn, if he can still see it ' +
+        'within ' + N.sight + ', ' + L.dmg + ' lightning damage to it and to up to ' + N.chainHops + ' more foes within ' + N.chainReach + ' of it. Spread out.';
     },
     flavor: 'The abridged edition. The unabridged one has a foreword. By him.',
     execute: function (ctx) {
       const u = ctx.user;
-      if (isGal(u)) { spend(u, N.cost.chain); boss(u).stats.chains++; }
+      if (isGal(u)) boss(u).stats.chainHits += ctx.foes.filter(active).length;
       let from = u;
       // a hop leaves from the foe it just struck: that foe flinches, it does not cast (fx_render beamShooter; the beams
       // play before the damage, so the renderer's struck-unit rule can't tell; fix:polish, render-ui's request)
@@ -758,15 +801,18 @@
     levels: [{ n: 1 }], target: { type: 'tile', range: [0, 40], filter: 'empty', los: false },
     desc: function () {
       return 'Spend ' + N.cost.blink + ' slot: teleport to a free floor tile at least ' + N.blinkMin + ' tiles from every foe (the nearest within ' +
-        N.blinkMax + '). He does it at the start of his turn when a foe is next to him, never two turns running.';
+        N.blinkMax + '). He does it ' + BLINK_WHEN + '.';
     },
     flavor: 'Forbidden by the Arcane Council, mildly. He chairs the Arcane Council.',
     execute: function (ctx) {
       const u = ctx.user, p = ctx.target;
       if (!p || !A().teleport(u, p.x, p.y)) return;
-      if (isGal(u)) { const d = boss(u); spend(u, N.cost.blink); d.lastBlink = d.turns; d.stats.blinks++; }
-      A().log('Galbraith\'s Mildly Forbidden Teleport! He reappears out of reach.', 'enemy');
-      bark(u, 'blink', 0.6);
+      const d = isGal(u) ? boss(u) : null;
+      const audience = !!(d && d.audience);
+      if (d) { spend(u, N.cost.blink); d.lastBlink = d.turns; d.stats.blinks++; if (audience) d.stats.audience = (d.stats.audience || 0) + 1; }
+      A().log(audience ? 'Galbraith\'s Mildly Forbidden Teleport! Nobody was watching, so he reappears where somebody is.' :
+        'Galbraith\'s Mildly Forbidden Teleport! He reappears out of reach.', 'enemy');
+      bark(u, audience ? 'audience' : 'blink', 0.6);
     } });
   eskill({ id: SK.rest, name: 'Galbraith\'s Intermission', icon: '💤', kind: 'utility', tags: [], anchor: 'self',
     levels: [{ n: 1 }], target: { type: 'self' },
@@ -785,7 +831,7 @@
       updateFlavor(u);
     } });
   eskill({ id: SK.meteor, name: 'Galbraith\'s Meteoric Displeasure', icon: '☄️', kind: 'spell', tags: ['fire', 'aoe'], anchor: 'ground', windupOnly: true,
-    levels: [{ dmg: 20 }], target: { type: 'tile', range: [0, 40], filter: 'any', los: false }, area: { shape: 'circle', size: 1 },
+    levels: [{ dmg: N.meteor }], target: { type: 'tile', range: [0, 40], filter: 'any', los: false }, area: { shape: 'circle', size: 1 },
     desc: function (L) {
       return 'Wind-up (' + N.cost.meteor + ' slots): next turn up to three meteors land, radius 1 around up to ' + N.meteorN + ' heroes: ' + L.dmg +
         ' fire damage to each foe in them.';
@@ -802,7 +848,7 @@
       if (n) bark(u, 'landed', 0.6);
     } });
   eskill({ id: SK.pw, name: 'Galbraith\'s Power Word: Ouch', icon: '🗯️', kind: 'spell', tags: ['ranged'], anchor: 'unit', windupOnly: true,
-    levels: [{ dmg: 26 }], target: { type: 'unit', range: [1, N.pwRange], filter: 'enemy', los: true },
+    levels: [{ dmg: N.pw }], target: { type: 'unit', range: [1, N.pwRange], filter: 'enemy', los: true },
     desc: function (L) {
       return 'Wind-up (' + N.cost.pw + ' slots): next turn the marked hero takes ' + L.dmg + ' damage, if Galbraith can still see that hero within ' +
         N.pwRange + ' (the mark follows the hero).';
@@ -817,7 +863,7 @@
       bark(u, 'landed', 0.6);
     } });
   eskill({ id: SK.finale, name: 'Galbraith\'s Grand Finale', icon: '🎆', kind: 'spell', tags: ['aoe'], anchor: 'self', windupOnly: true,
-    levels: [{ dmg: 20, r: 3 }], target: { type: 'self' }, area: { shape: 'circle', size: function (L) { return L.r; } },
+    levels: [{ dmg: N.finale, r: 3 }], target: { type: 'self' }, area: { shape: 'circle', size: function (L) { return L.r; } },
     desc: function (L) { return 'Wind-up: next turn ' + L.dmg + ' damage to each foe within ' + L.r + ' of him (the blast moves with him).'; },
     flavor: 'Please find your seats. Please stay in them. Please die in them.',
     execute: function (ctx) {
@@ -1095,8 +1141,9 @@
     hp: N.hp, mov: N.mov, armor: 0, init: 3,
     tags: ['boss', 'undead', 'lich', 'caster'], flags: { flying: true, large: true, immune: ['sleep'] }, resist: { poison: 0, frost: 0.5 },
     sprite: SPRITE,
-    // what he does at once (threat shading and AutoPlay read the slots); the wind-ups, the teleport and the Intermission
-    // are scripted by his turn (the DM's pattern)
+    // what he does at once (threat shading and AutoPlay read the slots; v3.7: Chain Lightning stays in them for its
+    // cooldown, windupOnly keeps it out of the shading); the wind-ups, the teleport and the Intermission are scripted by
+    // his turn (the DM's pattern)
     skills: KIT[1].slice(), ai: galTurn, aiStyle: STYLE, xp: 50, gold: [50, 70], hooks: HOOKS,
     passive: { name: 'Galbraith\'s Spell Slot Economy', icon: '🔮', desc: passiveText },
     named: NAMED,
@@ -1114,6 +1161,9 @@
       counter: ['Countered! Credit the inventor next time.', 'Galbraith\'s Counterspell! You\'re welcome.', 'Denied. That spell has my name on it.'],
       rest: ['Intermission! Ten minutes. Visit the gift shop.', 'Galbraith\'s Intermission. Buy a programme.'],
       blink: ['Galbraith\'s Mildly Forbidden Teleport! Personal space!', 'No touching the talent.'],
+      // v3.7: the teleport to an audience (nobody in his sight after his walk) and the Chain Lightning wind-up
+      audience: ['An empty house? For GALBRAITH? I think not.', 'Where is everyone? The show is HERE.'],
+      chain: ['Galbraith\'s Chain Lightning! Stand closer. Please.', 'Hold hands, everyone. It conducts better.'],
       wall: ['Galbraith\'s Wall of Force! Mind the fourth wall.', 'A wall. Of force. Of mine.'],
       meteor: ['Galbraith\'s Meteoric Displeasure! Look up.', 'Hold your applause. Hold your breath. Either.'],
       pw: ['Galbraith\'s Power Word: Ouch. Say it with me.', 'One word. My word. Ouch.'],

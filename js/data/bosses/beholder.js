@@ -24,9 +24,15 @@
 
   // ---- numbers (DESIGN §5 act 2 boss; v2 level band: a party of about level 3-4) -----------------------------------
   const N = {
-    hp: 220, beam: 12, reflect: 20, exam: 12, cone: 9, coneLen: 4, disintegrate: 26, disRange: 12, focus: 3,
-    floaterCap: 3, floaterHp: 12, floaterDmg: 5, gaze: 6, gaze2: 7, gazeRange: 99, closing: 10, mirrorTurns: 2,
+    hp: 220, beam: 14, reflect: 20, exam: 14, cone: 9, coneLen: 4, disintegrate: 32, disRange: 12, focus: 3,
+    floaterCap: 3, floaterHp: 12, floaterDmg: 5, gaze: 5, gaze2: 6, gazeRange: 99, closing: 10, mirrorTurns: 2,
   };
+  // v3.7 "Fair Fights" (plan §2.2, light touch): Clinical Gaze 6 / 7 -> 5 / 6. The gaze counts as a positional rule (cover,
+  // mirrors, standing next to her and a stun all counter it); her other damage already comes from wind-ups.
+  // v3.7 review: her wind-ups carry the requested damage-row cut (×1.45 -> ×1.2, contract code check (c), like the other
+  // act 1-2 bosses): rays and Eye Exam 12 -> 14, Disintegrate 26 -> 32 hit 17 / 38 in a fight at ×1.2, as 12 / 26 do at
+  // ×1.45 (docs/notes/bosses-act2.md "v3.7"). The cone (at once) and the floaters (adds) keep their numbers: they ease.
+  // [v3.7 integrate] her wind-ups (rays, Eye Exam, Disintegrate) land their shown number: no high-ground +25% on a landing.
   // [finish FF-4] closing time 14 -> 10 with her HP row 1.2 -> 1.1 (DD.Balance.encounters): her fights were dodge-slogs
   // (13-14 rounds in 500 paired fights, 63% past 12); now 11 rounds (40% past 12) at the same win rate (63% -> 65%)
   const IRIS = 'dr_iris';
@@ -379,7 +385,7 @@
       let self = false;
       ctx.units.forEach(function (o) {
         if (o === u) { self = true; return; }
-        if (active(o)) A().damage(u, o, ctx.L.dmg);
+        if (active(o)) A().damage(u, o, ctx.L.dmg, { noHighGround: true });
       });
       if (self && active(u)) reflect(u, tr, ctx.L);
     },
@@ -396,7 +402,7 @@
     execute: function (ctx) {
       ctx.tiles.forEach(function (p, i) { DD.FX.tile(p.x, p.y, 'crack', { parallel: i > 0, color: '#f2f2f2' }); });
       DD.FX.shake(6, 300);
-      ctx.units.forEach(function (o) { if (o !== ctx.user && active(o)) A().damage(ctx.user, o, ctx.L.dmg); });
+      ctx.units.forEach(function (o) { if (o !== ctx.user && active(o)) A().damage(ctx.user, o, ctx.L.dmg, { noHighGround: true }); });
     },
   });
 
@@ -413,7 +419,7 @@
         if (!active(f)) return;
         DD.FX.beam(ctx.user, f, { color: '#7dffb0', width: 12 });
         DD.FX.shake(9, 380, { parallel: true });
-        A().damage(ctx.user, f, ctx.L.dmg);
+        A().damage(ctx.user, f, ctx.L.dmg, { noHighGround: true });
         if (active(f)) DD.FX.text(f, 'Mostly not disintegrated!', { color: '#a8ffcf', size: 14 });
       });
     },
@@ -893,7 +899,7 @@
 
   // ---- enemies ---------------------------------------------------------------------------------------------------------------
   DD.registerEnemy({
-    id: IRIS, name: 'Dr. Iris', act: 2, tier: 'boss', hp: N.hp, mov: 0, armor: 0, init: 2,
+    id: IRIS, name: 'Dr. Iris', act: 2, tier: 'boss', pronoun: 'she', hp: N.hp, mov: 0, armor: 0, init: 2,
     tags: ['aberration', 'boss', 'beholder'], flags: { flying: true, large: true, immovable: true, immune: ['sleep'] }, resist: { poison: 0.5 },
     sprite: {
       base: 'custom', scale: 2.0, height: 58, width: 40, headY: -24, hover: 8,

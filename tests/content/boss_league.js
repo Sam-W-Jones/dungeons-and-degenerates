@@ -289,13 +289,17 @@
       terrain: function (tl) { if (tl.x === 4 && tl.y === 5) { tl.t = 'wall'; } } });
     const k = unit('lg_kelek'), m = unit('test_mage'), c = unit('test_cleric'), r = unit('test_rogue'), kn = unit('test_knight');
     [m, c, r, kn].forEach(bare);
-    m.hp = 10; c.hp = 12; r.hp = 20;
+    m.hp = 10; c.hp = 12; r.hp = 5;
     const Lm = DD.skillLevel(DD.getSkill('lg_missiles'), 1);
+    t.eq(Lm.n, 2, 'v3.7: two missiles (was 3)');
+    t.ok(!DD.Grid.los(k, r), 'the wall at (4,5) hides the rogue');
     const foes = DD.League.missileFoes(k).map(function (u) { return u.defId; });
-    t.eq(JSON.stringify(foes), JSON.stringify(['test_mage', 'test_cleric', 'test_rogue']), 'Evil Missiles pick up to 3 foes within ' + Lm.r + ', the weakest first (the knight is 12 away)');
+    t.eq(JSON.stringify(foes), JSON.stringify(['test_mage', 'test_cleric']),
+      'Evil Missiles pick up to ' + Lm.n + ' foes within ' + Lm.r + ' he can see, the weakest first (the weakest, the rogue, is behind a wall; the knight is 12 away)');
     const rec = hits(function () { useNow(k, 'lg_missiles', k); });
-    t.ok([m, c, r].every(function (u) { return rec.of(u).length === 1 && rec.of(u)[0].dealt === Lm.dmg; }) && !rec.of(kn).length,
-      'each takes ' + Lm.dmg + ' (the rogue behind a wall too: no line of sight needed)');
+    t.ok([m, c].every(function (u) { return rec.of(u).length === 1 && rec.of(u)[0].dealt === Lm.dmg; }) && !rec.of(r).length && !rec.of(kn).length,
+      'each takes ' + Lm.dmg + '; the rogue behind the wall is not hit (v3.7: they need sight)');
+    t.ok(/he can see/.test(DD.skillDesc(DD.getSkill('lg_missiles'), 1, k)), 'and the desc says so');
     // Meat Shield: half damage with Warduke next to him (and the estimate agrees)
     const w = unit('lg_warduke');
     k.hp = k.maxHp;
@@ -307,7 +311,7 @@
     k.hp = k.maxHp;
     lost = k.hp; act(function () { DD.Act.damage(null, k, 10, { cause: 'other' }); }); lost -= k.hp;
     t.eq(lost, 5, 'and so does the hit: 5');
-    // the fireball: radius 2 around a tile within 7, 16 fire to every unit there, League included
+    // the fireball: radius 2 around a tile within 7, its number (v3.7: 28; the doors re-check: 26) to every unit there, League included
     const Lf = DD.skillLevel(DD.getSkill('lg_fireball'), 1);
     put(w, 9, 0);
     put(m, 6, 6); put(c, 6, 7); put(r, 9, 9); put(unit('lg_zarak'), 7, 6);
@@ -323,9 +327,51 @@
     t.ok(rec2.of(m).length === 1 && rec2.of(m)[0].dealt === Lf.dmg && rec2.of(c).length === 1, 'the heroes in it take ' + Lf.dmg);
     t.ok(rec2.of(z).length === 1 && rec2.of(z)[0].dealt === Lf.dmg, 'League included: Zarak takes ' + Lf.dmg + ' too');
     t.ok(!rec2.of(r).length, 'nobody outside the marked tiles');
+    // the doors re-check (the lead's call, Dec 9: no wind-up takes a full-HP hero to 0 on its own): from high ground (the
+    // podium) the Fireball still lands the number it showed, and at a ×1.2 act-4 row that number stays under the lightest
+    // level-5 hero (Syllamin, 32 max HP)
+    const hi = DD.Grid.tile(k.x, k.y), hWas = hi.h;
+    hi.h = (DD.Grid.tile(6, 6).h || 0) + 2;
+    [m, c].forEach(function (u) { u.hp = u.maxHp; });
+    slotOf(k, 'lg_fireball').cd = 0;
+    const it3 = act(function () { return DD.AI.windUp(k, 'lg_fireball', { x: 6, y: 6 }, { anchor: 'ground', label: 'Unspeakable Fireball' }); });
+    const shown = DD.AI.intentDmg(k, it3), hg = DD.AI.estimate(k, m, Lf.dmg, 'fire');
+    const rec3 = hits(function () { land(k, it3); });
+    hi.h = hWas;
+    t.ok(hg > Lf.dmg && rec3.of(m).length === 1 && rec3.of(m)[0].dealt === shown,
+      'from high ground (an attack would be ' + hg + ') it lands its shown number, ' + shown + ' (dealt ' + (rec3.of(m)[0] || {}).dealt + ')');
+    t.ok(Math.round(Lf.dmg * 1.2) < 32, 'its number at ×1.2 (' + Math.round(Lf.dmg * 1.2) + ') never one-shots a full-HP level-5 hero (32 max HP the lightest)');
     // with one hero in reach, no fireball
     put(r, 0, 10); put(m, 10, 0);
     t.eq(DD.League.fireballCenter(k), null, 'one hero in reach: no fireball');
+  });
+
+  // v3.7 (v37:doors:review): the Fireball turn is a concentration turn, and the cooldown hands the next turn to the missiles
+  T.suite('boss_league: v3.7 — Kelek\'s turn: a Fireball wind-up and no missiles, then (cooldown 1) missiles and no Fireball', function (t) {
+    if (!ready(t)) return;
+    arena({ heroes: [{ id: 'test_mage', x: 6, y: 6, level: 5 }, { id: 'test_cleric', x: 6, y: 7, level: 5 }, { id: 'test_knight', x: 10, y: 0, level: 5 }],
+      enemies: [{ id: 'lg_kelek', x: 2, y: 6 }] });
+    const k = unit('lg_kelek'), m = unit('test_mage'), c = unit('test_cleric');
+    [m, c].forEach(function (u) { bare(u); u.maxHp = u.hp = 200; });
+    t.eq(DD.getSkill('lg_fireball').cooldown, 1, 'the Fireball\'s cooldown is 1');
+    const used = [];
+    DD.Act.addRule({ id: 'test_lg_used', name: 'used', silent: true, hooks: { onSkillUsed: function (ctx) {
+      if (!DD.Act.simulating && ctx.user === k) used.push(ctx.skill ? ctx.skill.id : (ctx.def ? ctx.def.id : '?'));
+    } } });
+    try {
+      let rec = hits(function () { act(function () { DD.AI.act(k); }); });
+      const fb = windup(k, 'lg_fireball');
+      t.ok(!!fb, 'two heroes within radius 2 of a tile he can see: he winds up the Unspeakable Fireball');
+      t.ok(!rec.some(function (x) { return x.skill === 'lg_missiles'; }) && used.indexOf('lg_missiles') < 0, 'and fires no Evil Missiles that turn');
+      t.ok(slotOf(k, 'lg_fireball').cd > 0, 'the Fireball cools down from the wind-up');
+      // his next turn: the Fireball landed (cleared here), its cooldown still runs, so the missiles fly
+      k.intents = [];
+      used.length = 0;
+      rec = hits(function () { act(function () { DD.AI.act(k); }); });
+      t.ok(!windup(k, 'lg_fireball'), 'on cooldown: no Fireball');
+      t.ok(rec.some(function (x) { return x.skill === 'lg_missiles'; }), 'Evil Missiles instead (' + used.join(', ') + ')');
+    } finally { DD.Act.removeRule('test_lg_used'); }
+    t.ok(/winds up the Unspeakable Fireball .* on a turn he does not, he fires Evil Missiles/.test(DD.getEnemy('lg_kelek').passive.desc(k)), 'his inspect line says so');
   });
 
   // ---- Skylla ----------------------------------------------------------------------------------------------------
@@ -440,20 +486,21 @@
     t.ok(!!d && d.on && d.hype === 0, 'the League\'s fight memory, Hype 0');
     d.expended = true;   // Skylla's Expendable Friends is spent: the kills below land where they are aimed
     const k = unit('lg_kelek'), w = unit('lg_warduke'), sk = unit('lg_skylla'), z = unit('lg_zarak'), zg = unit('lg_zargash');
-    // sources: a round end +10, a downed hero +20, a fallen member +10
+    // sources: a round end +R (v3.7: 25, was 10), a downed hero +20, a fallen member +10
+    const R = DD.League.N.hypeRound;
     DD.Combat.endRound();
-    t.eq(d.hype, 10, '+10 at the end of a round');
-    t.ok(s.rules.some(function (r) { return r.id === 'lg_hype' && r.name === 'Villain Hype 10/100'; }), 'the chip shows it');
+    t.eq(d.hype, R, '+' + R + ' at the end of a round');
+    t.ok(s.rules.some(function (r) { return r.id === 'lg_hype' && r.name === 'Villain Hype ' + R + '/100'; }), 'the chip shows it');
     const h = s.units.filter(function (u) { return u.kind === 'hero' && !u.downed; })[0];
     act(function () { DD.Act.kill(h, k); });
-    t.eq(d.hype, 30, '+20 for a downed hero');
+    t.eq(d.hype, R + 20, '+20 for a downed hero');
     t.eq(DD.League.frontman(s), k, 'the frontman: Kelek');
     t.eq(DD.League.songCount(s), 6, 'five singers, Kelek on the podium counts twice: 6');
     act(function () { DD.Act.addStatus(z, 'stun', { turns: 1 }, null); DD.Act.addStatus(sk, 'charmed', { turns: 1 }, h); });
     t.eq(DD.League.songCount(s), 4, 'stunned and charmed members don\'t sing');
     act(function () { DD.Act.removeStatus(z, 'stun', { silent: true }); DD.Act.removeStatus(sk, 'charmed', { silent: true }); });
     act(function () { DD.Act.kill(k, null); });
-    t.eq(d.hype, 40, '+10 for a fallen member');
+    t.eq(d.hype, R + 30, '+10 for a fallen member');
     t.eq(DD.League.frontman(s), w, 'Kelek down: Warduke fronts');
     act(function () { DD.Act.kill(w, null); });
     t.eq(DD.League.frontman(s), sk, 'then Skylla');
@@ -461,7 +508,7 @@
     t.eq(DD.League.frontman(s), zg, 'then Zargash');
     act(function () { DD.Act.kill(zg, null); });
     t.eq(DD.League.frontman(s), z, 'then Zarak');
-    t.eq(d.hype, 70, 'and every fall paid +10');
+    t.eq(d.hype, R + 60, 'and every fall paid +10');
     // the song: at 100, on the frontman's turn
     const s2 = startFight(4);
     s2.aiOff = true;
@@ -477,18 +524,20 @@
     t.eq(d2.hype, 0, 'the meter resets');
     t.ok(!windup(kk, 'lg_fireball'), 'instead of the Fireball');
     const tiles = DD.AI.intentTiles(kk, it);
-    t.ok(onList(tiles, heroesOn[0]) && onList(tiles, heroesOn[1]) && !onList(tiles, heroesOn[2]), 'marked: within 3 of a singer');
+    t.ok(onList(tiles, heroesOn[0]) && onList(tiles, heroesOn[1]) && !onList(tiles, heroesOn[2]), 'marked: within ' + DD.skillLevel(DD.getSkill('lg_theme'), 1).r + ' of a singer');
     const n = DD.League.songCount(s2);
-    const per = DD.skillLevel(DD.getSkill('lg_theme'), 1).dmg;
-    t.eq(DD.AI.intentDmg(kk, it), per * n, 'its number: ' + per + ' × ' + n + ' voices');
+    // the doors fix (v3.7): one voice is the skill's dmg, each further voice adds perDmg
+    const L1 = DD.skillLevel(DD.getSkill('lg_theme'), 1);
+    const song = function (v) { return L1.dmg + Math.max(0, v - 1) * L1.perDmg; };
+    t.eq(DD.AI.intentDmg(kk, it), song(n), 'its number: ' + L1.dmg + ' + ' + L1.perDmg + ' × ' + (n - 1) + ' further voices');
     // a singer stunned before it lands: the number drops, and so does the hit
     act(function () { DD.Act.addStatus(unit('lg_zarak'), 'stun', { turns: 1 }, null); });
     const n2 = DD.League.songCount(s2);
-    t.eq(DD.AI.intentDmg(kk, it), per * n2, 'one voice down: ' + per * n2);
+    t.eq(DD.AI.intentDmg(kk, it), song(n2), 'one voice down: ' + song(n2));
     heroesOn.forEach(function (u) { bare(u); u.hp = u.maxHp; });
     const rec = hits(function () { land(kk, it); });
-    t.ok(rec.of(heroesOn[0]).length === 1 && rec.of(heroesOn[0])[0].dealt === per * n2 && rec.of(heroesOn[1])[0].dealt === per * n2,
-      'every hero on the marked tiles takes ' + per * n2 + ' (' + JSON.stringify(rec.of(heroesOn[0])[0]) + ')');
+    t.ok(rec.of(heroesOn[0]).length === 1 && rec.of(heroesOn[0])[0].dealt === song(n2) && rec.of(heroesOn[1])[0].dealt === song(n2),
+      'every hero on the marked tiles takes ' + song(n2) + ' (' + JSON.stringify(rec.of(heroesOn[0])[0]) + ')');
     t.ok(!rec.of(heroesOn[2]).length, 'nobody off them');
     t.ok(!rec.some(function (x) { return x.target.side === 'enemy'; }), 'the League sings at the heroes, not at itself');
     // QA FIGHTS-10: the narration follows the outcome (a hit: league_song; every hero out of the red: league_song_whiff)
@@ -499,6 +548,50 @@
     const rec2 = hits(function () { land(kk, it); });
     t.ok(!rec2.some(function (x) { return x.target.kind === 'hero'; }), 'everybody stepped out: nobody hit');
     t.ok(sung('league_song') === 1 && sung('league_song_whiff') === 1, 'and the narration says it hit nobody (' + sung('league_song') + '/' + sung('league_song_whiff') + ')');
+  });
+
+  T.suite('boss_league: v3.7 fix — the full choir leaves every hero a safe tile within one move, and stays under ~60% of an act-4 hero', function (t) {
+    if (!ready(t)) return;
+    const s = startFight(5);
+    s.aiOff = true;
+    const d = s.data.league, kk = unit('lg_kelek');
+    t.eq(DD.League.songCount(s), 6, 'the full choir: five singers, Kelek on the podium twice');
+    const L1 = DD.skillLevel(DD.getSkill('lg_theme'), 1);
+    const full = L1.dmg + 5 * L1.perDmg;
+    // the lead's call: a full choir must not exceed about 60% of a hero's max HP (an act-4 hero ~50 HP) at the act-4 row
+    // the tuner aims for (×1.2 or less), and never one-shots a full-HP hero. The doors re-check: the fight scales and
+    // rounds each part on its own (DD.AI.fightLevel: the first voice and the further-voice number), as the landing does
+    const at12 = Math.round(L1.dmg * 1.2) + 5 * Math.round(L1.perDmg * 1.2);
+    t.ok(at12 <= 31, 'a full choir is ' + full + ', ' + at12 + ' at ×1.2 (≤ 31: ~60% of a 50-HP act-4 hero, under the lightest level-5 hero\'s 32)');
+    // the heroes up in the War Room among the singers, one of them slowed to a single step: the red would cover every tile
+    // it could reach
+    const hs = s.units.filter(function (u) { return u.kind === 'hero'; });
+    put(hs[0], 6, 2); put(hs[1], 4, 3); put(hs[2], 8, 2); put(hs[3], 10, 2);
+    hs[0].mov = 1;
+    const plain = DD.League.songTiles(s);
+    const red = {};
+    plain.forEach(function (p) { red[key(p)] = true; });
+    const boxed = [];
+    DD.Grid.reachable(hs[0], DD.Combat.effectiveMov(hs[0]), { aoo: true }).forEach(function (e, k) { boxed.push(red[k] ? 1 : 0); });
+    t.ok(red[key(hs[0])] && boxed.length > 0 && boxed.every(Boolean), 'without the fix: every tile the slowed hero could reach is red (' + boxed.length + ' tiles)');
+    d.hype = 100;
+    act(function () { DD.AI.act(kk); });
+    const it = windup(kk, 'lg_theme');
+    if (!t.ok(!!it, 'Kelek winds up The Theme Song')) return;
+    const v = DD.League.songCount(s);
+    t.eq(DD.AI.intentDmg(kk, it), L1.dmg + (v - 1) * L1.perDmg, 'its number with ' + v + ' voices (Kelek may step off the podium after leading it)');
+    const tiles = DD.AI.intentTiles(kk, it), set = {};
+    tiles.forEach(function (p) { set[key(p)] = true; });
+    let inRed = 0;
+    hs.forEach(function (u) {
+      if (!set[key(u)]) return;
+      inRed++;
+      let safe = null;
+      DD.Grid.reachable(u, DD.Combat.effectiveMov(u), { aoo: true }).forEach(function (e, k) { if (!safe && !set[k]) safe = k; });
+      t.ok(!!safe, u.name + ' (move ' + DD.Combat.effectiveMov(u) + ', in the red at ' + key(u) + ') has an unmarked tile within one move: ' + safe);
+    });
+    t.ok(inRed >= 2, inRed + ' heroes stood in the red when the song began');
+    t.ok(tiles.length < plain.length && tiles.length >= plain.length - hs.length, 'the song leaves a gap per trapped hero, no more (' + plain.length + ' → ' + tiles.length + ' tiles)');
   });
 
   // ---- Too Evil to Drown, the Trapdoor Lever --------------------------------------------------------------------

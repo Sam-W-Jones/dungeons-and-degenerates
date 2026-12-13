@@ -255,10 +255,15 @@
     fire(U('a1_gob_grunt'), 'a1_gob_poke', { x: 3, y: 4 });
     t.eq(rat.hp, 3, 'pointy stick: friendly fire on the goblin\'s own rat (9 - 6)');
     t.ok(!DD.Grid.tile(4, 4).obj, 'pointy stick: pokes the crate behind to splinters (6 HP)');
+    // Rock Toss (v3.7): up to 4 tiles, in line of sight (a pillar in the way stops it)
     sb({ heroes: [{ id: 'test_mage', x: 5, y: 4 }], enemies: [{ id: 'a1_gob_grunt', x: 2, y: 4 }], objects: [{ x: 3, y: 4, id: 'pillar' }] });
     h = H('test_mage'); hp = h.hp;
     fire(U('a1_gob_grunt'), 'a1_gob_rock', h);
-    t.eq(hp - h.hp, 4, 'rock toss: 4, lobbed over a pillar');
+    t.eq(hp - h.hp, 0, 'rock toss: no line of sight past a pillar, no throw (v3.7)');
+    sb({ heroes: [{ id: 'test_mage', x: 6, y: 4 }], enemies: [{ id: 'a1_gob_grunt', x: 2, y: 4 }] });
+    h = H('test_mage'); hp = h.hp;
+    fire(U('a1_gob_grunt'), 'a1_gob_rock', h);
+    t.eq(hp - h.hp, 4, 'rock toss: 4, at a hero 4 tiles away in the open');
 
     // Slingshot Kid: first unit in the line only (friend or foe); Nyah Nyah taunts
     sb({ heroes: [{ id: 'test_mage', x: 4, y: 4 }, { id: 'test_cleric', x: 5, y: 4 }], enemies: [{ id: 'a1_gob_kid', x: 1, y: 4 }] });
@@ -781,9 +786,13 @@
     kn = H('test_knight'); bug = U('a1_bugbear');
     t.ok(bug.x === 4 && bug.y === 3 && bug.hp === bug.maxHp - 3 && kn.maxHp - kn.hp === 7 - kn.armor + Math.ceil(kn.maxHp * 0.25),
       'bugbear vs a pit: steps around (the knight\'s slash: −' + (bug.maxHp - bug.hp) + '), throws him in (−' + (kn.maxHp - kn.hp) + ')');
-    // a group further away: the bar stool
+    // a group further away: the bar stool, from where he stands (v3.7: 2-5 tiles, line of sight, never after a walk)
+    sb({ ai: true, initiative: 'enemiesFirst', heroes: [{ id: 'test_mage', x: 7, y: 6 }, { id: 'test_cleric', x: 7, y: 7 }], enemies: [{ id: 'a1_bugbear', x: 4, y: 4 }] });
+    t.ok(H('test_mage').maxHp - H('test_mage').hp === 6 && H('test_cleric').maxHp - H('test_cleric').hp === 6 && key(U('a1_bugbear')) === '4,4',
+      'bugbear: a bar stool into the pair out of reach, from where he stands (6 each)');
     sb({ ai: true, initiative: 'enemiesFirst', heroes: [{ id: 'test_mage', x: 7, y: 6 }, { id: 'test_cleric', x: 7, y: 7 }], enemies: [{ id: 'a1_bugbear', x: 2, y: 3 }] });
-    t.ok(H('test_mage').maxHp - H('test_mage').hp === 6 && H('test_cleric').maxHp - H('test_cleric').hp === 6, 'bugbear: a bar stool into the pair out of reach (6 each)');
+    t.ok(H('test_mage').hp === H('test_mage').maxHp && H('test_cleric').hp === H('test_cleric').maxHp && key(U('a1_bugbear')) !== '2,3',
+      'bugbear: the pair 8+ tiles off: he walks up, no stool after the walk (' + key(U('a1_bugbear')) + ')');
 
     // Cube: digesting → it does not wander off, nor re-engulf the hero it holds (Engulf left ready to tempt it)
     sb({ ai: true, heroes: [{ id: 'test_cleric', x: 8, y: 8 }, { id: 'test_mage', x: 3, y: 4 }], enemies: [{ id: 'a1_cube', x: 4, y: 4 }] });
@@ -1175,5 +1184,95 @@
     });
     t.ok(Object.keys(enemySide).length > 0, Object.keys(enemySide).length + ' enemy-side skills checked against ' + Object.keys(heroNames).length + ' hero-side names');
     t.eq(clashes.length, 0, 'no shared display names' + (clashes.length ? ': ' + clashes.join('; ') : ''));
+  });
+
+  // v3.7 "Fair Fights" (B1 `v37:enemies-12`, plan §2.0): a fromStand skill (Rock Toss, Bar Stool Toss, Spit Out Previous
+  // Adventurer) never fires after a walk, whichever planner calls it (the default turn, bugbearPlan, cubePlan's actSkill).
+  T.suite('enemies_act1: v3.7 move or shoot — no Rock Toss, Bar Stool Toss or Spit after a walk', function (t) {
+    const from = DD.problems.length;
+    /** `id`'s own turn after a walk from `a` to `b` (pinned there: mov 0), and the control standing on `b`. */
+    function afterWalk(heroes, id, a, b) {
+      const def = DD.getEnemy(id), real = def.ai;
+      const run = function (walk) {
+        sb({ w: 11, h: 9, heroes: heroes, enemies: [{ id: id, x: walk ? a.x : b.x, y: walk ? a.y : b.y }] });
+        const u = U(id);
+        const hp0 = DD.Combat.heroes().reduce(function (n, h) { return n + h.hp; }, 0);
+        def.ai = function (unit, api) {
+          if (walk) api.moveTo(unit, b.x, b.y);
+          unit.mov = 0;
+          return typeof real === 'function' ? real(unit, api) : api.defaultTurn(unit, real);
+        };
+        let used;
+        try { used = usesOf(u, function () { act(function () { DD.AI.act(u); }); }); } finally { def.ai = real; }
+        const lost = hp0 - DD.Combat.heroes().reduce(function (n, h) { return n + h.hp; }, 0);
+        return { used: used, at: key(u), lost: lost };
+      };
+      return { walked: run(true), still: run(false) };
+    }
+    const CASES = [
+      { id: 'a1_gob_grunt', skill: 'a1_gob_rock', planner: 'the default turn', heroes: [{ id: 'test_mage', x: 8, y: 4 }], a: { x: 1, y: 4 }, b: { x: 4, y: 4 }, dmg: 4 },
+      { id: 'a1_bugbear', skill: 'a1_bugbear_stool', planner: 'bugbearPlan', heroes: [{ id: 'test_mage', x: 7, y: 4 }, { id: 'test_cleric', x: 7, y: 5 }], a: { x: 1, y: 4 }, b: { x: 3, y: 4 }, dmg: 12 },
+      { id: 'a1_cube', skill: 'a1_cube_spit', planner: 'cubePlan (actSkill)', heroes: [{ id: 'test_mage', x: 7, y: 4 }], a: { x: 1, y: 4 }, b: { x: 2, y: 4 }, dmg: 4 },
+    ];
+    CASES.forEach(function (c) {
+      t.ok(DD.AI.fromStand(DD.getSkill(c.skill)), c.skill + ' is flagged fromStand');
+      const r = afterWalk(c.heroes, c.id, c.a, c.b);
+      t.ok(r.still.used.indexOf(c.skill) >= 0 && r.still.lost === c.dmg, c.id + ' (' + c.planner + '): standing on ' + key(c.b) + ' it uses ' + c.skill + ' (' + r.still.used.join() + ', −' + r.still.lost + ')');
+      t.ok(r.walked.at === key(c.b) && r.walked.used.indexOf(c.skill) < 0 && r.walked.lost === 0,
+        c.id + ' (' + c.planner + '): walked there this turn, ' + c.skill + ' does not fire (' + r.walked.used.join() + ', −' + r.walked.lost + ')');
+    });
+    // the goblin's default turn on its own: out of reach, it walks up and throws nothing (it used to rock after the walk)
+    sb({ ai: true, initiative: 'enemiesFirst', w: 11, heroes: [{ id: 'test_mage', x: 9, y: 4 }], enemies: [{ id: 'a1_gob_grunt', x: 1, y: 4 }] });
+    t.ok(key(U('a1_gob_grunt')) !== '1,4' && H('test_mage').hp === H('test_mage').maxHp, 'goblin grunt 8 tiles off: walks up (' + key(U('a1_gob_grunt')) + '), no rock after the walk');
+    // the reach shading reads the rock from the goblin's own tile only (its walk is not added to a fromStand skill)
+    sb({ w: 11, heroes: [{ id: 'test_mage', x: 1, y: 4 }], enemies: [{ id: 'a1_gob_grunt', x: 9, y: 4 }] });
+    const r = DD.AI.reachOf(U('a1_gob_grunt'));
+    t.ok(r.tiles.has('5,4') && !r.tiles.has('1,4'), 'the goblin\'s rock shades 4 tiles from where he stands, not walk + 4 (spear: walk 4 + reach 2)');
+    noErrors(t, from, 'v3.7 move or shoot');
+  });
+
+  // [v37:enemies-12:review] the plan §2.1 act-1 numbers as data AND as what the targeting allows, plus the descs, and
+  // DESIGN §8's "act 1 reaches at most 5 tiles".
+  T.suite('enemies_act1: v3.7 numbers — act 1 reaches at most 5 tiles; ranges, line of sight and move or shoot as the plan says', function (t) {
+    const from = DD.problems.length;
+    // [user, skill, range [min, max], line of sight needed, fromStand]
+    const TABLE = [
+      ['a1_gob_grunt', 'a1_gob_rock', [1, 4], true, true],
+      ['a1_bugbear', 'a1_bugbear_stool', [2, 5], true, true],
+      ['a1_cube', 'a1_cube_spit', [1, 5], true, true],
+      ['a1_critic', 'a1_critic_review', [1, 5], true, false],
+      ['a1_kobold_rep', 'a1_rep_memo', [1, 5], true, false],
+    ];
+    /** Can `id` standing on 1,4 target the tile d east of it (a hero there; a pillar on 2,4 if asked)? */
+    const canHit = function (id, sk, d, pillar) {
+      sb({ w: 11, heroes: [{ id: 'test_mage', x: 1 + d, y: 4 }], enemies: [{ id: id, x: 1, y: 4 }], objects: pillar ? [{ x: 2, y: 4, id: 'pillar' }] : [] });
+      const u = U(id), sl = DD.Combat.slotsOf(u).filter(function (s) { return s.id === sk; })[0];
+      return DD.Targeting.validTargets(u, sl).some(function (p) { return p.x === 1 + d && p.y === 4; });
+    };
+    TABLE.forEach(function (r) {
+      const s = DD.getSkill(r[1]), d = DD.AI.skillDesc(s, 1, null);
+      t.ok(s.target.range[0] === r[2][0] && s.target.range[1] === r[2][1] && s.target.los === r[3] && DD.AI.fromStand(s) === r[4],
+        r[1] + ': range ' + r[2].join('-') + ', line of sight, fromStand ' + r[4]);
+      t.ok(canHit(r[0], r[1], r[2][1]) && !canHit(r[0], r[1], r[2][1] + 1), r[1] + ': ' + r[2][1] + ' tiles off is a target, ' + (r[2][1] + 1) + ' is not');
+      t.ok(!canHit(r[0], r[1], 3, true), r[1] + ': a pillar in the way blocks it');
+      t.ok(d.indexOf(r[2][1] + ' tiles away in line of sight') >= 0, r[1] + ': the desc names the range and line of sight');
+      if (r[4]) t.ok(/can't move and use it in the same turn/.test(d), r[1] + ': the desc says it never follows a walk');
+    });
+    // the Slingshot: a 5-tile line (was 6): a hero 5 tiles off is hit, one 6 tiles off is not
+    t.eq(L1('a1_kid_sling').len, 5, 'Slingshot: a 5-tile line');
+    [[5, 5], [6, 0]].forEach(function (c) {
+      sb({ w: 11, heroes: [{ id: 'test_mage', x: 1 + c[0], y: 4 }], enemies: [{ id: 'a1_gob_kid', x: 1, y: 4 }] });
+      const h = H('test_mage'), hp = h.hp;
+      fire(U('a1_gob_kid'), 'a1_kid_sling', { x: 2, y: 4 });
+      t.eq(hp - h.hp, c[1], 'Slingshot at a hero ' + c[0] + ' tiles down the line: ' + c[1]);
+    });
+    // DESIGN §8 (v3.7): no act-1 enemy skill reaches past 5 tiles
+    const far = [];
+    mySkills().forEach(function (s) {
+      const rg = s.target && Array.isArray(s.target.range) ? s.target.range[1] : 0, len = DD.skillLevel(s, 1).len || 0;
+      if (rg > 5 || len > 5) far.push(s.id + ' (' + Math.max(rg, len) + ')');
+    });
+    t.eq(far.join(', '), '', 'no act-1 enemy skill reaches past 5 tiles');
+    noErrors(t, from, 'v3.7 numbers');
   });
 })();

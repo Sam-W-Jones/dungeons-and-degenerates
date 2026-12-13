@@ -469,3 +469,22 @@ Adversarial review of "Approval Rating" against plan §4.6 (code path read end t
 - Plan §4.6 added the three lines to `CREDIT_LINES` ("same event, same 50%"). QA-4 (the lead decides): they are a pool of
   their own, joined to the credit lines only on a credit that healed him, so a full-HP Buga never claims "Hit points:
   ALSO UP".
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 SMALL)
+The user (Dec 7): the healers are outliers; "bring other characters up rather than nerf winrate across the board".
+### What changed
+- **The applause heals him 3 HP per credit (was 2)**: `APPLAUSE_HEAL` 2 -> 3 (`js/data/heroes/buga.js` 20); the passive
+  reads it ("... he takes the credit: +2 gold, and the applause heals him 3 HP."). The gold (2, 3 with the Chain of
+  Office) is unchanged. Still his one conditional heal (via 'lift:buga'), self only, never while he is down.
+- HUD preview, AutoPlay: the heal fires inside the kill, so the killing blow's preview shows +3 on a hurt Buga and the
+  exact pass reads it. DD.AI.estimate: nothing to estimate.
+### Why (lifts plan §1)
+1.14x; healer dependence 0.32; his applause heal (4.0 a fight) is all the sustain he has. Expected: ~+1.5 a fight.
+### Tests
+`tests/content/hero_buga.js`: the conditional-heal pins (APPLAUSE_HEAL 3, +3 per credit, three credits +9) and the
+suite "hero_buga: v3.7 lift — the applause heals him 3 HP per credit (was 2)" (the passive text, the killing blow's
+preview shows +3 on him, the kill heals 3).
+### Deviations
+- None.
+### Requests
+- Lift integrator / lead: `docs/notes/v2-digest.md` §2 still quotes "the applause heals him 2 HP": regenerate (plan §5).

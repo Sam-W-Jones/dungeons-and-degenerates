@@ -166,9 +166,19 @@
   function fineTiles(u, r) {
     return G().shape('circle', { x: u.x, y: u.y }, null, r).filter(function (q) {
       const o = G().unitAt(q.x, q.y);
-      if (o === u) return G().terrain(G().tile(q.x, q.y)).id !== 'ice';
+      if (o === u) return ownTileBurns(q.x, q.y);
       return !o || G().hostile(u, o);
     });
+  }
+  /** This Is Fine's guard for the tile under him ([v3.7] Hot Zoomies' stop tile too): never the ice he stands on. Pure. */
+  function ownTileBurns(x, y) { const tl = G().tile(x, y); return !!tl && G().terrain(tl).id !== 'ice'; }
+  /** [v3.7] Would ignite() leave a fire surface on (x, y) (ignoring element reactions)? Pure (AutoPlay's quick look). */
+  function takesFire(x, y) {
+    const tl = G().tile(x, y);
+    if (!tl) return false;
+    const td = G().terrain(tl);
+    if (tl.surface) return tl.surface.id === 'fire';
+    return !td.liquid && td.walkable !== false && !td.pit && !(tl.obj && G().objBlocksMove && G().objBlocksMove(tl.obj));
   }
 
   function puppyCheck(ctx) {
@@ -326,10 +336,19 @@
       },
     },
     canUse: function (ctx) { return ctx.user && DD.Act.cantMove(ctx.user) ? 'Can\'t move! No zoomies.' : true; },
+    // [v3.7] the tile he stops on burns too (This Is Fine's guard: never the ice under him), so Hot Dog pays at his turn end
     desc: function (L, user) {
-      return 'Dash up to ' + plural(reach(user, 'peb_zoomies', L.len), 'tile') + ', leaving fire (' + plural(L.turns, 'round') + ') on every tile Pebbles leaves, except under allies.';
+      return 'Dash up to ' + plural(reach(user, 'peb_zoomies', L.len), 'tile') + ', leaving fire (' + plural(L.turns, 'round') +
+        ') on every tile his paws touch, except under allies.';
     },
     flavor: 'Nobody knows what starts the zoomies. Everybody knows what ends them: the carpet.',
+    // [v3.7] AutoPlay's quick look: the Hot Dog heal the burning stop tile sets up (its E1 landing value reads the board as
+    // it is, before the fire; the exact pass reads the dry run's end tile, so ctx.autoplay counts nothing here)
+    aiScore: function (ctx) {
+      const u = ctx && ctx.user, tg = ctx && ctx.target;
+      if (!u || !tg || ctx.autoplay || !G().feelsFloor(u) || cozyAt(u, tg.x, tg.y) || !ownTileBurns(tg.x, tg.y) || !takesFire(tg.x, tg.y)) return 0;
+      return healWorth(u, cozyHeal(u));
+    },
     execute: function (ctx) {
       const u = ctx.user;
       const len = reachOf(u, ctx.skill, ctx.level, ctx.L.len);
@@ -344,6 +363,8 @@
         if (o && o !== u) return;   // allies he zoomed past keep their feet unburnt
         ignite(u, q.x, q.y, ctx.L.turns, i > 0);
       });
+      // [v3.7] and the tile he stopped on (wherever the dash ended)
+      if (walked.length && active(u) && ownTileBurns(u.x, u.y)) ignite(u, u.x, u.y, ctx.L.turns, left.length > 0);
       if (walked.length) DD.Act.maybeBark(u, 'move', 0.3);
     },
   });

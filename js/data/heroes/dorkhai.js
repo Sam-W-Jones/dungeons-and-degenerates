@@ -10,7 +10,7 @@
  *   costs nothing (its skill is ready again).
  *   The reward: Guild Seals (dor_seal, quest: 'reward'): +1 skill-hit damage per seal (2 from his level 5) on the holder's own skill hits and
  *   attacks of opportunity (o.flat), cap 3 (4 with The Grandfather Clause), lost on a down, dispellable.
- *   The Admin Fee (his ONE conditional heal, D9): when an ally finishes one of his jobs, once a round, he heals 4 (+2 with
+ *   The Admin Fee (his ONE conditional heal, D9): when an ally finishes one of his jobs, once a round, he heals 4 (+3 with
  *   the Moth-Eaten Guild Coat) through DD.Act.heal(dork, dork, n, { via: 'lift:dorkhai' }) behind an active() check.
  *   Never a heal button, an HP threshold, a revive or a combat-start shield; he heals nobody else.
  *   The Hjalmar exchanges: both sides live HERE (DD.Dorkhai.HJ; hjalmar.js stays frozen, plan D12), barked with
@@ -29,7 +29,7 @@
   const K_BOUNTY = 'dor_q_bounty', K_WORK = 'dor_q_work', K_PEST = 'dor_q_pest', K_ESCORT = 'dor_q_escort';
   const KINDS = [K_BOUNTY, K_WORK, K_PEST, K_ESCORT];
   const TIER = ['', 'Copper', 'Silver', 'Gold', 'Employee of the Month'];
-  const CAP = 3, CAP_GRANDFATHER = 4, FEE = 4, COAT_FEE = 2;   // h21:balance it1: FEE 3 -> 4 (knob 2)
+  const CAP = 3, CAP_GRANDFATHER = 4, FEE = 4, COAT_FEE = 3;   // h21:balance it1: FEE 3 -> 4 (knob 2); v3.7 lift: COAT_FEE 2 -> 3
   const SEAL_LEVEL = 5, SEAL_HI = 2;   // a seal adds SEAL_HI a hit from his level SEAL_LEVEL (h21:balance it3: knob 5)
   // Pest Control pays for a stun-like (Act.isStunLike: stun, sleep, frozen, Slipped) or one of these on a foe
   const CONTROL = ['root', 'slow', 'taunt', 'charmed', 'confused', 'sheep'];

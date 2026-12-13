@@ -160,8 +160,8 @@
     t.ok(h.epithet && h.race === 'Monkey' && h.cls && h.role && h.blurb.length > 60, 'identity + blurb');
     t.ok(h.complexity >= 1 && h.complexity <= 3 && /^#[0-9a-f]{6}$/i.test(h.color), 'complexity + colour');
     t.eq(h.unlock, null, 'available from the start (unlock: null, DESIGN v2)');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 22, ap: 3, mov: 5, armor: 0, init: 4 }), 'L1 stats: 22 HP, 3 AP, move 5, initiative +4');
-    t.eq(h.growth.hp, 3, 'growth +3 HP per level');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 26, ap: 3, mov: 5, armor: 0, init: 4 }), 'L1 stats: 26 HP (v3.7 lift, was 22), 3 AP, move 5, initiative +4');
+    t.eq(h.growth.hp, 4, 'growth +4 HP per level (v3.7 lift, was +3): 42 HP at level 5');
     t.ok(h.flags && h.flags.hop === true, 'hop: he climbs everything');
     t.eq(JSON.stringify(h.startingSkills), JSON.stringify(['hja_peel', 'hja_bear_trap']), 'starting skills: Banana Peel + Bear Trap');
     t.eq(JSON.stringify(h.skillPool), JSON.stringify(POOL), 'pool of 9 (DESIGN v2: 8-10 besides basic and signature)');
@@ -742,7 +742,7 @@
     t.ok(fired === 0 && p.h.hp === p.h.maxHp && p.h.y === 4, 'too greasy to grab');
     // Sack: +6 max HP; the first trap each turn is free
     const s = arena({ at: [1, 4], items: ['hja_prop_sack'], skills: [['hja_bear_trap', 1], ['hja_peel', 1], ['hja_firecracker', 1]], enemies: [E(8, 8)] });
-    t.eq(s.h.maxHp, 28, 'Sack: 22 + 6 max HP');
+    t.eq(s.h.maxHp, 32, 'Sack: 26 + 6 max HP');
     t.ok(DD.Combat.costOf(s.h, sk('hja_bear_trap'), 1).ap === 0 && DD.Combat.costOf(s.h, sk('hja_firecracker'), 1).ap === 0, 'Sack: the first trap of the turn costs 0 AP (even a firecracker)');
     t.eq(DD.Combat.costOf(s.h, sk('hja_basic'), 1).ap, 1, 'Sack: other skills cost as usual');
     set(t, s, 'hja_bear_trap', 3, 4);
@@ -760,15 +760,15 @@
   });
 
   // D9 (Nov 12): sustain from his own verb, delivered as an optional hero item. Nov 18 (The Laugh Track): Monkey Business
-  // heals 5 on every spring, and the can is the amplifier: 4 more, 9 in all
-  T.suite('hero_hjalmar: Canned Laughter — he heals 4 HP more (9 in all) whenever a foe springs one of his traps (D9; Nov 18 the amplifier)', function (t) {
+  // heals 5 on every spring, and the can is the amplifier: 4 more, 9 in all. v3.7 lift: the laugh heals 7, 11 in all
+  T.suite('hero_hjalmar: Canned Laughter — he heals 4 HP more (11 in all) whenever a foe springs one of his traps (D9; Nov 18 the amplifier)', function (t) {
     const HEAL = DD.Hjalmar.CANNED_HEAL, LAUGHS = DD.Hjalmar.LAUGH_HEAL, ID = DD.Hjalmar.CANNED, BOTH = LAUGHS + HEAL;
-    t.ok(HEAL === 4 && LAUGHS === 5 && ID === 'hja_canned_laughter', 'DD.Hjalmar.CANNED_HEAL = 4, LAUGH_HEAL = 5, CANNED = hja_canned_laughter');
+    t.ok(HEAL === 4 && LAUGHS === 7 && ID === 'hja_canned_laughter', 'DD.Hjalmar.CANNED_HEAL = 4, LAUGH_HEAL = 7 (v3.7 lift), CANNED = hja_canned_laughter');
     const it = DD.getItem(ID);
     if (!t.ok(!!it, 'registered')) return;
     t.ok(it.hero === 'hjalmar' && it.slot === 'trinket' && it.rarity === 'rare' && it.icon === '🥫', 'a rare trinket only Hjalmar wears');
     t.eq(JSON.stringify(it.stats || {}), '{}', 'no stats');
-    t.eq(it.desc, 'Whenever a foe springs one of Hjalmar\'s traps, he heals 4 HP more (9 in all).', 'desc (Nov 18: the bonus over the laugh)');
+    t.eq(it.desc, 'Whenever a foe springs one of Hjalmar\'s traps, he heals 4 HP more (11 in all).', 'desc (Nov 18: the bonus over the laugh; v3.7: 11 in all)');
     t.ok(it.desc.length <= 120 && it.flavor.length <= 120, 'desc and flavor ≤ 120 chars (' + it.desc.length + ' / ' + it.flavor.length + ')');
     const LAUGH = 'Hjalmar laughs so hard at the pratfall that it heals him.';
     const logs = function () { return DD.Combat.state.log.map(function (l) { return l.text; }); };
@@ -802,14 +802,14 @@
     t.eq(o.h.hp, o.h.maxHp - 12 + BOTH, 'on the foe\'s turn: +' + BOTH);
     // one heal per trap sprung: a firecracker that hits 2 foes is one spring; a second trap is a second heal
     const f = arena({ at: [1, 4], items: [ID], skills: [['hja_firecracker', 1], ['hja_peel', 1]], enemies: [E(4, 4, 'test_grunt', 3), E(3, 5, 'test_grunt', 3), E(2, 6, 'test_grunt', 3)] });
-    f.h.hp = f.h.maxHp - 20;
+    f.h.hp = f.h.maxHp - 24;
     set(t, f, 'hja_firecracker', 3, 4);
     DD.Act.push(null, f.foes[0], WEST, 1);
     t.ok(f.foes[0].hp < 42 && f.foes[1].hp < 42, 'BANG: two foes hit');
-    t.eq(f.h.hp, f.h.maxHp - 20 + BOTH, 'one firecracker, two foes: one heal of ' + BOTH);
+    t.eq(f.h.hp, f.h.maxHp - 24 + BOTH, 'one firecracker, two foes: one heal of ' + BOTH);
     set(t, f, 'hja_peel', 2, 5);
     DD.Act.push(null, f.foes[2], NORTH, 1);
-    t.ok(has(f.foes[2], SLIPPED) && f.h.hp === f.h.maxHp - 20 + 2 * BOTH, 'a second trap sprung: a second heal (' + f.h.hp + ')');
+    t.ok(has(f.foes[2], SLIPPED) && f.h.hp === f.h.maxHp - 24 + 2 * BOTH, 'a second trap sprung: a second heal (' + f.h.hp + ')');
     // a downed Hjalmar: his trap still bites and cheers, but the laughter never revives him
     const d = bear([ID], 0);
     DD.Act.damage(d.foes[1], d.h, 999, { cause: 'other' });
@@ -855,8 +855,9 @@
     t.ok(Math.abs(full.v - base.v) < 1e-9, 'worn at full HP: nothing to heal, the same hint as without it');
     t.ok(Math.abs(hurt.v - base.v - base.c * 3 * 0.8) < 1e-9 && Math.abs(hurt.v - hint([], 3).v) < 1e-9,
       'missing 3: + chance × 3 × 0.8, worn or not (' + (hurt.v - base.v).toFixed(3) + ')');
-    t.ok(low.h.hp * 2 < low.h.maxHp && Math.abs(low.v - base.v - base.c * (LAUGHS + HEAL) * 1.5) < 1e-9,
-      'below half HP, worn: + chance × ' + (LAUGHS + HEAL) + ' × 1.5 (' + (low.v - base.v).toFixed(3) + ')');
+    // (v3.7 lift: with the laugh at 7 the worn, low-HP hint reaches trapValue's cap of 14)
+    t.ok(low.h.hp * 2 < low.h.maxHp && Math.abs(low.v - Math.min(14, base.v + base.c * (LAUGHS + HEAL) * 1.5)) < 1e-9,
+      'below half HP, worn: + chance × ' + (LAUGHS + HEAL) + ' × 1.5, capped at 14 (' + (low.v - base.v).toFixed(3) + ')');
     t.ok(Math.abs(lowBare.v - base.v - base.c * LAUGHS * 1.5) < 1e-9, 'below half HP, no item: + chance × ' + LAUGHS + ' × 1.5');
     // a party push onto his trap: the HUD preview shows his +9, and the preview itself heals and logs nothing
     if (DD.getHero('basanos')) {
@@ -1353,22 +1354,22 @@
   T.suite('hero_hjalmar: conditional heal (Nov 18)', function (t) {
     const H = DD.Hjalmar, LAUGHS = H.LAUGH_HEAL, CANNED = H.CANNED_HEAL, hd = DD.getHero('hjalmar');
     const p0 = DD.problems.length;
-    t.ok(LAUGHS === 5 && CANNED === 4 && H.laughHeal({ items: [] }) === 5 && H.laughHeal({ items: [H.CANNED] }) === 9, 'LAUGH_HEAL 5, CANNED_HEAL 4: 5 alone, 9 with the can');
+    t.ok(LAUGHS === 7 && CANNED === 4 && H.laughHeal({ items: [] }) === 7 && H.laughHeal({ items: [H.CANNED] }) === 11, 'LAUGH_HEAL 7 (v3.7 lift, was 5), CANNED_HEAL 4: 7 alone, 11 with the can');
     // desc == execute: the texts carry the constants, word for word
-    t.eq(hd.passive.desc, 'Every time a foe springs one of Hjalmar\'s traps, the party gains 5 Hype and he laughs so hard he heals 5 HP. The crowd loves a pratfall.',
-      'Monkey Business, word for word');
+    t.eq(hd.passive.desc, 'Every time a foe springs one of Hjalmar\'s traps, the party gains 5 Hype and he laughs so hard he heals 7 HP. The crowd loves a pratfall.',
+      'Monkey Business, word for word (v3.7 lift: 7)');
     t.ok(hd.passive.desc.indexOf('gains ' + H.TRAP_HYPE + ' Hype') >= 0 && hd.passive.desc.indexOf('heals ' + LAUGHS + ' HP') >= 0, 'built from TRAP_HYPE and LAUGH_HEAL');
     t.eq(DD.getItem(H.CANNED).desc, 'Whenever a foe springs one of Hjalmar\'s traps, he heals ' + CANNED + ' HP more (' + (LAUGHS + CANNED) + ' in all).', 'Canned Laughter, from the constants');
     const tips = DD.defs.narration.tips || [];
     t.eq(tips.filter(function (l) { return /Hjalmar laugh/.test(l); }).join(' | '),
-      'Every trap a foe springs makes Hjalmar laugh so hard he heals 5 HP. Canned Laughter adds 4 more. Josiah has filed a complaint.', 'the loading tip carries both constants (critic, Nov 18)');
+      'Every trap a foe springs makes Hjalmar laugh so hard he heals 7 HP. Canned Laughter adds 4 more. Josiah has filed a complaint.', 'the loading tip carries both constants (critic, Nov 18)');
     t.ok(!tips.some(function (l) { return /Wearing Canned Laughter/.test(l); }), 'the old item-only tip is gone');
     t.eq((hd.barks.laugh || []).join(' | '), ['HA! HAHA! Ow, my ribs. No wait, that\'s better.', 'Comedy heals!', 'Laughter is the best medicine. Bananas are second.'].join(' | '),
       'barks.laugh: the plan\'s three lines');
     (hd.barks.laugh || []).forEach(function (l) { t.ok(!FEM.test(l) && l.length <= 70, 'his laugh bark: ' + l); });
     t.ok((hd.barks.trap || []).length >= 4, 'the trap bark stays (it plays when the laugh heals 0)');
 
-    // fires: a foe walks onto his Bear Trap on its own turn → +5 HP (+9 with the can) and +5 Hype; the heal is his own
+    // fires: a foe walks onto his Bear Trap on its own turn → +7 HP (+11 with the can) and +5 Hype; the heal is his own
     [[], [H.CANNED]].forEach(function (items) {
       const want = LAUGHS + (items.length ? CANNED : 0), lb = items.length ? 'with Canned Laughter' : 'no item';
       const a = arena({ at: [1, 4], items: items, skills: [['hja_bear_trap', 1]], ai: true, enemies: [E(5, 4, 'test_grunt', 3)] });
@@ -1399,7 +1400,7 @@
     keys.length = 0;
     DD.Act.maybeBark = function (u, key) { if (u === hu.h) keys.push(key); return ''; };
     try { DD.Act.push(null, hu.foes[0], WEST, 1); } finally { DD.Act.maybeBark = mb0; }
-    t.ok(keys.indexOf('laugh') >= 0 && keys.indexOf('trap') < 0 && hu.h.hp === hu.h.maxHp - 3, 'hurt by 8: +5 and the laugh bark (' + keys.join(',') + ')');
+    t.ok(keys.indexOf('laugh') >= 0 && keys.indexOf('trap') < 0 && hu.h.hp === hu.h.maxHp - 8 + LAUGHS, 'hurt by 8: +' + LAUGHS + ' and the laugh bark (' + keys.join(',') + ')');
 
     // once per trap: a firecracker that hits three foes is one laugh
     const fb = arena({ at: [1, 4], skills: [['hja_firecracker', 1]], enemies: [E(4, 4, 'test_grunt', 3), E(3, 5, 'test_grunt', 3), E(3, 3, 'test_grunt', 3)] });
@@ -1456,6 +1457,44 @@
     ap.h.hp = ap.h.maxHp - 14;
     const v1 = H.trapValue({ user: ap.h, target: P, L: Lb }, 'bear'), w5 = DD.AutoPlay.healWorth(ap.h, LAUGHS);
     t.ok(chance > 0 && w5 > 0 && Math.abs(v1 - v0 - chance * w5) < 1e-9, 'trapValue, no item, hurt: + chance × healWorth(Hjalmar, 5) = ' + (v1 - v0).toFixed(3) + ' (full HP: none)');
+    t.eq(DD.problems.slice(p0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+
+  // ---- v3.7 lift (Fair Fights, "the healers": lift the others, never lower anyone) ------------------------------------
+  T.suite('hero_hjalmar: v3.7 lift — 26 HP (+4 a level, 42 at level 5) and the laugh heals 7 (11 with Canned Laughter)', function (t) {
+    const p0 = DD.problems.length, H = DD.Hjalmar, hd = DD.getHero('hjalmar');
+    // HP: never lower than v3.6 (22 + 3 a level) at any level
+    [1, 2, 3, 4, 5].forEach(function (lv) {
+      const st = DD.Combat.heroStats(DD.Combat.makeRunHero({ id: 'hjalmar', level: lv }));
+      t.eq(st.maxHp, 26 + 4 * (lv - 1), 'level ' + lv + ': ' + (26 + 4 * (lv - 1)) + ' max HP (v3.6: ' + (22 + 3 * (lv - 1)) + ')');
+    });
+    t.eq(DD.Combat.heroStats(DD.Combat.makeRunHero({ id: 'hjalmar', level: 5, items: ['hja_prop_sack'] })).maxHp, 48, 'level 5 with the Sack: 42 + 6');
+    // the laugh: 7 alone, 11 with the can; the passive, the can and the tip say so
+    t.ok(H.LAUGH_HEAL === 7 && H.laughHeal({ items: [] }) === 7 && H.laughHeal({ items: [H.CANNED] }) === 11, 'laughHeal: 7, 11 with the can');
+    t.ok(/heals 7 HP\. The crowd loves a pratfall\.$/.test(hd.passive.desc), 'Monkey Business: "heals 7 HP"');
+    t.ok(/heals 4 HP more \(11 in all\)\.$/.test(DD.getItem(H.CANNED).desc), 'Canned Laughter: "(11 in all)"');
+    // execute: a foe walks into his bear trap on its own turn; he heals exactly 7 (via lift:hjalmar, his one heal)
+    const a = arena({ at: [1, 4], skills: [['hja_bear_trap', 1]], ai: true, enemies: [E(5, 4, 'test_grunt', 3)] });
+    set(t, a, 'hja_bear_trap', 3, 4);
+    a.h.hp = a.h.maxHp - 12;
+    const hp0 = a.h.hp;
+    const calls = healCalls(function () { DD.Combat.endRound(); });
+    t.ok(has(a.foes[0], 'root') && a.h.hp - hp0 === 7, 'sprung on the grunt\'s turn: +7 (' + hp0 + ' → ' + a.h.hp + ')');
+    t.ok(calls.length === 1 && calls[0].via === 'lift:hjalmar' && calls[0].target === a.h, 'one heal, his own (lift:hjalmar)');
+    // the HUD preview of a swap onto his own trap shows the 7
+    const sw = arena({ at: [1, 5], skills: [['hja_switch', 2]], enemies: [E(3, 4), E(1, 3)] });
+    H.setTrap(sw.h, 1, 4, 'bear', { snap: 7 });
+    DD.Act.teleport(sw.h, 1, 4);
+    sw.h.hp = sw.h.maxHp - 10;
+    const pv = DD.Combat.preview(sw.h, sw.slot('hja_switch'), 3, 4);
+    t.ok(!!pv && pv.perUnit[sw.h.id] && pv.perUnit[sw.h.id].heal === 7, 'Bait and Switch onto his trap: the preview shows +7');
+    // AutoPlay prices the 7: trapValue adds chance × healWorth(Hjalmar, 7) when he is hurt
+    const P = { x: 3, y: 4 }, Lb = L('hja_bear_trap', 1);
+    const ap = arena({ at: [2, 4], skills: [['hja_bear_trap', 1]], enemies: [E(5, 4, 'test_grunt', 3)] });
+    const chance = H.crossChance(ap.foes[0], P, [ap.h]), v0 = H.trapValue({ user: ap.h, target: P, L: Lb }, 'bear');
+    ap.h.hp = ap.h.maxHp - 16;
+    const v1 = H.trapValue({ user: ap.h, target: P, L: Lb }, 'bear'), w7 = DD.AutoPlay.healWorth(ap.h, 7);
+    t.ok(chance > 0 && Math.abs(v1 - v0 - chance * w7) < 1e-9 && w7 > DD.AutoPlay.healWorth(ap.h, 5), 'trapValue: + chance × healWorth(Hjalmar, 7), more than the old 5');
     t.eq(DD.problems.slice(p0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
   });
 })();

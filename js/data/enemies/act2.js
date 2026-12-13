@@ -4,8 +4,11 @@
  * v2 (initiative, no telegraphs): every enemy decides and acts on its own initiative turn, at once (move, then act).
  * Each def carries an `init` modifier and a `passive` line (the inspect panel's "what it does on its turn", ending with
  * how it picks its target). Leaps, charges and the banshee's scream go off from where the unit stands at the start of
- * its turn (no walk first), so heroes counter them by where they end their own turn. The only announced wind-up is Mama
- * Owlbear's Stomp (⏳). Targeting (DESIGN §8): brutes stick to the hero next to them, ranged and summoners keep their
+ * its turn (no walk first), so heroes counter them by where they end their own turn. Announced wind-ups (⏳): Mama
+ * Owlbear's Stomp and (v3.7, plan §2.1) the wisp's Swamp Gas Zap and Gary's Throw (fixed glowing tiles, landing at the
+ * start of the owner's next turn). v3.7 move or shoot: the attacks flagged fromStand (Coffee Run, Scalding Latte, Fairy
+ * Dust-Up, One-Star Review, Red Pen of Doom, No Running in the Halls!) never follow a walk (DD.AI refuses them).
+ * Targeting (DESIGN §8): brutes stick to the hero next to them, ranged and summoners keep their
  * distance, only the wisp and the gargoyle are divers (they go for the weakest hero they can reach). Walks are move
  * actions: they price the attacks of opportunity they would provoke (never a lethal one); leaps, charges, blinks, pulls
  * and throws never provoke. Each enemy's first melee skill is its attack of opportunity.
@@ -15,7 +18,8 @@
  *     instead of walking, chain Swamp Gas Zap, hovers over pits and Lures heroes into them) · a2_owlbear_cub
  *     (straight-line Cub Charge) · a2_banshee (cone Stun from where she floats, One-Star Review) · a2_gargoyle (Gutter
  *     Dive from its perch, then Stone Form until the end of its next turn) · a2_pixie_swarm (single-target hits deal
- *     half, Fairy Dust-Up Dazzles)
+ *     half, Fairy Dust-Up Dazzles) · v3.7: a2_tenured_mummy (slow, armored: a reach-2 Required Reading, Tied Up in
+ *     Committee Roots) · a2_hall_monitor (lines up, then a fromStand No Running in the Halls! charge that knocks down)
  *   elites: a2_mama_owlbear (immovable; Mama's Coming (a pounce), Maul, ⏳ Stomp, Vendetta on whoever kills a cub) · a2_necro_ta (Red
  *     Pen, Raise Dead, Detention bone walls; Bone Piles reassemble at once while he stands) · a2_gary (immovable Flesh
  *     Golem: lightning heals him, throws coworkers, GARY ANGRY below half HP) with a2_tesla_coil minions.
@@ -46,6 +50,11 @@
   function lunge(ctx, to) { const p = to || ctx.target; if (p && ctx.user && (p.x !== ctx.user.x || p.y !== ctx.user.y)) DD.FX.lunge(ctx.user, p); }
   /** Attack bark (cosmetic; barks are silenced in previews). */
   function say(ctx, chance) { if (ctx.isIntent) A().maybeBark(ctx.user, 'attack', chance === undefined ? 0.25 : chance); }
+  /**
+   * [v3.7 integrate] Damage options for a hit of ctx: a wind-up that lands deals the number its marked tiles showed, so
+   * no high-ground +25% (DD.AI.intentDmg, the HUD and AutoPlay leave it out; the doors' rule, ARCHITECTURE §5.6).
+   */
+  function landOpts(ctx, opts) { return ctx && ctx.intent && ctx.intent.windup ? Object.assign({}, opts || {}, { noHighGround: true }) : opts; }
   function landable(x, y, unit) { return G().isFree(x, y, unit) && !G().isDrop(x, y); }
   function nearestDist(p, list) { let d = Infinity; list.forEach(function (o) { d = Math.min(d, dist(p, o)); }); return d; }
   /** Still able to do something this turn (not dead, stunned or a sheep after a step onto a trap). */
@@ -86,7 +95,7 @@
     const user = ctx.user, out = [];
     (opts.foesOnly ? ctx.foes : ctx.units).slice().forEach(function (u) {
       if (!active(u) || u === user) return;
-      A().damage(user, u, dmg, opts.element ? { element: opts.element } : {});
+      A().damage(user, u, dmg, landOpts(ctx, opts.element ? { element: opts.element } : {}));
       out.push(u);
     });
     if (opts.objects) {
@@ -664,6 +673,39 @@
     }
   }
 
+  // [v3.7] the Tenured Mummy (stocky build: shoulders y −17, hips −5.5; g.head is the painted head) and the Hall Monitor
+  // Skeleton (normal build: shoulders −19, hips −7). Front hand = +x.
+  function mummyOverlay(g, t) {
+    if (g.pose === 'downed') return;
+    const wrap = 'rgba(120,98,64,0.6)', h = g.head || { x: 0, y: -25, r: 10 };
+    for (let i = 0; i < 4; i++) g.line(-8, -16.2 + i * 2.9, 8, -14.4 + i * 2.9, wrap, 0.9);   // linen wraps
+    g.line(h.x - h.r * 0.92, h.y - h.r * 0.42, h.x + h.r * 0.92, h.y - h.r * 0.2, wrap, 1.1);
+    g.line(h.x - h.r * 0.86, h.y + h.r * 0.42, h.x + h.r * 0.86, h.y + h.r * 0.58, wrap, 1.1);
+    // the red tape he is famous for, wound across the chest, and a loose bandage end that never stops flapping
+    g.poly([[-8.2, -15.2], [-5.8, -16.6], [8.2, -7.6], [5.8, -6.2]], '#c0302a', INK, 0.6);
+    for (let i = 0; i < 3; i++) g.line(-4 + i * 4.2, -12.9 + i * 2.7, -2.6 + i * 4.2, -13.8 + i * 2.7, 'rgba(255,230,200,0.7)', 0.6);
+    const flap = Math.sin(t * 3.2) * 1.5;
+    g.path(function (c) { c.moveTo(-7.6, -7.2); c.quadraticCurveTo(-11.5, -5 + flap, -13.2, -1.5 + flap); }, null, '#ece2c4', 1.8);
+    g.circle(4.6, -14.6, 1.4, '#ffd23f', INK);   // the tenure pin: he can't be fired
+  }
+  function monitorOverlay(g) {
+    if (g.pose === 'downed') return;
+    // hi-vis safety sash (reflective stripe), shoulder to hip
+    g.poly([[-6.4, -19.4], [-3.7, -19.4], [6.6, -7.6], [3.9, -7.6]], '#ff8a1a', INK, 0.6);
+    g.line(-5, -19.3, 5.2, -7.7, '#fff6b0', 0.7);
+    // a whistle on a red cord
+    g.line(-2.2, -19.4, 0.3, -14.8, '#d03030', 0.8);
+    g.line(2.4, -19.4, 0.3, -14.8, '#d03030', 0.8);
+    g.rect(-0.7, -15, 2.8, 1.7, '#c9ced6', INK, 0.5);
+    // a STOP sign on a pole in the front hand (raised for the charge)
+    const sx = 10.8, sy = g.pose === 'attack' ? -33.5 : -31;
+    g.line(sx, sy + 4.2, sx, -5, '#8d9096', 1.3);
+    const oct = [];
+    for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; oct.push([sx + Math.cos(a) * 4.8, sy + Math.sin(a) * 4.8]); }
+    g.poly(oct, '#d0202a', INK, 0.9);
+    g.rect(sx - 3, sy - 0.65, 6, 1.3, '#ffffff', null);
+  }
+
   function P(over) { return Object.assign({ outline: '#1a1014' }, over); }
   const SPR = {
     intern: { base: 'humanoid', scale: 0.8, build: 'slim', outfit: 'none',
@@ -693,6 +735,14 @@
       head: { horns: 'demon', ears: 'pointy', eyes: 'sleepy', mouth: 'frown' }, wings: 'bat', tail: 'devil', overlay: stoneOverlay },
     pixies: { base: 'swarm', scale: 1, palette: P({ skin: '#e2ffc2', accent: '#ff7ad9', eye: '#2b2233', wing: '#d8f6ff' }),
       shape: { of: 'pixie', count: 6 }, aura: { kind: 'sparkles', color: '#fff3a3' } },
+    // [v3.7] a stocky, bandaged professor (mortarboard, monocle, the syllabus) and a bony hall monitor with a STOP sign
+    mummy: { base: 'humanoid', scale: 1.08, build: 'stocky', outfit: 'none',
+      palette: P({ skin: '#e2d5b0', cloth: '#cfc19a', cloth2: '#a8987a', hair: '#e2d5b0', metal: '#d8c890', eye: '#ffd23f', accent: '#c0302a', book: '#5a2a1e' }),
+      head: { hat: 'mortarboard', face: 'monocle', eyes: 'glow', hair: 'none', mouth: 'none' }, mainhand: 'book', aura: { kind: 'smoke', color: '#cbbf9a' },
+      overlay: mummyOverlay },
+    monitor: { base: 'humanoid', scale: 0.95, build: 'normal', outfit: 'none',
+      palette: P({ skin: '#efe8d6', cloth: '#ff8a1a', cloth2: '#2a3550', hair: '#efe8d6', metal: '#c9ced6', eye: '#ff5a3c', accent: '#d0202a' }),
+      head: { face: 'skull', eyes: 'angry', hair: 'none', mouth: 'none' }, extras: ['belt'], overlay: monitorOverlay },
     // Mama rears up on her hind legs (the cubs stay on all fours): a big bear body, an owl's face and a pink bow
     mama: { base: 'humanoid', scale: 1.6, build: 'huge', outfit: 'none',
       palette: P({ skin: '#6b4428', cloth: '#5e3a22', cloth2: '#d9c09a', hair: '#3f2614', eye: '#ff7a1a', accent: '#ff7ab8', boots: '#3f2614' }),
@@ -734,9 +784,11 @@
       strike(ctx, ctx.L.dmg, { objects: true }).forEach(function (u) { if (active(u)) A().addStatus(u, 'bleed', { stacks: ctx.L.bleed }, ctx.user); });
     } });
 
-  eskill({ id: 'a2_intern_coffee', name: 'Coffee Run', icon: '🥤', kind: 'attack', tags: ['ranged'], anchor: 'unit', cooldown: 1,
-    levels: [{ dmg: 4 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: false },
-    desc: function (L) { return 'Lob a scalding coffee at a foe up to 5 tiles away (over obstacles): ' + L.dmg + ' damage.'; },
+  // v3.7 (plan §2.1, move or shoot): r5 over obstacles, cooldown 1 → r3 in line of sight, cooldown 2, only from where it
+  // stands: interns walk in and bite
+  eskill({ id: 'a2_intern_coffee', name: 'Coffee Run', icon: '🥤', kind: 'attack', tags: ['ranged'], anchor: 'unit', cooldown: 2, fromStand: true,
+    levels: [{ dmg: 4 }], target: { type: 'unit', range: [1, 3], filter: 'enemy', los: true },
+    desc: function (L) { return 'Throw a scalding coffee at a foe up to 3 tiles away in line of sight: ' + L.dmg + ' damage. Only from where it stands: it can\'t move and use it in the same turn.'; },
     flavor: 'You ordered a flat white. You got a flat hit.',
     execute: function (ctx) {
       const u = ctx.targetUnit;
@@ -749,9 +801,9 @@
   DD.registerEnemy({ id: 'a2_skeleton_intern', name: 'Skeleton Intern', act: 2, tier: 'minion', hp: 13, mov: 4, armor: 0, init: 1,
     tags: ['undead', 'skeleton'], flags: {}, resist: { poison: 0 },
     sprite: SPR.intern, skills: ['a2_intern_papercut', 'a2_intern_coffee'], ai: defaultThen(BRUTE, 1), aiStyle: 'melee', xp: 2, gold: [1, 2],
-    passive: { icon: '🦴', name: 'Reassembles', desc: 'Dies into a Bone Pile that stands back up at half HP at the end of the next round (same round while a ' +
-      'Necromancer TA stands). Fire or holy damage, a fall, a stomp, a Smash or 3 damage to the pile end it. On its turn it Paper Cuts the ' +
-      'adjacent hero (it sticks to that one) or lobs a Coffee Run.' },
+    passive: { icon: '🦴', name: 'Reassembles', desc: 'Dies into a Bone Pile that stands back up at half HP at the end of the next round (same round while the ' +
+      'TA stands). Fire, holy, a fall, a stomp, a Smash or 3 damage to the pile end it. On its turn it Paper Cuts the ' +
+      'hero next to it (it sticks to that one) or, standing still, throws a Coffee Run.' },
     hooks: {
       onCombatStart: function (unit) { intro(unit, 0.15); },
       onDeath: function (unit, d) {
@@ -855,9 +907,10 @@
       A().heal(ctx.user, u, ctx.L.heal);
     } });
 
-  eskill({ id: 'a2_cultist_latte', name: 'Scalding Latte', icon: '☕', kind: 'attack', tags: ['ranged', 'fire'], anchor: 'unit',
+  // v3.7 (plan §2.1, move or shoot): only from where it stands
+  eskill({ id: 'a2_cultist_latte', name: 'Scalding Latte', icon: '☕', kind: 'attack', tags: ['ranged', 'fire'], anchor: 'unit', fromStand: true,
     levels: [{ dmg: 7, burn: 2 }], target: { type: 'unit', range: [1, 4], filter: 'enemy', los: true },
-    desc: function (L) { return 'Deal ' + L.dmg + ' fire damage to a foe up to 4 tiles away and Burn ' + L.burn + '.'; },
+    desc: function (L) { return 'Deal ' + L.dmg + ' fire damage to a foe up to 4 tiles away in line of sight and Burn ' + L.burn + '. Only from where it stands: it can\'t move and use it in the same turn.'; },
     flavor: 'Extra hot, oat milk, served directly to the face.',
     execute: function (ctx) {
       const u = ctx.targetUnit;
@@ -884,7 +937,7 @@
     tags: ['human', 'cultist'], flags: {}, resist: {},
     sprite: SPR.cultist, skills: ['a2_cultist_mimosa', 'a2_cultist_latte', 'a2_cultist_summon'], ai: defaultThen(SUPPORT, 2), aiStyle: 'support', xp: 5, gold: [3, 5],
     passive: { icon: '🥂', name: 'Brunch Host', desc: 'On its turn it heals the most hurt ally with a Bottomless Mimosa (8), serves a Hollandaise Horror ' +
-      '(twice per fight) or throws a Scalding Latte at a hero in range. It stays near its friends, out of melee.' },
+      '(twice per fight) or, standing still, throws a Scalding Latte at a hero in range. It stays near its friends, out of melee.' },
     hooks: { onCombatStart: function (unit) { intro(unit, 0.2); } },
     barks: {
       spawn: ['Welcome to Brunch. You may never leave.', 'Mimosa? It\'s mandatory.', 'Have you accepted Eggs Benedict?'],
@@ -926,11 +979,16 @@
   // =====================================================================================================
   // v2: one jump (was two): without a telegraph to spread out from, a zap into a party holding the line hit three heroes
   // every turn (18 damage a turn from a normal enemy)
+  // v3.7 (plan §2.1): r6 at once → r4 and a wind-up (windupOnly; wispPlan winds it up with anchor 'ground'): the target's
+  // tile and the jump's tile are marked now and the zap lands on them at the start of its next turn (a stun stops it)
   eskill({ id: 'a2_wisp_zap', name: 'Swamp Gas Zap', icon: '⚡', kind: 'spell', tags: ['ranged', 'lightning', 'chain'], anchor: 'unit',
-    aiScore: hoverScore,
-    levels: [{ dmg: 6, jumps: 1, reach: 2 }], target: { type: 'unit', range: [1, 6], filter: 'enemy', los: true },
+    windupOnly: true, aiScore: hoverScore,
+    levels: [{ dmg: 6, jumps: 1, reach: 2 }], target: { type: 'unit', range: [1, 4], filter: 'enemy', los: true },
     area: { shape: 'custom', fn: chainTiles },
-    desc: function (L) { return 'Deal ' + L.dmg + ' lightning damage to the target, then the bolt jumps to the nearest other unit within ' + L.reach + ' tiles (friend or foe) for ' + L.dmg + ' more.'; },
+    desc: function (L) {
+      return '⏳ Wind-up: mark a foe up to 4 tiles away in line of sight and the nearest other unit within ' + L.reach + ' tiles of it (friend or foe). ' +
+        'At the start of its next turn, ' + L.dmg + ' lightning damage to whoever stands on each marked tile. Stun, Sleep, Freeze or Polymorph stop it.';
+    },
     flavor: 'It\'s not a hazard, it\'s a light show. Spread out.',
     execute: function (ctx) {
       const user = ctx.user;
@@ -939,7 +997,7 @@
       (ctx.tiles || []).forEach(function (p, i) {
         DD.FX.beam(prev, p, { kind: 'lightning', color: '#b8ffd8', width: 3, parallel: i > 0 });
         const u = G().unitAt(p.x, p.y);
-        if (active(u) && u !== user) A().damage(user, u, ctx.L.dmg, { element: 'lightning' });
+        if (active(u) && u !== user) A().damage(user, u, ctx.L.dmg, landOpts(ctx, { element: 'lightning' }));
         prev = p;
       });
     } });
@@ -996,11 +1054,34 @@
       A().swap(user, t, { src: user });
     } });
 
+  /** A wind-up of `skillId` still pending on the unit (v3.7: one zap / one throw at a time). */
+  function pending(unit, skillId) { return (unit.intents || []).some(function (it) { return it && it.skillId === skillId; }); }
+  /**
+   * [v3.7] Blink / walk to choice.moveTo (then re-aim from where it ended up if it got elsewhere) and wind up the skill at
+   * the choice's target with fixed ('ground') tiles. A ground wind-up isn't range- or sight-checked when it lands, so the
+   * target must be in range and sight now. Returns true if the wind-up started.
+   */
+  function windAt(unit, api, choice, opts) {
+    opts = opts || {};
+    if (!choice) return false;
+    let c = choice;
+    if (c.moveTo && (c.moveTo.x !== unit.x || c.moveTo.y !== unit.y)) {
+      if (opts.blink) blink(unit, c.moveTo); else api.moveTo(unit, c.moveTo.x, c.moveTo.y);
+      if (!canAct(unit)) return false;
+      if (unit.x !== c.moveTo.x || unit.y !== c.moveTo.y) c = api.bestAttack(unit, { skills: [choice.skillId], noMove: true, style: opts.style });
+    }
+    if (!c || !canAct(unit)) return false;
+    const def = DD.getSkill(c.skillId), sl = api.slot(unit, c.skillId);
+    const rg = DD.Targeting.range(unit, def, sl ? sl.level : 1), d = dist(unit, c.target);
+    if (d < rg[0] || d > rg[1] || (DD.Targeting.targetSpec(def).los !== false && !G().los(unit, c.target))) return false;
+    return !!api.windUp(unit, c.skillId, { x: c.target.x, y: c.target.y }, { anchor: 'ground', label: def.name });
+  }
   /**
    * Its turn: hovering over a pit / deep water / lava with Lure ready → lure a hero within 4 into it (no blink first).
-   * Otherwise blink into zap range of the weakest hero it can reach (a diver: kills, the wounded, the squishy), 3+ tiles
-   * from the heroes, preferring to end over such a tile (next turn's Lure is a threat you can see), and zap; nobody in
-   * reach → drift closer. Blinks are teleports: they never provoke attacks of opportunity (and flags.noProvoke says so).
+   * Otherwise (no zap pending) blink into zap range of the weakest hero it can reach (a diver: kills, the wounded, the
+   * squishy), 3+ tiles from the heroes, preferring to end over such a tile (next turn's Lure is a threat you can see),
+   * and wind up a zap (v3.7: its tiles glow, it lands at the start of its next turn); nobody in reach → drift closer.
+   * Blinks are teleports: they never provoke attacks of opportunity (and flags.noProvoke says so).
    */
   function wispPlan(unit, api) {
     const start = { x: unit.x, y: unit.y };
@@ -1009,15 +1090,16 @@
       if (lure && lure.actionScore >= 10 && fire(unit, api, lure)) return;
     }
     if (!canAct(unit)) return;
-    if (api.canUse(unit, 'a2_wisp_zap') && go(unit, api, api.bestAttack(unit, { skills: ['a2_wisp_zap'] }), { blink: true })) return;
+    if (!pending(unit, 'a2_wisp_zap') && api.canUse(unit, 'a2_wisp_zap') &&
+      windAt(unit, api, api.bestAttack(unit, { skills: ['a2_wisp_zap'] }), { blink: true })) return;
     if (canAct(unit) && !movedFrom(unit, start)) closeIn(unit, api, 3, true);
   }
 
   DD.registerEnemy({ id: 'a2_wisp', name: 'Will-o\'-the-Wisp', act: 2, tier: 'normal', hp: 24, mov: 4, armor: 0, init: 3,
     tags: ['fey', 'spirit'], flags: { flying: true, noProvoke: true }, resist: { lightning: 0, poison: 0, frost: 1.5 },
     sprite: SPR.wisp, skills: ['a2_wisp_zap', 'a2_wisp_lure'], ai: wispPlan, aiStyle: 'skirmisher', xp: 5, gold: [2, 5],
-    passive: { icon: '🏮', name: 'Follow the Pretty Light', desc: 'Sneaky: on its turn it blinks (never provoking) to 3+ tiles from the heroes and zaps the ' +
-      'weakest one it can reach; the zap jumps on to the nearest unit within 2. If its turn starts over a pit or deep water with Lure ready, it ' +
+    passive: { icon: '🏮', name: 'Follow the Pretty Light', desc: 'Sneaky: on its turn it blinks (never provoking) 3+ tiles from the heroes and winds up a zap on the ' +
+      'weakest one it sees within 4 (and the nearest unit within 2 of it): it lands next turn. Over a pit or deep water with Lure ready, it ' +
       'swaps a walking hero within 4 into it instead (flyers just hover).' },
     hooks: { onCombatStart: function (unit) { intro(unit, 0.2); } },
     barks: {
@@ -1026,8 +1108,8 @@
       hurt: ['You can\'t hurt a feeling!', 'Flicker!', 'Ow, my glow!'],
       death: ['The light... was a lie...', '*fizzles out*', 'Don\'t follow... other... lights...'],
     },
-    desc: 'Teleports instead of walking, so it can\'t be pinned, and picks on the weakest hero. Swamp Gas Zap jumps on to the nearest unit within 2 ' +
-      'tiles: spread out. Lure swaps it with a hero, so never end your turn within 4 tiles of a wisp hovering over a pit or deep water (unless you fly). Immune to ' +
+    desc: 'Teleports instead of walking, so it can\'t be pinned, and picks on the weakest hero. Swamp Gas Zap is a wind-up: it marks its target and ' +
+      'the nearest unit within 2 tiles of it, then lands on the glowing tiles next turn: step off them. Lure swaps it with a hero, so never end your turn within 4 tiles of a wisp hovering over a pit or deep water (unless you fly). Immune to ' +
       'lightning. Has a 0% success rate as a life coach.' });
 
   // =====================================================================================================
@@ -1097,9 +1179,14 @@
       strike(ctx, ctx.L.dmg, { foesOnly: true }).forEach(function (u) { if (active(u)) A().addStatus(u, 'stun', { turns: ctx.L.turns }, user); });
     } });
 
+  // v3.7 (plan §2.1): r5 → r4, fromStand (she floats or reviews, not both)
   eskill({ id: 'a2_banshee_review', name: 'One-Star Review', icon: '⭐', kind: 'attack', tags: ['ranged', 'weak'], anchor: 'unit',
-    levels: [{ dmg: 7, turns: 1 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: true },
-    desc: function (L) { return 'Deal ' + L.dmg + ' damage to a foe up to 5 tiles away and Weaken it (25% less damage on its next turn).'; },
+    fromStand: true,
+    levels: [{ dmg: 7, turns: 1 }], target: { type: 'unit', range: [1, 4], filter: 'enemy', los: true },
+    desc: function (L) {
+      return 'Deal ' + L.dmg + ' damage to a foe up to 4 tiles away in line of sight and Weaken it (25% less damage on its next turn). ' +
+        'Only from where she stands: she can\'t move and use it in the same turn.';
+    },
     flavor: '"Terrible service. The adventurers fought back. Would not haunt again."',
     execute: function (ctx) {
       const u = ctx.targetUnit;
@@ -1115,16 +1202,17 @@
     return !!sl && (sl.cd || 0) <= 1;
   }
   /**
-   * Her turn: heroes in her cone from where she floats → she screams (no move first). Otherwise she keeps her distance
-   * (ranged): she floats to 2 tiles from a hero while her voice is ready (next turn's scream), else 3, and leaves a
-   * One-Star Review. A melee hero next to her pins her: floating off provokes, so she reviews (or screams at) him.
+   * Her turn: heroes in her cone from where she floats → she screams (no move first). Otherwise (v3.7: move or shoot) she
+   * leaves a One-Star Review on a hero within 4 she can see from where she floats, or, with nobody there, floats to 2
+   * tiles from a hero while her voice is ready (next turn's scream), else 3. A melee hero next to her pins her: floating
+   * off provokes, so she reviews (or screams at) him.
    */
   function bansheePlan(unit, api) {
     const start = { x: unit.x, y: unit.y };
     if (api.canUse(unit, 'a2_banshee_scream') && fire(unit, api, api.bestAttack(unit, { skills: ['a2_banshee_scream'], noMove: true, style: BRUTE }))) return;
     if (!canAct(unit)) return;
     const style = { style: 'ranged', keepDistance: screamSoon(unit) ? 2 : 3 };
-    if (api.canUse(unit, 'a2_banshee_review') && go(unit, api, api.bestAttack(unit, { skills: ['a2_banshee_review'], style: style }), { style: style })) return;
+    if (api.canUse(unit, 'a2_banshee_review') && fire(unit, api, api.bestAttack(unit, { skills: ['a2_banshee_review'], noMove: true, style: style }))) return;
     if (canAct(unit) && !movedFrom(unit, start)) closeIn(unit, api, style.keepDistance);
   }
 
@@ -1133,8 +1221,8 @@
     sprite: SPR.banshee, skills: ['a2_banshee_scream', 'a2_banshee_review'], ai: bansheePlan, aiStyle: { style: 'ranged', keepDistance: 2 }, xp: 6, gold: [3, 5],
     passive: { icon: '📢', name: 'Wants the Manager', desc: function (u) {
       return 'On her turn she screams at every hero in her 2-tile cone from where she floats (' + hitOf(u, 'a2_banshee_scream') + ' + Stun, ' +
-        'cooldown 3). Otherwise she keeps her distance: she floats to 2-3 tiles from a hero and leaves a One-Star Review. Don\'t end your turn ' +
-        'within 2 tiles of her.';
+        'cooldown 3). Otherwise she keeps her distance: without moving, she reviews a hero within 4 she can see, or floats to 2-3 tiles from one. ' +
+        'Don\'t end your turn within 2 tiles of her.';
     } },
     hooks: { onCombatStart: function (unit) { intro(unit, 0.35); } },
     barks: {
@@ -1234,10 +1322,14 @@
   // =====================================================================================================
   // Pixie Swarm — dazzle, swarm
   // =====================================================================================================
+  // v3.7 (plan §2.1): r5 lobbed → r4 in line of sight, fromStand
   eskill({ id: 'a2_pixie_glitter', name: 'Fairy Dust-Up', icon: '✨', kind: 'spell', tags: ['aoe', 'ranged', 'dazzle'], anchor: 'unit', cooldown: 1,
-    aiScore: sparesFriends,
-    levels: [{ dmg: 5, turns: 1 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: false }, area: { shape: 'circle', size: 1 },
-    desc: function (L) { return 'Throw glitter at a foe up to 5 tiles away: ' + L.dmg + ' damage to it and every foe next to it, and Dazzle them (−1 range on their next turn).'; },
+    fromStand: true, aiScore: sparesFriends,
+    levels: [{ dmg: 5, turns: 1 }], target: { type: 'unit', range: [1, 4], filter: 'enemy', los: true }, area: { shape: 'circle', size: 1 },
+    desc: function (L) {
+      return 'Throw glitter at a foe up to 4 tiles away in line of sight: ' + L.dmg + ' damage to it and every foe next to it, and Dazzle them ' +
+        '(−1 range on their next turn). Only from where it hovers: it can\'t move and use it in the same turn.';
+    },
     flavor: 'Glitter is forever. So is this fight, apparently.',
     execute: function (ctx) {
       const tgt = ctx.target;
@@ -1259,8 +1351,8 @@
   DD.registerEnemy({ id: 'a2_pixie_swarm', name: 'Pixie Swarm', act: 2, tier: 'normal', hp: 24, mov: 4, armor: 0, init: 4,
     tags: ['fey', 'swarm'], flags: { flying: true }, resist: {},
     sprite: SPR.pixies, skills: ['a2_pixie_glitter', 'a2_pixie_bite'], ai: defaultThen(PIXIE, 2), aiStyle: PIXIE, xp: 5, gold: [2, 5],
-    passive: { icon: '🧚', name: 'Swarm', desc: 'Single-target skills deal half damage to it; area attacks hit in full. On its turn it keeps its distance ' +
-      'and throws a Fairy Dust-Up (glitter) from 2+ tiles away (every other turn); in between it flies in and bites.' },
+    passive: { icon: '🧚', name: 'Swarm', desc: 'Single-target skills deal half damage to it; area attacks hit in full. On its turn it keeps its distance and, ' +
+      'without moving, glitters a hero within 4 it can see (every other turn); otherwise it flies in and bites.' },
     hooks: {
       onCombatStart: function (unit) { intro(unit, 0.2); },
       modifyIncomingDamage: function (d) { if (d.cause === 'skill' && singleTarget(d.skill)) d.mult *= 0.5; },
@@ -1273,6 +1365,173 @@
     },
     desc: 'Swarm: single-target skills deal half damage to it; area attacks hit every pixie at full. Fairy Dust-Up Dazzles (−1 range). ' +
       'A rave that got out of hand in 1347 and never stopped.' });
+
+  // =====================================================================================================
+  // [v3.7] Tenured Mummy (normal, plan §2.1: a slow armored brute) — a reach-2 slam, Tied Up in Committee Roots
+  // =====================================================================================================
+  eskill({ id: 'a2_mummy_syllabus', name: 'Required Reading', icon: '📚', kind: 'attack', tags: ['melee', 'line'], anchor: 'self',
+    aiScore: sparesFriends,
+    levels: [{ dmg: 7 }], target: { type: 'dir' }, area: { shape: 'line', size: 2 },
+    desc: function (L) { return 'Slam a 900-page syllabus down on the 2 tiles in front of it: ' + L.dmg + ' damage to each foe there (coworkers are spared).'; },
+    flavor: 'It will be on the exam. The exam is also this.',
+    execute: function (ctx) {
+      lunge(ctx, ctx.tiles && ctx.tiles[0]);
+      say(ctx, 0.3);
+      strike(ctx, ctx.L.dmg, { foesOnly: true });
+    } });
+
+  eskill({ id: 'a2_mummy_tape', name: 'Tied Up in Committee', icon: '🎗️', kind: 'attack', tags: ['root'], anchor: 'unit', cooldown: 2,
+    levels: [{ dmg: 3, turns: 1 }], target: { type: 'unit', range: [1, 2], filter: 'enemy', los: true },
+    desc: function (L) { return 'Wrap a foe up to 2 tiles away in line of sight in red tape: ' + L.dmg + ' damage and Root it (it can\'t move on its next turn).'; },
+    flavor: 'Form 27-B, in triplicate, around your ankles.',
+    // a Root is worth more than the 4 damage it gives up (the hero can't walk out of the syllabus's reach); never twice
+    aiScore: function (ctx) { const u = ctx.targetUnit; return !u || has(u, 'root') || DD.Act.isImmovable(u) ? -50 : 5; },
+    execute: function (ctx) {
+      const u = ctx.targetUnit, user = ctx.user;
+      if (!active(u) || !active(user)) return;
+      DD.FX.beam(user, u, { color: '#c0302a', width: 2 });
+      say(ctx, 0.35);
+      A().damage(user, u, ctx.L.dmg);
+      if (active(u)) A().addStatus(u, 'root', { turns: ctx.L.turns }, user);
+    } });
+
+  // the syllabus is listed first: it is the mummy's attack of opportunity (a 'dir' line reads as range 1)
+  DD.registerEnemy({ id: 'a2_tenured_mummy', name: 'Tenured Mummy', act: 2, tier: 'normal', hp: 30, mov: 2, armor: 2, init: -2,
+    tags: ['undead', 'mummy'], flags: {}, resist: { fire: 1.5, poison: 0 },
+    sprite: SPR.mummy, skills: ['a2_mummy_syllabus', 'a2_mummy_tape'], ai: defaultThen(BRUTE, 1), aiStyle: 'melee', xp: 6, gold: [3, 5],
+    passive: { icon: '📜', name: 'Tenure', desc: function (u) {
+      return 'Slow (move 2) and armored. On its turn it slams the 2 tiles in front of it (' + hitOf(u, 'a2_mummy_syllabus') + ') at the hero next to it ' +
+        '(it sticks to that one) or walks up; a hero within 2 who isn\'t Rooted gets tied up in red tape first (Root, cooldown 2). ' +
+        'Tenure: it can\'t be fired. Fire disagrees (+50%).';
+    } },
+    hooks: { onCombatStart: function (unit) { intro(unit, 0.2); } },
+    barks: {
+      spawn: ['I have TENURE.', 'Office hours were in 1300 BC.', 'Who let undergrads into my crypt?'],
+      attack: ['Read the syllabus!', 'This WILL be on the exam.', 'Publish or PERISH.'],
+      hurt: ['I have a committee for this.', 'These wrappings are vintage!', 'Do you know who I am? I have a chair!'],
+      death: ['Finally... a sabbatical...', 'Professor... emeritus...', 'Grade me... on a curve...'],
+    },
+    desc: 'Slow and armored. Required Reading reaches 2 tiles in a straight line, and Tied Up in Committee Roots you within 2, so you can\'t walk out of it. ' +
+      'Has not updated the syllabus since the Second Dynasty. Can\'t be fired, but burns beautifully.' });
+
+  // =====================================================================================================
+  // [v3.7] Hall Monitor Skeleton (normal, plan §2.1: a charger) — lines up, then a fromStand charge with a knock-down
+  // =====================================================================================================
+  /** The foe a straight charge from `from` in direction d would end on (Cub Charge rules: walls, pits, steps, friends stop it). */
+  function chargeVictim(unit, from, d, len) {
+    let cur = { x: from.x, y: from.y };
+    for (let k = 0; k < len; k++) {
+      const nx = cur.x + d.x, ny = cur.y + d.y;
+      if (!G().inBounds(nx, ny)) return null;
+      const o = G().unitAt(nx, ny);
+      if (o && o !== unit) return active(o) && G().hostile(unit, o) ? o : null;
+      if (!G().isWalkable(nx, ny, unit) || G().isDrop(nx, ny) || !G().canStep(unit, cur, { x: nx, y: ny })) return null;
+      cur = { x: nx, y: ny };
+    }
+    return null;
+  }
+  eskill({ id: 'a2_monitor_pass', name: 'Hall Pass, Please', icon: '🎫', kind: 'attack', tags: ['melee'], anchor: 'self',
+    levels: [{ dmg: 6 }], target: { type: 'dir' },
+    desc: function (L) { return 'Deal ' + L.dmg + ' damage to the unit on the adjacent tile.'; },
+    flavor: 'No pass, no passage. That is the whole rule.',
+    execute: function (ctx) { lunge(ctx); say(ctx); strike(ctx, ctx.L.dmg); } });
+
+  eskill({ id: 'a2_monitor_charge', name: 'No Running in the Halls!', icon: '🛑', kind: 'attack', tags: ['melee', 'charge'], anchor: 'self', cooldown: 2,
+    fromStand: true,
+    // len 3: DD.AI.reachOf / AutoPlay read a custom-area 'dir' skill as 3 tiles from where it stands (1 + extent 2), so a
+    // 3-tile charge is never under-shaded (a 4-tile one would hit a tile the threat shading leaves blank)
+    levels: [{ dmg: 8, len: 3, turns: 1 }], target: { type: 'dir' }, area: { shape: 'custom', fn: chargeTiles },
+    desc: function (L) {
+      return 'Charge up to ' + L.len + ' tiles in a straight line, stop at the first foe and deal ' + L.dmg + ' damage to it, knocking it down: ' +
+        'Slowed for its next ' + (L.turns === 1 ? 'turn' : L.turns + ' turns') + ' (a hero has 1 AP less). Only from where it stands: it can\'t move and use it in the same turn.';
+    },
+    flavor: 'The irony is not lost on it. Nothing is lost on it. It writes everything down.',
+    aiScore: function (ctx) { return DD.Act.cantMove(ctx.user) ? -50 : 0; },
+    execute: function (ctx) {
+      const user = ctx.user, L = ctx.L, tiles = ctx.tiles || [];
+      if (!active(user) || !tiles.length) return;
+      const last = tiles[tiles.length - 1];
+      const o = G().unitAt(last.x, last.y);
+      const victim = o && o !== user && active(o) && G().hostile(user, o) ? o : null;
+      const path = victim ? tiles.slice(0, -1) : tiles.slice();
+      if (path.length && !DD.Act.cantMove(user)) A().moveAlong(user, path);
+      if (!active(user) || !victim || !active(victim) || dist(user, victim) !== 1) return;
+      lunge(ctx, victim);
+      say(ctx, 0.4);
+      A().damage(user, victim, L.dmg);
+      if (active(victim)) A().addStatus(victim, 'slow', { turns: L.turns }, user);
+    } });
+
+  function chargeSoon(u) {
+    const sl = DD.Combat.slotsOf(u).filter(function (s) { return s.id === 'a2_monitor_charge'; })[0];
+    return !!sl && (sl.cd || 0) <= 1;
+  }
+  /**
+   * Line up (its charge ready by its next turn): walk to the reachable tile with a hero 2+ tiles down a clear straight
+   * line, never next to a hero (there it would rather check passes), pricing attacks of opportunity like any walk.
+   * Nothing else that turn (move or shoot). Returns true if it moved.
+   */
+  function lineUp(unit, api) {
+    if (DD.Act.cantMove(unit)) return false;
+    const sl = api.slot(unit, 'a2_monitor_charge'), L = DD.skillLevel(DD.getSkill('a2_monitor_charge'), sl ? sl.level : 1);
+    const foes = api.foes(unit);
+    if (!foes.length) return false;
+    let best = null, bestV = Infinity;
+    api.reachable(unit).forEach(function (e) {
+      if (e.hazard || G().hazardAt(e.x, e.y, unit) || lethalPath(unit, e)) return;
+      if (foes.some(function (f) { return dist(f, e) <= 1; })) return;
+      const aoo = api.aooCost(unit, e);
+      if (aoo === Infinity) return;
+      let hit = null;
+      DIRS.forEach(function (d) {
+        const v = chargeVictim(unit, e, d, L.len);
+        if (v && (!hit || v.hp < hit.hp)) hit = v;
+      });
+      if (!hit) return;
+      const v = aoo + e.cost * 0.01 + hit.hp * 0.001;
+      if (v < bestV) { best = e; bestV = v; }
+    });
+    if (!best) return false;
+    const start = { x: unit.x, y: unit.y };
+    api.moveTo(unit, best.x, best.y);
+    return movedFrom(unit, start);
+  }
+  /**
+   * Its turn: a hero down a straight line from where it stands → NO RUNNING IN THE HALLS! (no walk first: the charge is
+   * fromStand); else it checks the hall pass of the hero next to it (a brute: it sticks to that one); else, with the
+   * charge ready by its next turn, it lines up on a hero (and does nothing else); else it walks up for a hall pass.
+   */
+  function monitorPlan(unit, api) {
+    const start = { x: unit.x, y: unit.y };
+    if (api.canUse(unit, 'a2_monitor_charge') && fire(unit, api, api.bestAttack(unit, { skills: ['a2_monitor_charge'], noMove: true, style: BRUTE }))) return;
+    if (!canAct(unit)) return;
+    if (api.canUse(unit, 'a2_monitor_pass') && fire(unit, api, api.bestAttack(unit, { skills: ['a2_monitor_pass'], noMove: true, style: BRUTE }))) return;
+    if (!canAct(unit)) return;
+    if (chargeSoon(unit) && lineUp(unit, api)) return;
+    if (!canAct(unit) || movedFrom(unit, start)) return;
+    if (api.canUse(unit, 'a2_monitor_pass') && go(unit, api, api.bestAttack(unit, { skills: ['a2_monitor_pass'], style: BRUTE }), { style: BRUTE })) return;
+    if (canAct(unit) && !movedFrom(unit, start)) closeIn(unit, api, 1);
+  }
+
+  // the hall pass is listed first: it is its attack of opportunity (the charge is not a reaction)
+  DD.registerEnemy({ id: 'a2_hall_monitor', name: 'Hall Monitor Skeleton', act: 2, tier: 'normal', hp: 22, mov: 3, armor: 1, init: 2,
+    tags: ['undead', 'skeleton'], flags: {}, resist: { poison: 0 },
+    sprite: SPR.monitor, skills: ['a2_monitor_pass', 'a2_monitor_charge'], ai: monitorPlan, aiStyle: 'melee', xp: 5, gold: [2, 4],
+    passive: { icon: '🛑', name: 'No Running!', desc: function (u) {
+      return 'On its turn it charges a hero in a straight line up to ' + hitOf(u, 'a2_monitor_charge', 'len') + ' tiles from where it stands (' +
+        hitOf(u, 'a2_monitor_charge') + ' + Slowed), ' +
+        'else it hits the hero next to it (it sticks to that one), else it walks to a tile lined up with a hero and charges next turn. ' +
+        'End your turn off its lines.';
+    } },
+    hooks: { onCombatStart: function (unit) { intro(unit, 0.2); } },
+    barks: {
+      spawn: ['Hall pass. NOW.', 'Where do we think WE\'RE going?', 'I\'m writing you up. All of you.'],
+      attack: ['NO RUNNING IN THE HALLS!', 'That\'s a detention!', 'Walk. Like. A. Corpse.'],
+      hurt: ['Assaulting a monitor?!', 'That\'s going on your record!', 'My sash! It\'s reflective!'],
+      death: ['Tell the principal... I was... thorough...', 'Who will... enforce... the rules...', 'Hall... clear...'],
+    },
+    desc: 'Lines up on you, then charges down the hall from where it stands (No Running in the Halls!, ironically) and knocks you down (Slowed). ' +
+      'End your turn off its straight lines, or put something in the way. Volunteered for the job. Has never been thanked.' });
 
   // =====================================================================================================
   // Mama Owlbear (elite) — pounce / maul at once, the ⏳ Stomp is her one wind-up, vendetta
@@ -1341,8 +1600,9 @@
       if (active(u) && ctx.L.push) A().push(user, u, { x: Math.sign(u.x - user.x), y: Math.sign(u.y - user.y) }, ctx.L.push);
     } });
 
+  // v3.7 (plan §2.1): windupOnly (contract): only mamaPlan's wind-up uses it, never the default planner or reach shading
   eskill({ id: 'a2_mama_stomp', name: 'Earth-Shaking Stomp', icon: '💥', kind: 'attack', tags: ['aoe'], anchor: 'self', cooldown: 3,
-    levels: [{ dmg: 13, r: 2 }], target: { type: 'self' }, area: { shape: 'circle', size: function (L) { return L.r; } },
+    windupOnly: true, levels: [{ dmg: 13, r: 2 }], target: { type: 'self' }, area: { shape: 'circle', size: function (L) { return L.r; } },
     desc: function (L) { return '⏳ Wind-up: at the start of her next turn, deal ' + L.dmg + ' damage to every foe within ' + L.r + ' tiles of her. Stun, Sleep, Freeze or Polymorph stop it.'; },
     flavor: 'The whole forest feels it. The cubs think it\'s hilarious.',
     aiScore: vendettaScore, telegraphFlat: vendettaFlat,
@@ -1413,9 +1673,14 @@
   // =====================================================================================================
   // Necromancer TA (elite) — raise dead, bone walls
   // =====================================================================================================
+  // v3.7 (plan §2.1): r6 → r5, fromStand (taPlan: he walks or grades, not both)
   eskill({ id: 'a2_ta_redpen', name: 'Red Pen of Doom', icon: '🖍️', kind: 'spell', tags: ['ranged'], anchor: 'unit',
-    levels: [{ dmg: 11, turns: 1 }], target: { type: 'unit', range: [1, 6], filter: 'enemy', los: true },
-    desc: function (L) { return 'Deal ' + L.dmg + ' damage to a foe up to 6 tiles away and make it Vulnerable (+25% damage taken) until the end of its next turn.'; },
+    fromStand: true,
+    levels: [{ dmg: 11, turns: 1 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: true },
+    desc: function (L) {
+      return 'Deal ' + L.dmg + ' damage to a foe up to 5 tiles away in line of sight and make it Vulnerable (+25% damage taken) until the end of ' +
+        'its next turn. Only from where he stands: he can\'t move and use it in the same turn.';
+    },
     flavor: 'See me after class.',
     execute: function (ctx) {
       const u = ctx.targetUnit;
@@ -1487,8 +1752,8 @@
   }
   /**
    * His turn, one thing (v2: he used to Red Pen AND cast every turn): Raise Dead when it is ready and there are Bone
-   * Piles or fewer than 2 interns; else Detention on the closest hero within 3; else the Red Pen (walking into range
-   * first, keeping 2+ tiles away).
+   * Piles or fewer than 2 interns; else Detention on the closest hero within 3; else the Red Pen from where he stands
+   * (v3.7 move or shoot); nobody in its reach → he walks closer, keeping 3 tiles away (and grades next turn).
    */
   function taPlan(unit, api) {
     const style = { style: 'summoner', keepDistance: 2 };
@@ -1503,18 +1768,16 @@
       if (pest && api.act(unit, 'a2_ta_detention', pest, {})) return;
     }
     const start = { x: unit.x, y: unit.y };
-    if (api.canUse(unit, 'a2_ta_redpen') && go(unit, api, api.bestAttack(unit, { skills: ['a2_ta_redpen'], style: style }), { style: style })) return;
-    if (canAct(unit) && !movedFrom(unit, start)) {
-      closeIn(unit, api, 3);
-      if (canAct(unit) && api.canUse(unit, 'a2_ta_redpen')) fire(unit, api, api.bestAttack(unit, { skills: ['a2_ta_redpen'], noMove: true, style: style }));
-    }
+    if (api.canUse(unit, 'a2_ta_redpen') && fire(unit, api, api.bestAttack(unit, { skills: ['a2_ta_redpen'], noMove: true, style: style }))) return;
+    if (canAct(unit) && !movedFrom(unit, start)) closeIn(unit, api, 3);
   }
 
   DD.registerEnemy({ id: 'a2_necro_ta', name: 'Necromancer TA', act: 2, tier: 'elite', hp: 100, mov: 3, armor: 0, init: 0,
     tags: ['human', 'necromancer'], flags: {}, resist: {},
     sprite: SPR.ta, skills: ['a2_ta_redpen', 'a2_ta_raise', 'a2_ta_detention'], ai: taPlan, aiStyle: { style: 'summoner', keepDistance: 2 }, xp: 16, gold: [10, 15],
     passive: { icon: '📚', name: 'Office Hours', desc: 'While he stands, Bone Piles stand back up at the end of the same round. On his turn he does one ' +
-      'thing: raises the dead (twice per fight), puts the closest hero within 3 tiles in Detention, or Red Pens a hero, keeping his distance.' },
+      'thing: raises the dead (twice per fight), puts the closest hero within 3 tiles in Detention, Red Pens a hero within 5 he can see ' +
+      'without moving, or walks closer, keeping his distance.' },
     hooks: { onCombatStart: function (unit) { intro(unit, 1); } },
     barks: {
       spawn: ['Office hours are by appointment.', 'You\'re late. That\'s a zero.', 'Did anyone even READ the syllabus?'],
@@ -1552,11 +1815,19 @@
     } });
 
   // v2: cooldown 2 (was none): an 11-damage area throw every turn, with no telegraph to scatter from, was 80 damage a fight
+  // v3.7 (plan §2.1): a wind-up (windupOnly; garyPlan winds it up with anchor 'ground'): the landing tile and the tiles
+  // next to it are marked now, the throw lands at the start of his next turn (a stun stops it)
   eskill({ id: 'a2_gary_throw', name: 'Gary Throw', icon: '🪨', kind: 'attack', tags: ['ranged', 'aoe', 'throw'], anchor: 'unit', cooldown: 2,
+    windupOnly: true,
     levels: [{ dmg: 11 }], target: { type: 'unit', range: [2, 6], filter: 'enemy', los: false }, area: { shape: 'circle', size: 1 },
-    desc: function (L) { return 'Hurl an adjacent ally (or a spare limb) at a foe 2-6 tiles away: ' + L.dmg + ' damage to it and every foe next to it. A thrown ally lands beside it.'; },
+    desc: function (L) {
+      return '⏳ Wind-up: mark the tile of a foe 2-6 tiles away (sight not needed) and the tiles next to it. At the start of his next turn he hurls ' +
+        'an adjacent ally (or a spare limb) there: ' + L.dmg + ' damage to every foe on the marked tiles; a thrown ally lands on one. ' +
+        'Stun, Sleep, Freeze or Polymorph stop it.';
+    },
     flavor: 'Gary has six spare arms. Gary is not sure whose.',
-    // he would rather throw a coworker than a spare limb: from a tile next to one (the AI scores each spot it could walk to)
+    // he would rather throw a coworker than a spare limb (v3.7: wound up from where he stands, so this weighs the
+    // coworker next to him now; the one next to him when it lands is the one that flies)
     aiScore: function (ctx) { return (ctx.user && throwableAlly(ctx.user) ? 1.5 : 0) + sparesFriends(ctx); },
     execute: function (ctx) {
       const user = ctx.user, tgt = ctx.target;
@@ -1581,15 +1852,21 @@
     } });
 
   /**
-   * His turn: one attack, the best one (a brute: the hero next to him first): walk up and Clobber, or Gary Throw from
-   * range; nothing in reach → lumber closer.
+   * His turn: one attack (a brute: the hero next to him first). v3.7: the Gary Throw is a wind-up from where he stands
+   * (its tiles are marked, it lands at the start of his next turn): he winds it up when it beats walking up to Clobber
+   * (scored at 3/4: the heroes can step off the marks), else walks up and Clobbers; nothing in reach → lumber closer.
+   * A walk never ends in a throw on the same turn.
    */
   function garyPlan(unit, api) {
     const start = { x: unit.x, y: unit.y };
-    if (go(unit, api, api.bestAttack(unit, { style: BRUTE }), { style: BRUTE })) return;
+    const clob = api.canUse(unit, 'a2_gary_clobber') ? api.bestAttack(unit, { skills: ['a2_gary_clobber'], style: BRUTE }) : null;
+    const thr = !pending(unit, 'a2_gary_throw') && api.canUse(unit, 'a2_gary_throw') ?
+      api.bestAttack(unit, { skills: ['a2_gary_throw'], noMove: true, style: BRUTE }) : null;
+    if (thr && (!clob || thr.actionScore * 0.75 > clob.actionScore) && windAt(unit, api, thr)) return;
+    if (go(unit, api, clob, { style: BRUTE })) return;
     if (!canAct(unit) || movedFrom(unit, start)) return;
     closeIn(unit, api, 1);
-    if (canAct(unit)) fire(unit, api, api.bestAttack(unit, { noMove: true, style: BRUTE }));
+    if (canAct(unit)) fire(unit, api, api.bestAttack(unit, { skills: ['a2_gary_clobber'], noMove: true, style: BRUTE }));
   }
 
   // v2: GARY ANGRY is Inspired for good (the old "and a second attack every round" went: one rule, readable numbers)
@@ -1597,8 +1874,8 @@
     tags: ['construct', 'flesh'], flags: { large: true, immovable: true }, resist: { fire: 1.5, poison: 0 },
     sprite: SPR.gary, skills: ['a2_gary_clobber', 'a2_gary_throw'], ai: garyPlan, aiStyle: 'melee', xp: 18, gold: [12, 16],
     passive: { icon: '⚡', name: 'IT\'S ALIVE!', desc: 'Lightning heals him instead of hurting. Below half HP: GARY ANGRY (Inspired for good: +25% damage). ' +
-      'On his turn he Clobbers the hero next to him (he sticks to that one) or walks up to one, or (every third turn) throws whatever stands ' +
-      'next to him at a hero 2-6 tiles away.' },
+      'On his turn he Clobbers the hero next to him (he sticks to that one) or walks up to one, or (every third turn) winds up a throw of ' +
+      'whatever is next to him at a hero 2-6 tiles away: it lands next turn.' },
     hooks: {
       onCombatStart: function (unit) { intro(unit, 1); },
       modifyIncomingDamage: function (d) {
@@ -1631,13 +1908,14 @@
       phase: ['GARY ANGRY.', 'NOW GARY MAD.', 'YOU MAKE GARY SAD. SAD GARY SMASH.'],
       zap: ['Ooh, tingly!', 'Gary feel GREAT!', 'MORE LIGHTNING!'],
     },
-    desc: 'Mini-boss, immovable. Lightning heals him instead of hurting (Tesla Coils, chain zaps, shocked water). Throws whatever stands next to him, ' +
-      'coworkers included. Below half HP: GARY ANGRY (Inspired for good). Afraid of fire. Assembled from six interns; inherited all their student debt.' });
+    desc: 'Mini-boss, immovable. Lightning heals him instead of hurting (Tesla Coils, chain zaps, shocked water). Winds up throws of whatever stands next to him, ' +
+      'coworkers included: step off the glowing tiles. Below half HP: GARY ANGRY (Inspired for good). Afraid of fire. Assembled from six interns; inherited all their student debt.' });
 
   // Tesla Coil (minion, Gary's lab): arcs into the nearest unit, Gary preferred
+  // v3.7 (plan §2.1): line of sight (was lobbed through walls)
   eskill({ id: 'a2_coil_arc', name: 'Arc Discharge', icon: '🔌', kind: 'attack', tags: ['ranged', 'lightning'], anchor: 'unit',
-    levels: [{ dmg: 5 }], target: { type: 'unit', range: [1, 4], filter: 'notSelf', los: false },
-    desc: function (L) { return 'Arc ' + L.dmg + ' lightning damage into the target, friend or foe (Flesh Golems heal instead).'; },
+    levels: [{ dmg: 5 }], target: { type: 'unit', range: [1, 4], filter: 'notSelf', los: true },
+    desc: function (L) { return 'Arc ' + L.dmg + ' lightning damage into a unit up to 4 tiles away in line of sight, friend or foe (Flesh Golems heal instead).'; },
     flavor: 'Mad science, minimum wage.',
     execute: function (ctx) {
       const u = ctx.targetUnit;
@@ -1667,7 +1945,7 @@
     const list = s.units.filter(function (o) {
       if (!active(o) || o === unit || o.defId === 'a2_tesla_coil' || (o.resist && o.resist.lightning === 0)) return false;
       const d = dist(o, unit);
-      if (d < rg[0] || d > rg[1]) return false;
+      if (d < rg[0] || d > rg[1] || !G().los(unit, o)) return false;   // v3.7: line of sight
       if (G().hostile(unit, o) && has(o, 'stealth')) return false;
       if (o.flags && o.flags.untargetable) return false;
       return !taunt || !taunt.source || o.id === taunt.source;
@@ -1687,8 +1965,8 @@
   DD.registerEnemy({ id: 'a2_tesla_coil', name: 'Tesla Coil', act: 2, tier: 'minion', hp: 12, mov: 0, armor: 0, init: 2,
     tags: ['construct', 'machine'], flags: { immovable: true }, resist: { lightning: 0, poison: 0 },
     sprite: SPR.coil, skills: ['a2_coil_arc', 'a2_coil_overcharge'], ai: coilPlan, aiStyle: 'ranged', xp: 2, gold: [1, 3],
-    passive: { icon: '🔌', name: 'Live Wire', desc: 'On its turn it arcs into the nearest unit within 4 tiles, friend or foe (Gary wins ties: it heals ' +
-      'him; lightning-immune units are skipped). Nobody in reach: it Overcharges (+50% on its next arc). Never moves.' },
+    passive: { icon: '🔌', name: 'Live Wire', desc: 'On its turn it arcs into the nearest unit within 4 tiles in line of sight, friend or foe (Gary wins ' +
+      'ties: it heals him; lightning-immune units are skipped). Nobody in reach: it Overcharges (+50% on its next arc). Never moves.' },
     barks: {
       spawn: ['*bzzzzt*', '*crackle*'],
       attack: ['*ZAP*', '*BZZRT*'],
@@ -1696,7 +1974,7 @@
       death: ['*fwoomp*', '*sad electrical whine*'],
     },
     // [playtest desc-sweep-4] no damage number here: a codex card can't know the fight's difficulty (the ability row shows the hit)
-    desc: 'Arcs lightning into the nearest unit within 4 tiles on its turn, friend or foe, skipping lightning-immune ones (Gary heals from it); ' +
+    desc: 'Arcs lightning into the nearest unit within 4 tiles it can see on its turn, friend or foe, skipping lightning-immune ones (Gary heals from it); ' +
       'with nobody in reach it Overcharges. Immovable, immune to lightning. Voids every warranty within a mile.' });
 
   // =====================================================================================================
@@ -1712,14 +1990,16 @@
   enc({ id: 'a2_unpaid_internship', kind: 'normal', name: 'The Unpaid Internship', minDepth: 0,
     intro: 'The Academy\'s work-study program has gone feral. The interns are paid in exposure, the zombies in nothing, and the brunch cultist in mimosas.',
     map: { theme: 'graveyard', w: 9, h: 10, features: ['gravestones', 'pits', 'mud'], density: 1 },
-    enemies: [{ id: 'a2_skeleton_intern', n: 2 }, { id: 'a2_zombie_unpaid', n: 2 }, { id: 'a2_banshee', n: 1 }, { id: 'a2_brunch_cultist', n: 1 }],
+    // v3.7 (plan §2.1): the banshee became a third zombie (two ranged attackers in a depth-0 fight)
+    enemies: [{ id: 'a2_skeleton_intern', n: 2 }, { id: 'a2_zombie_unpaid', n: 3 }, { id: 'a2_brunch_cultist', n: 1 }],
     reinforcements: [{ round: 2, enemies: [{ id: 'a2_skeleton_intern', n: 2 }], edge: 'N', text: 'Two more interns arrive. Orientation was a sign-up sheet and a shovel.' }],
     objective: { type: 'killAll' } });
 
   enc({ id: 'a2_bottomless_brunch', kind: 'normal', name: 'Bottomless Brunch', minDepth: 0,
     intro: 'A clearing, a picnic blanket and a cult. They are serving brunch, and you are not on the list. The mimosas are bottomless. So is their patience for walk-ins.',
     map: { theme: 'hauntwood', w: 10, h: 10, features: ['pools', 'bushes'], density: 1 },
-    enemies: [{ id: 'a2_brunch_cultist', n: 2 }, { id: 'a2_zombie_unpaid', n: 2 }, { id: 'a2_pixie_swarm', n: 1 }, { id: 'a2_hollandaise', n: 1 }],
+    // v3.7 (plan §2.1): the pixie swarm became a second hollandaise
+    enemies: [{ id: 'a2_brunch_cultist', n: 2 }, { id: 'a2_zombie_unpaid', n: 2 }, { id: 'a2_hollandaise', n: 2 }],
     objective: { type: 'killAll' } });
 
   enc({ id: 'a2_cub_scouts', kind: 'normal', name: 'Cub Scouts', minDepth: 0,
@@ -1732,7 +2012,8 @@
   enc({ id: 'a2_follow_the_lights', kind: 'normal', name: 'Don\'t Follow the Lights', minDepth: 1,
     intro: 'Pretty lights bob over the bog. Every adventurer who ever followed them is now part of the bog. Spread out, and stay off the deep bits.',
     map: { theme: 'hauntwood', w: 10, h: 11, features: ['deep_water', 'pools', 'mud'], density: 1 },
-    enemies: [{ id: 'a2_wisp', n: 2 }, { id: 'a2_zombie_unpaid', n: 2 }, { id: 'a2_skeleton_intern', n: 2 }],
+    // v3.7 (plan §2.1): one wisp (was two) and a Tenured Mummy
+    enemies: [{ id: 'a2_wisp', n: 1 }, { id: 'a2_tenured_mummy', n: 1 }, { id: 'a2_zombie_unpaid', n: 2 }, { id: 'a2_skeleton_intern', n: 2 }],
     reinforcements: [{ round: 3, enemies: [{ id: 'a2_zombie_unpaid', n: 1 }], edge: 'zone', text: 'Something squelches out of the bog. It wants its boots back.' }],
     objective: { type: 'killAll' } });
 
@@ -1765,7 +2046,8 @@
       c: { obj: 'candles' },
       d: { obj: { id: 'crate', label: 'Break Room Table' } },
     } },
-    enemies: [{ id: 'a2_skeleton_intern', n: 3 }, { id: 'a2_zombie_unpaid', n: 2 }, { id: 'a2_banshee', n: 1 }],
+    // v3.7 (plan §2.1): a Tenured Mummy instead of the banshee
+    enemies: [{ id: 'a2_skeleton_intern', n: 3 }, { id: 'a2_zombie_unpaid', n: 2 }, { id: 'a2_tenured_mummy', n: 1 }],
     reinforcements: [{ round: 3, enemies: [{ id: 'a2_skeleton_intern', n: 2 }], edge: 'N', text: 'More interns arrive. Somebody told them there was free coffee.' }],
     objective: { type: 'protect', objId: 'a2_coffee_machine', flavor: 'Without it, finals week becomes a TPK.' } });
 
@@ -1778,7 +2060,8 @@
   enc({ id: 'a2_graveyard_shift', kind: 'normal', name: 'Graveyard Shift', minDepth: 2, weight: 0.8,
     intro: 'The night shift clocks in. All of it. Hold out until sunrise; the undead have a strict no-overtime policy.',
     map: { theme: 'graveyard', w: 11, h: 11, features: ['gravestones', 'coffins', 'chokepoint'], density: 1 },
-    enemies: [{ id: 'a2_zombie_unpaid', n: 2 }, { id: 'a2_skeleton_intern', n: 2 }, { id: 'a2_banshee', n: 1 }, { id: 'a2_wisp', n: 1 }],
+    // v3.7 (plan §2.1): a Hall Monitor Skeleton instead of the wisp
+    enemies: [{ id: 'a2_zombie_unpaid', n: 2 }, { id: 'a2_skeleton_intern', n: 2 }, { id: 'a2_banshee', n: 1 }, { id: 'a2_hall_monitor', n: 1 }],
     reinforcements: [
       { round: 2, enemies: [{ id: 'a2_skeleton_intern', n: 2 }], edge: 'N', text: 'Interns climb out of fresh graves. Their onboarding was brutal.' },
       { round: 3, enemies: [{ id: 'a2_zombie_unpaid', n: 2 }], edge: 'W' },

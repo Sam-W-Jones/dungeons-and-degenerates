@@ -18,6 +18,8 @@
   const LV = 5.5;
 
   // ---- helpers --------------------------------------------------------------------------------------------------
+  /** A skill's level-1 damage (v3.7 retuned the wind-ups; the suites read the numbers instead of pinning them). */
+  function dmg1(id) { const s = DD.getSkill(id); return s ? s.levels[0].dmg : 0; }
   function B() { return DD.Galbraith; }
   function S() { return DD.Combat.state; }
   function ready(t) {
@@ -194,12 +196,14 @@
   // ---- skills: desc == execute -----------------------------------------------------------------------------------------
   T.suite('boss_galbraith: skills — Frostbite Ray, Chain Lightning, Wall of Force, the teleport, the wind-ups (descs and hits agree)', function (t) {
     if (!ready(t)) return;
-    // Frostbite Ray: RAY frost (14 shipped; plan 10, raised for the author band), a foe within 6 he can see; costs nothing
+    // Frostbite Ray: RAY frost (v3.7: 9, a cantrip just under the 10-14 band; it was 14), a foe within 6 he can see; costs nothing
     arena({ heroes: [{ id: 'test_mage', x: 6, y: 10 }], enemies: [{ id: GAL, x: 6, y: 5 }] });
     let g = gal(), m = hero('test_mage');
     const ray = DD.getSkill('gal_ray');
-    const RAY = ray.levels[0].dmg, CHAIN = DD.getSkill('gal_chain').levels[0].dmg;
-    t.ok(RAY >= 10 && RAY <= 14 && CHAIN >= 10 && CHAIN <= 14, 'ray ' + RAY + ', chain ' + CHAIN + ': inside the solo mini-boss hit band 10-14 (plan §3.0.5)');
+    const RAY = ray.levels[0].dmg, CHAIN = dmg1('gal_chain'), METEOR = dmg1('gal_meteor'), FINALE = dmg1('gal_finale');
+    t.ok(RAY >= 9 && RAY <= 14, 'ray ' + RAY + ': the solo mini-boss hit band 10-14 (plan §3.0.5; v3.7: a 9 cantrip just under it, G14)');
+    t.ok(CHAIN > RAY && CHAIN <= 26 && DD.getSkill('gal_chain').windupOnly === true,
+      'chain ' + CHAIN + ': a wind-up since v3.7 (windupOnly), harder than the ray, at most the wind-up band\'s 26');
     t.eq(DD.skillDesc(ray, 1, g), 'Deal ' + RAY + ' frost damage to a foe within 6 he can see. A cantrip: costs no slots.', 'Frostbite Ray desc (plan §3.3)');
     let h = hits(function () { useNow(g, 'gal_ray', m); });
     t.ok(h.of(m).length === 1 && h.of(m)[0].base === RAY && h.of(m)[0].element === 'frost', 'the ray: ' + RAY + ' frost to the target');
@@ -211,14 +215,15 @@
       enemies: [{ id: GAL, x: 6, y: 5 }] });
     g = gal();
     const ch = DD.getSkill('gal_chain');
-    t.eq(DD.skillDesc(ch, 1, g), 'Spend 3 slots: deal ' + CHAIN + ' lightning damage to a foe within 6 and to up to 2 more foes within 2 of it.', 'Chain desc (plan §3.3)');
+    t.eq(DD.skillDesc(ch, 1, g), 'Wind-up (3 slots): he marks a foe within 6 he can see (the mark follows it). Next turn, if he can still see it within 6, ' +
+      CHAIN + ' lightning damage to it and to up to 2 more foes within 2 of it. Spread out.', 'Chain desc (v3.7: a wind-up)');
     const kn = hero('test_knight');
     const tiles = B().chainTiles(g, kn);
     t.eq(tiles.map(key).join(' '), '6,9 7,9 6,11', 'Chain: the target, then the 2 nearest foes within 2 (the rogue at 3 is left out)');
     h = hits(function () { useNow(g, 'gal_chain', kn); });
     t.ok(h.length === 3 && h.every(function (x) { return x.base === CHAIN && x.element === 'lightning'; }), 'three foes take ' + CHAIN + ' lightning each (' + h.length + ')');
     t.ok(!h.of(hero('test_rogue')).length, 'the rogue (3 away from the target) is not hit');
-    t.eq(B().slotsOf(g), 6, 'Chain spends 3 slots');
+    t.eq(B().slotsOf(g), 9, 'the landing spends no slots (the wind-up paid its 3)');
     t.ok(DD.Combat.slotsOf(g).filter(function (sl) { return sl.id === 'gal_chain'; })[0].cd > 0, 'and goes on cooldown');
     // the slot gate: under 3 slots Chain and the Wall can't be cast (their canUse: threat shading stays honest)
     B().setSlots(g, 2);
@@ -257,9 +262,9 @@
     t.ok(g.x === spot.x && g.y === spot.y && near >= 4 && near <= 6 && !DD.Grid.isPit(g.x, g.y), 'he teleports 4-6 from the nearest foe, onto the floor (' + key(g) + ', ' + near + ')');
     t.eq(B().slotsOf(g), 8, 'it spends 1 slot');
     // the wind-ups' descs
-    t.eq(DD.skillDesc(DD.getSkill('gal_meteor'), 1, g), 'Wind-up (5 slots): next turn up to three meteors land, radius 1 around up to 3 heroes: 20 fire damage to each foe in them.', 'Meteoric Displeasure desc');
+    t.eq(DD.skillDesc(DD.getSkill('gal_meteor'), 1, g), 'Wind-up (5 slots): next turn up to three meteors land, radius 1 around up to 3 heroes: ' + METEOR + ' fire damage to each foe in them.', 'Meteoric Displeasure desc');
     t.eq(DD.skillDesc(DD.getSkill('gal_pw'), 1, g), 'Wind-up (4 slots): next turn the marked hero takes 26 damage, if Galbraith can still see that hero within 8 (the mark follows the hero).', 'Power Word desc');
-    t.eq(DD.skillDesc(DD.getSkill('gal_finale'), 1, g), 'Wind-up: next turn 20 damage to each foe within 3 of him (the blast moves with him).', 'Grand Finale desc');
+    t.eq(DD.skillDesc(DD.getSkill('gal_finale'), 1, g), 'Wind-up: next turn ' + FINALE + ' damage to each foe within 3 of him (the blast moves with him).', 'Grand Finale desc');
     t.ok(/^A turn that starts at 2 or fewer slots he spends resting, and he is back to 9 slots at its end\. Until his next turn starts he takes \+50% damage and can't Counterspell\.$/
       .test(DD.skillDesc(DD.getSkill('gal_rest'), 1, g)), 'Intermission desc (plan §3.3)');
     // P3: the HUD prints the fight's numbers (difficulty ×1.5) and the hits agree
@@ -288,7 +293,8 @@
     play();
     let w = windup(g, 'gal_meteor');
     if (!t.ok(!!w, 'his first turn winds up Meteoric Displeasure')) return;
-    t.eq(DD.AI.intentDmg(g, w), 20, 'the marked number: 20');
+    const METEOR = dmg1('gal_meteor');
+    t.eq(DD.AI.intentDmg(g, w), METEOR, 'the marked number: ' + METEOR);
     const marked = DD.AI.intentTiles(g, w).map(key);
     const mk = hero('test_knight');
     const out = S().grid.tiles.filter(function (x) { return DD.Grid.isFree(x.x, x.y) && marked.indexOf(key(x)) < 0 && dist(x, g) > 6; })[0];
@@ -297,8 +303,8 @@
     const inRed = S().units.filter(function (u) { return u.kind === 'hero' && !u.downed && marked.indexOf(key(u)) >= 0; });
     const h = hits(play);
     const meteorHits = h.filter(function (x) { return x.skill === 'gal_meteor'; });
-    t.ok(meteorHits.length === inRed.length && meteorHits.length >= 2 && meteorHits.every(function (x) { return x.base === 20 && x.element === 'fire'; }),
-      'meteors land: 20 fire to each hero in the red (' + meteorHits.length + '/' + inRed.length + ')');
+    t.ok(meteorHits.length === inRed.length && meteorHits.length >= 2 && meteorHits.every(function (x) { return x.base === METEOR && x.element === 'fire'; }),
+      'meteors land: ' + METEOR + ' fire to each hero in the red (' + meteorHits.length + '/' + inRed.length + ')');
     t.ok(!h.of(mk).some(function (x) { return x.skill === 'gal_meteor'; }), 'nobody off the marked tiles is hit');
     // Power Word: Ouch: the lowest HP + Block he can see within 8, tracks, 26
     arena({ heroes: [{ id: 'test_knight', x: 6, y: 9 }, { id: 'test_mage', x: 8, y: 9 }], enemies: [{ id: GAL, x: 6, y: 5 }] }, true);
@@ -309,7 +315,7 @@
     kn.hp = 5;
     kn.block = 10;
     t.eq(B().pwTarget(g), mg, 'HP + Block counts (the knight\'s Block)');
-    mg.hp = 20; kn.hp = kn.maxHp; kn.block = 0;     // the mage survives a ray (14) and stays the weakest
+    mg.hp = 20; kn.hp = kn.maxHp; kn.block = 0;     // the mage survives a ray and stays the weakest
     D(g).nextWind = 'pw';
     play();
     w = windup(g, 'gal_pw');
@@ -324,6 +330,28 @@
     t.ok(DD.AI.intentTiles(g, w).map(key).indexOf(key(step)) >= 0, 'the mark follows the hero');
     let hh = hits(play);
     t.ok(hh.of(mg).some(function (x) { return x.skill === 'gal_pw' && x.base === 26; }), 'it lands: 26');
+    // the doors re-check (the lead's call, Dec 9: no wind-up takes a full-HP hero to 0 on its own): from the observatory's
+    // rim (high ground) a wind-up still lands the number it showed, no +25% (his 26 would be 39 at a ×1.2 row)
+    arena({ heroes: [{ id: 'test_mage', x: 6, y: 9 }], enemies: [{ id: GAL, x: 6, y: 5 }] });
+    g = gal();
+    const m3 = hero('test_mage');
+    bare(m3);
+    m3.maxHp = m3.hp = 80;          // room for the whole hit (dealt is capped at the HP left)
+    DD.Grid.tile(g.x, g.y).h = (DD.Grid.tile(m3.x, m3.y).h || 0) + 2;
+    const atk = DD.AI.estimate(g, m3, 26, null);
+    const w3 = act(function () { return DD.AI.windUp(g, 'gal_pw', m3, { track: true }); });
+    const shown3 = DD.AI.intentDmg(g, w3);
+    const h3 = hits(function () { act(function () { return DD.AI.executeIntent(g, w3); }); });
+    t.ok(atk > shown3 && h3.of(m3).length === 1 && h3.of(m3)[0].dealt === shown3,
+      'from high ground (an attack would be ' + atk + ') the Power Word lands its shown number, ' + shown3 + ' (dealt ' + (h3.of(m3)[0] || {}).dealt + ')');
+    // [v3.7 integrate] his at-once ray (his planner's path: DD.AI.useNow) keeps the high-ground bonus DD.AI.estimate shows
+    m3.hp = m3.maxHp;
+    const rayEst = DD.AI.estimate(g, m3, dmg1('gal_ray'), 'frost');
+    const hr = hits(function () { act(function () { return DD.AI.useNow(g, 'gal_ray', m3, { anchor: 'unit' }); }); });
+    t.ok(rayEst > dmg1('gal_ray') && hr.of(m3).length === 1 && hr.of(m3)[0].dealt === rayEst,
+      'from high ground his ray (at once) deals what the estimate shows, ' + rayEst + ' (dealt ' + (hr.of(m3)[0] || {}).dealt + ')');
+    t.ok(['gal_chain', 'gal_meteor', 'gal_pw', 'gal_finale'].every(function (id) { return Math.round(dmg1(id) * 1.2) < 32; }),
+      'his wind-ups at ×1.2 never one-shot a full-HP level-5 hero (32 max HP the lightest)');
     // out of his sight it fizzles (a column between them)
     arena({ heroes: [{ id: 'test_mage', x: 6, y: 9 }], enemies: [{ id: GAL, x: 6, y: 5 }] }, true);
     g = gal();
@@ -536,6 +564,7 @@
     g = gal();
     play();
     t.eq(D(g).stats.chains, 1, 'two foes within 2 of each other: Chain Lightning');
+    t.ok(!!windup(g, 'gal_chain') && windup(g, 'gal_chain').anchor === 'unit', 'v3.7: wound up on the cluster, a tracked mark');
     // the Ray when nobody clusters
     arena({ heroes: [{ id: 'test_mage', x: 6, y: 10 }, { id: 'test_cleric', x: 12, y: 12 }], enemies: [{ id: GAL, x: 6, y: 5 }] }, true);
     g = gal();
@@ -604,7 +633,8 @@
     t.ok(rays.length === 2 && rays[0].target !== rays[1].target, 'two Frostbite Rays at two different foes (' + rays.length + ')');
     let w = windup(g, 'gal_finale');
     if (!t.ok(!!w && w.anchor === 'self', 'the Grand Finale is wound up, anchored on him')) return;
-    t.eq(DD.AI.intentDmg(g, w), 20, 'its number: 20');
+    const FINALE = dmg1('gal_finale');
+    t.eq(DD.AI.intentDmg(g, w), FINALE, 'its number: ' + FINALE);
     const ox = g.x, oy = g.y;
     const tiles = DD.AI.intentTiles(g, w);
     t.ok(tiles.every(function (p) { return dist(p, g) <= 3; }), 'radius 3 around him');
@@ -618,10 +648,90 @@
     const inside = S().units.filter(function (u) { return u.kind === 'hero' && !u.downed && dist(u, g) <= 3; });
     const h2 = hits(play);
     const fin = h2.filter(function (x) { return x.skill === 'gal_finale'; });
-    t.ok(fin.length === inside.length && fin.every(function (x) { return x.base === 20; }), 'the Finale lands: 20 to each foe within 3 (' + fin.length + '/' + inside.length + ')');
+    t.ok(fin.length === inside.length && fin.every(function (x) { return x.base === FINALE; }), 'the Finale lands: ' + FINALE + ' to each foe within 3 (' + fin.length + '/' + inside.length + ')');
     t.ok(!windup(g, 'gal_finale'), 'every other turn: none wound up this turn');
     play();
     t.ok(!!windup(g, 'gal_finale') || !!S().result, 'the turn after: the Finale again');
+  });
+
+  // ---- v3.7 Fair Fights ------------------------------------------------------------------------------------------------------
+  T.suite('boss_galbraith: v3.7 — Chain Lightning is a tracked wind-up (spread out, hide or stun him), the audience teleport, the Encore heal cap', function (t) {
+    if (!ready(t)) return;
+    const CHAIN = dmg1('gal_chain');
+    const cluster = function () {
+      arena({ heroes: [{ id: 'test_mage', x: 6, y: 10 }, { id: 'test_cleric', x: 7, y: 10 }, { id: 'test_knight', x: 1, y: 12 }],
+        enemies: [{ id: GAL, x: 6, y: 5 }] }, true);
+      S().units.forEach(function (u) { if (u.kind === 'hero') u.maxHp = u.hp = 120; });
+      const g = gal();
+      const h = hits(play);
+      const w = windup(g, 'gal_chain');
+      return { g: g, w: w, h: h, tgt: w ? S().units.filter(function (u) { return u.id === w.unitId; })[0] : null };
+    };
+    // a cluster: the chain is wound up (3 slots now), nothing lands this turn; the marked tiles are the hops it would take
+    let c = cluster(), g = c.g;
+    if (!t.ok(!!c.w && c.w.anchor === 'unit' && !!c.tgt && c.tgt.kind === 'hero', 'a cluster: Chain Lightning is wound up on a hero, a tracked mark')) return;
+    t.ok(!c.h.some(function (x) { return x.skill === 'gal_chain'; }), 'nothing lands the turn it is wound up');
+    t.eq(DD.AI.intentDmg(g, c.w), CHAIN, 'the marked number: ' + CHAIN);
+    t.eq(B().slotsOf(g), 9 - 3 - (windup(g, 'gal_meteor') ? 5 : 0) - (windup(g, 'gal_pw') ? 4 : 0), 'the wind-up paid its 3 slots (a Meteor or Power Word may ride along)');
+    const mate = c.tgt.defId === 'test_mage' ? hero('test_cleric') : hero('test_mage');
+    let marked = DD.AI.intentTiles(g, c.w).map(key);
+    t.ok(marked.indexOf(key(c.tgt)) >= 0 && marked.indexOf(key(mate)) >= 0, 'the marked tiles: the target and the ally next to it (' + marked.join(' ') + ')');
+    // spread out: the ally steps 3+ away, the mark shrinks with it and the landing skips it
+    const far = S().grid.tiles.filter(function (p) {
+      return DD.Grid.isFree(p.x, p.y) && !DD.Grid.isPit(p.x, p.y) && dist(p, c.tgt) >= 4 && dist(p, g) >= 3 && marked.indexOf(key(p)) < 0;
+    })[0];
+    put(mate, far.x, far.y);
+    marked = DD.AI.intentTiles(g, c.w).map(key);
+    t.ok(marked.indexOf(key(mate)) < 0 && marked.indexOf(key(c.tgt)) >= 0, 'spread out: the mark no longer reaches the ally (' + marked.join(' ') + ')');
+    aiOff();
+    g.intents = g.intents.filter(function (i) { return i.skillId === 'gal_chain'; });   // the chain alone lands
+    let h = hits(play);
+    const ch = h.filter(function (x) { return x.skill === 'gal_chain'; });
+    t.ok(ch.length === 1 && ch[0].target === c.tgt && ch[0].base === CHAIN, 'it lands: ' + CHAIN + ' to the target alone (' + ch.length + ')');
+    t.ok(D(g).stats.chainHits === 1, 'stats.chainHits counts the foes it struck');
+    // out of his reach when it lands: it fizzles
+    c = cluster(); g = c.g;
+    if (!t.ok(!!c.w, 'wound up again')) return;
+    const away = S().grid.tiles.filter(function (p) { return DD.Grid.isFree(p.x, p.y) && !DD.Grid.isPit(p.x, p.y) && dist(p, g) > 6; })[0];
+    put(c.tgt, away.x, away.y);
+    aiOff();
+    g.intents = g.intents.filter(function (i) { return i.skillId === 'gal_chain'; });
+    h = hits(play);
+    t.ok(!h.some(function (x) { return x.skill === 'gal_chain'; }) && logHas(/Lost track of them/), 'the target left his reach: it fizzles ("Lost track of them!")');
+    // a stun cancels it
+    c = cluster(); g = c.g;
+    if (!t.ok(!!c.w, 'and again')) return;
+    act(function () { DD.Act.addStatus(g, 'stun', { turns: 1 }, hero('test_knight')); });
+    t.ok(has(g, 'stun'), 'stunned');
+    aiOff();
+    h = hits(play);
+    t.ok(!h.some(function (x) { return x.skill === 'gal_chain'; }) && !windup(g, 'gal_chain') && logHas(/interrupted/i), 'a stun cancels the wind-up');
+    // the audience teleport: nobody to cast at after his walk → he teleports to a spot that sees a hero (1 slot), not two turns running
+    arena({ heroes: [{ id: 'test_mage', x: 6, y: 12 }], enemies: [{ id: GAL, x: 6, y: 0 }] }, true);
+    g = gal();
+    hero('test_mage').maxHp = hero('test_mage').hp = 200;
+    play();
+    t.ok(D(g).stats.audience === 1 && D(g).stats.blinks === 1, 'nobody in his sight after his walk: the audience teleport (' + key(g) + ')');
+    t.ok(dist(g, hero('test_mage')) <= 6 && DD.Grid.los(g, hero('test_mage')), 'he now sees the mage within 6');
+    t.ok(D(g).stats.rays + D(g).stats.chains >= 1, 'and casts at once');
+    t.ok(logHas(/Nobody was watching/), 'logged: "Nobody was watching..."');
+    const corner = S().grid.tiles.filter(function (p) { return DD.Grid.isFree(p.x, p.y) && !DD.Grid.isPit(p.x, p.y) && dist(p, g) >= 11; })[0];
+    if (corner) {
+      put(hero('test_mage'), corner.x, corner.y);
+      play();
+      t.eq(D(g).stats.audience, 1, 'not two turns running');
+    }
+    // the Encore: the crystals never heal him above the Encore threshold
+    arena({ heroes: [{ id: 'test_knight', x: 6, y: 11 }], enemies: [{ id: GAL, x: 6, y: 5 }],
+      objects: [{ x: 1, y: 6, id: 'gal_crystal' }, { x: 11, y: 6, id: 'gal_crystal' }] });
+    g = gal();
+    B().enterEncore(g);
+    g.hp = B().threshold(g) - 3;
+    turn(g);
+    t.ok(D(g).stats.healed === 3 && g.hp === B().threshold(g), 'two crystals, 3 under the threshold: he heals 3, up to ' + B().threshold(g) + ' (' + D(g).stats.healed + ')');
+    turn(g);
+    t.ok(D(g).stats.healed === 3 && g.hp === B().threshold(g), 'at the threshold: no more healing');
+    t.ok(/never above/.test(B().passiveText(g)), 'the inspect line says so');
   });
 
   // ---- Focus Crystals --------------------------------------------------------------------------------------------------------

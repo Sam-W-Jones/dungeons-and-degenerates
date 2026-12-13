@@ -412,3 +412,14 @@ Requests, QA-BIZ-4's content half; the gate's "small things left"; `docs/notes/h
   line names another new hero). `tests/hud_tests.js` "hud: h19 polish — Biz: …" plays it on the real combat screen (his
   move hint next to / away from the hot robot, Hjalmarino's own move hint, End Turn, then the bask he gets there).
   `hero_biz` isolated: the Overclock, definition and polish suites PASS (1,135 assertions).
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: joint-lowest HP; 1.14x on the v3.7 pages (1.60x in v3.6), so a little lift.
+### What changed
+- **Max HP 24** (was 22; +3 a level unchanged): `js/data/heroes/biz.js` 1601, and the file header. His robots' HP (from
+  his level) and the bask are unchanged.
+### Expected (plan)
+About +1.5 a fight.
+### Tests
+`tests/content/hero_biz.js`: the stats pin (204: 24 HP), the +4 max HP item (1166: 28), the bask's no-threshold pins
+(1636-1644: 23/24 and 3/24).

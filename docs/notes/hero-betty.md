@@ -406,3 +406,7 @@ Adversarial review of "Leftovers" against plan §4.9 (code path read end to end,
 - **[heal QA-1] the log says why he healed.** Leftovers that heal (> 0) now log, right after "Betty heals 3 HP.":
   "Betty eats the leftovers of <foe>. Don't ask." Test: the end of "hero_betty: conditional heal (Nov 18)" (the line
   after the heal line; none at full HP). No number changed.
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 NONE)
+No lift: he is the strongest hero in v3.7 (1.38x the median; 1.43x on P, 1.71x on Q; 68.0% no-healer, the highest).
+Nothing of his changes, up or down (no file, number or text of his was touched).

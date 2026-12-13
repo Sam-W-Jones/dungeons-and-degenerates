@@ -35,9 +35,11 @@
     photo: 4, photoMax: 16, photoP2: 5, photoMaxP2: 20,
     // author sims (Nov 15, 80-160 random real parties at L5): the plan's HP 300 and hits 12 / 9 / 7 / 22 / 6 / 14 won 87%
     // (band 63-74%); the hits at the top of the plan's bands won ~76% at 300 HP, ~71% at 320 (docs/notes/boss-gardener.md)
-    shears: 14, trimmer: 11, spit: 8,
+    // v3.7 (plan §2.2, Fair Fights): Pruning Shears 14 → 10, the at-once hit that topped the doors; Weed and Feed 16 → 18
+    // (a wind-up you can step out of; Mow the Lawn stays 26, the top of the big wind-up band)
+    shears: 10, trimmer: 11, spit: 8,
     mow: 26, jam: 20, laneLen: 7,
-    gourd: 10, harvestMin: 2, weedfeed: 16, weedPoison: 3, weedN: 2,
+    gourd: 10, harvestMin: 2, weedfeed: 18, weedPoison: 3, weedN: 2,
     vineHp: 20, tendril: 7, vineCap: 4, vineCapP2: 6,
     gourdHp: 4, gourdCap: 4, gourdCapP2: 6, plantN: 2, gourdHint: 2,
     drumHp: 3, drum: 12, drumReach: 2, corrodedTurns: 2, corrodedTaken: 1.25,

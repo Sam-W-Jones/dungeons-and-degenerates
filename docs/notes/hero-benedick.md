@@ -434,3 +434,73 @@ DESIGN §6 say 5 / 8. The fires stay under 0.4 (the snag-avoiding enemy paths: r
 ### Deviations (Nov 18, qa-fix:heal)
 - Plan §4.10 added the three lines to the `stuck` pool. QA-4 (the lead decides): their own key, played only on a stop
   that healed him, so a full-HP Benedick never says "Moisturised." about a heal that did not happen.
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 BIG)
+The user (Dec 7): the healers are outliers; "bring other characters up rather than nerf winrate across the board". Every
+number below goes up; nothing of his goes down.
+### What changed
+- **His slime heals him whenever a foe enters it**, not only when one gets stuck: walked, pushed, pulled or swapped /
+  teleported in, bosses and spiders too; 5 HP (8 with the Snail Mucin Serum), once per foe per round. The stop rule is
+  unchanged: grounded non-boss walkers (spiders aside) still stop there; flyers never touch it.
+  - `slimeFoe(u)` (`js/data/heroes/benedick.js` 253, pure): grounded (`feelsFloor`) and hostile to the heroes
+    (`effectiveSide === 'enemy'`: a charmed foe does not count); bosses and root-proof foes included.
+  - `ENTERS` (257): the `DD.Act.enterTile` causes that count, `move`, `push` (pushes and pulls) and `teleport` (swaps,
+    blinks); a spawn never fires a surface's onEnter and a splash passes no cause.
+  - `moisturise(foe, tile)` (263): the heal split out of `stuck()`. When the slime is a standing Benedick's
+    (`surface.data.src`), he heals `mucinOf` through `DD.Act.heal(him, him, n, { via: 'lift:benedick' })`, once per foe
+    per round (`data.ben.mucin = { round, ids }`, reset at combat start); always called (0 at full HP), and a call that
+    heals 0 does not use up that foe's round (as Gus's and Dave Prime's). Returns the HP healed.
+  - `stuck()` (282) keeps the stop, the FX and the log and calls `moisturise`; `slipThrough()` (298) is the new path for
+    an entry that does not stop (the 'moisturised' bark on half the heals, cosmetic DD.rng, never in a dry run).
+  - The surface's `onEnter` (986): a walker it stops -> `stuck`; any other `slimeFoe` entering by an `ENTERS` cause ->
+    `slipThrough`.
+- **Max HP 28 -> 30** (1403), growth +4 as before: 30 / 34 / 38 / 42 / 46 at levels 1-5; the Racing Stripes give 33.
+- Texts: the passive ("... Grounded foes, bosses and spiders aside, that walk onto it stop there. Each grounded foe that
+  enters it, bosses and spiders too, heals him 5 HP (once per foe per round)."; 53 words, the suites' cap 43 -> 53), the
+  Serum ("Whenever a foe in Benedick's Snail Slime heals him, he heals 3 HP more (8 in all)."), a fourth loading tip
+  ("Shove a foe into Benedick's slime and he heals. Bosses and spiders walk right through it, and it still moisturises
+  him."). The surface's own tooltip (the stop rule) is unchanged.
+- HUD preview, AutoPlay, DD.AI.estimate: a party action that moves a foe into his slime (Slime Line, Wing It, an ally's
+  push, pull or swap) heals him inside its execute, so its preview shows the +5 / +8 on him and AutoPlay's exact pass
+  reads that dry run. A foe's own walk happens on its turn (no dry run sees it), so the existing terms grow: `slimeEnd`
+  (his end tile, 592) and `spitScore` (530) now count every `slimeFoe` (a boss or a spider walking through heals him),
+  `spitScore` keeps the stop worth for the foes that stick only; `waitScore` (I'll Wait, 627) gives a boss or a spider
+  across his slime `healWorth × 0.6` (no +1: it never stops). AI.estimate: nothing to estimate.
+### Why (lifts plan §1)
+His heal barely existed: 0.29 fires a fight, 0.91 HP a fight, 0.62 in boss fights (bosses never stop in slime, and enemy
+paths detour around it); 0.89x the median in v3.6 no-healer parties, 0.85x in v3.7. Expected: the heal ~1 -> ~2.5 HP a
+fight (Slime Line, Wing It, his allies' shoves and the bosses that walk his trail now count); HP ~+1.5: ~+3 a fight.
+### Tests
+`tests/content/hero_benedick.js`: the old pins (28 HP, the Stripes' 31, the passive and Serum texts, the 43-word caps,
+"a boss / a spider walks across: no heal", now "+5, no stop") and the suite "hero_benedick: v3.7 lift — every grounded
+foe that enters his slime heals him (pulled, pushed, swapped, walking; bosses and spiders too), once per foe per round;
+30 max HP": max HP at levels 1-5 against v3.6; Slime Line pulling a grunt across two slime tiles shows +5 in its preview
+and heals 5 once (no stop); the same grunt again that round heals nothing (no call); a second foe teleported in heals
+5; the next round the first grunt walks in, sticks and heals 5 again; a boss and a spider walk a three-tile trail without
+stopping and heal 5 once each; a 0 heal at full HP spends nothing and the Serum's 8; no heal from slime of nobody, a
+charmed foe, an ally or for a downed Benedick; AutoPlay's I'll Wait, Spit Shine and end-tile prices with a boss.
+### Deviations
+- Swapped / teleported foes count too (the plan names walking, pushes and pulls): a swap or a blink also enters the
+  slime, and Hjalmar's traps count it the same way. Recorded here; the desc says "enters".
+- Once per foe per round (the plan's rule) means a foe stuck twice in one round (two walks in one round: a stop ends the
+  walk, so this is rare) heals him once where v3.6 healed twice. Every other case heals as much or more (the same foe now
+  also heals him when shoved in, bosses and spiders now heal at all); recorded for the reviewers of "no number goes down".
+### Requests
+- None (he is not in `docs/notes/v2-digest.md` §2; `tests/balance_tests.js` pins only `SERUM_HEAL` 3, unchanged).
+
+## v3.7 lift review (v37:lifts-a:review, Dec 13)
+Checked against the lifts plan and 23eecfe: both lifts built as planned (the swap / teleport case is the builder's
+recorded Deviation); the passive, Serum and tip match `moisturise`; previews show the heal on a party push or pull; no
+preview or AutoPlay `turnPlan` leaks `data.ben.mucin` (probe); real enemy turns (a boss walking his trail) heal once a foe a
+round.
+### Fixed
+- AutoPlay priced a slime heal from foes that cannot walk: I'll Wait (`waitScore`) and Spit Shine (`spitScore`'s heal
+  term) counted a movement-0 foe (the Dungeon Master, a Strangler Vine) as one that walks in and heals him. New pure
+  `walker(f)` (`DD.Combat.effectiveMov(f) > 0`, exported): `waitScore` returns 0 for a foe that cannot walk, and
+  `spitScore` counts the heal only for walkers (its stop term is unchanged). `slimeEnd` already required reach. Pinned in
+  the v3.7 lift suite (a test boss with movement 0).
+- A stale constant comment ("a foe stuck in his slime heals him") now names the v3.7 rule.
+### Deviations
+- The builder's "once per foe per round" edge case is real (probe: a grunt that walks onto his slime, stops, then walks
+  again onto another tile of it the same round heals 5 once; v3.6 healed 5 twice). Kept as the plan's rule (an exception
+  for stops would need a longer passive); left for the lead's ruling.

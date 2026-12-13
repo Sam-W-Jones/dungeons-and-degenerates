@@ -347,3 +347,61 @@ voice check and the new suite "hero_rasma: QA fixes — …"); no number moved.
   pose × pips.
 - **voice-7 (tip)**: "…then hit it with a sword under The Cold Shoulder." (The Cold Shoulder is a self-enchantment, not a
   strike.)
+
+## v3.7 (Fair Fights, Dec 7; v37:heroes, plan §2.5 W7, rank I)
+### What changed
+- **With All Due Respect lunges** (`js/data/heroes/rasma.js` 873-912): target range [1, 2]; at a foe 2 tiles away he
+  steps 1 tile in first (`lungePath` 847: each step one closer, free, no drop, the height rule, the path through the
+  fewest hurting tiles, then DIRS order), then strikes. The step is a skill dash (`DD.Act.moveAlong` without
+  `provoke`): **no attack of opportunity**, as the engine rule for skill dashes. Refusals: "Can't move! No lunge."
+  (Rooted, held), "No room to lunge at it." (the tile(s) between taken, a pit, a wall). The aim shows the path tiles
+  (custom area) and the preview's dry run shows him moved and the damage. A +range item lengthens it honestly (reach 3:
+  up to 2 steps; the desc says so); Dazzled (reach − 1): adjacent only, "an adjacent foe."
+- Desc: "Sword strike: deal 9/11/13 damage to a foe within 2, stepping 1 tile in first if needed (no attack of
+  opportunity)." + the blade note (with +1 range: "within 3, stepping up to 2 tiles in first…").
+- **Armor 0 → 1** (1110, `stats`). The Bespoke Waistcoat's +1 makes it 2.
+- AutoPlay: its quick pass already aims the skill at foes 2 away (the targets come from `validTargets`; the exact pass
+  dry-runs the lunge and reads his end tile). The enchantments' reach model learnt it: `respectReach` / `lungeReach`
+  (265-273: the lunge's reach when Respect is off cooldown and he can move) feed `swordReach` and `strikeableNow` (276:
+  a move + the lunge with 3 AP), so he enchants when a foe is in lunge reach this turn.
+- Tests: `tests/content/hero_rasma.js` 1672 ("v3.7 With All Due Respect lunges…": reach, the step, preview = reality,
+  out of reach at 3, no AoO from a grunt he leaves (and the control: a plain step provokes it), adjacent: no step,
+  Rooted, no room (ally, pit), the diagonal, AutoPlay's 2-AP lunge, strikeableNow, the +range item's 2-tile lunge and
+  desc, Dazzled); pins moved: desc (696), stats (180), the riposte heal with armor 1 (633), the Waistcoat (959).
+
+### Numbers
+- Measure (`.tmp/bal-v37/v37-heroes/m37_a.txt` / `m37_b.txt`; 100 runs, seeds 411000-411099, normal, fair=1, Slate and
+  Rasma seated in every party): **Rasma's run-win share 19.0% (19/100, CI 12.5-27.8) = 1.33× the median hero
+  (14.3%)** (G18 ≥ 0.85×; with the seat every run is his, so the median is the other heroes' small samples).
+  With All Due Respect 1,312 uses, **64.5% of them lunges** (846); his share of the party's damage 27.0% a fight (an
+  even share 25%); HP he lost to attacks of opportunity on his own turns 0.13 a turn (plain walks; the lunge provokes
+  none). After the fix pass (`m37_a2.txt`, 50 runs): 65.2% lunges, share 27.9%. [v37:heroes:fix, Dec 8] Re-measure
+  (`.tmp/bal-v37/heroes-fix/m37f.txt`, 50 runs, seeds 411000-411049, Slate and Rasma seated, on lane B's newer enemies
+  and bosses): 909 uses, 65.2% lunges (593), his damage share 27.7% a fight. No Rasma change in the fix pass; the
+  object-range Request below stands.
+
+### Deviations
+- The brief says "steps 1 tile … (reach 2)". The engine adds a +range item's bonus to every target range of 2+, and
+  descs must print the range the item really gives (kit: "descs give the range a +range item really gives"), so the
+  lunge follows the reach: with +1 range it reaches 3 and steps up to 2 tiles (each one closer, the same rules), and the
+  desc says so; Dazzled (−1) leaves it adjacent-only. At the base reach it is exactly the brief's one step.
+- The custom area marks his path tiles as well as the target (the HUD outlines them; no damage lands there).
+
+### Known issue
+- Aimed at a breakable or volatile object 2 tiles away, the engine's object rule (an attack skill's unit-target range
+  hits objects: `aimsAtObjects`) strikes it from where he stands, without the step (it was range 1 before).
+
+### Requests
+- [v37:heroes:review, Dec 7] To the targeting owner: `DD.Targeting.validTargets` (`js/engine/targeting.js` 313-326)
+  aims a unit skill at objects out to `rg[1]` and, by design, asks no `canTarget`. So With All Due Respect strikes a
+  barrel or a crate 2 tiles away from where Rasma stands, with no lunge (the Known issue above). Rasma's file can't
+  fix it: `objects: false` would stop him breaking objects at all, which goes against the Nov 3 request that heroes
+  aim attacks at barrels. Two options: a `target.objectRange` (here [1, 1]), or ask `canTarget` for object tiles
+  too.
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+No lift beyond A2 (his armor 1 and the lunge, above): 1.04x over four pages (G18 0.91-1.15x), 43.8% no-healer (n 32).
+Nothing in his files changed in this step.
+- **Reserve** (used only if the post-lift check puts him under 0.9x): Enchanté's afterglow 5 -> 6 (`AFTERGLOW`,
+  `js/data/heroes/rasma.js` 24; the passive desc, DESIGN §6 and the Enchanté pins in `tests/content/hero_rasma.js` would
+  follow). Not built.

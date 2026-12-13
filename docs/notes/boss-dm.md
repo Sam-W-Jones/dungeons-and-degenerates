@@ -386,3 +386,81 @@ damage far more than to HP (his phases and Plot Armor pace the fight). Nothing i
   `onDeath` bubbles "Fine. FINE. You win. Same time next—" itself (the engine barks `death` before `onDeath`).
 - **flow-4**: `onDeath` then calls `DD.BossSvammiel.twistShake(state)`: "The table shakes. ..." is logged as he is cut off,
   ahead of Svammiel's line. With `DD.finalAct()` 3 he is exactly v2. Asserted in boss_svammiel's twist suite.
+
+## v3.7 "Fair Fights" (Dec 8) — A3 `v37:bosses-34` (plan §2.2, W5; gates G13-G17, G21: docs/notes/v37-contract.md)
+His threat moves out of at-once hits into the wind-ups the party reads a turn ahead. Every phase, twist, bark and joke
+stays; the train and the doom keep `unstoppable` (stuns only delay the doom), his mercy rule is unchanged.
+- **Fudged Roll 20 → 7** (`dm.js:1102`); still line of sight only (cover counters it).
+- **The Roll Behind the Screen is a wind-up** (`windupOnly`, `canUse: scripted`, `dm.js:1107-1116`): while the DM Screen
+  stands, `roll()` (`dm.js:875`) calls `windSecret` (`dm.js:863`): one mark on one hero (`anchor: 'unit'`, label "Roll
+  Behind the Screen", no line of sight needed, the mark follows the hero), picked by `rollTarget` (`dm.js:847`: estimate
+  + `DD.AI.targetValue`, his Fudged Roll's score), landing at the start of his next turn for 20. One pending at a time.
+  **A falling screen panel spoils it** (`spoilSecret`, `dm.js:247`, called from `panelFallen` `dm.js:234`): the intent is
+  dropped with a `windup:cancel` (reason "Roll spoiled"), "You SAW that?! Roll spoiled!" over his head and a log line;
+  `stats.spoiled` counts them. A stun / sleep / frozen / sheep interrupts it (the engine's ordinary cancel). Behind the
+  screen nothing of his lands at once now (his Random Encounters are adds). The inspect line says so (`passiveText`,
+  `dm.js:993`); the slot stays in his kit (windupOnly: listed, but threat shading and AutoPlay's reach skip it).
+- **Plot Hook 10 → 4** (pull 3, `dm.js:1173`), **Get Off My Table 13 → 4** (push 2, `dm.js:1188`).
+- **Wind-ups grow**: Rocks Fall 26 → 36 (`dm.js:1119`), The Railroad's train 24 → 33 (`N.train`, `dm.js:38`), the
+  phase-3 doom 60 → 75 (`dm.js:1203`). With the row at ×1.2 a rock reads 43 and a train 40 (v3.6 at ×1.6: 42 and 38),
+  the doom 90 (96). The doom log, the Track Switch hint and every desc read the knobs (unchanged code).
+- Header comment (`dm.js:19-24`), the kit comment, his mercy comment and the enemy desc ("his roll behind the screen,
+  rocks, trains and doom are wind-ups", `dm.js:1480`) updated.
+
+### Numbers (v3.7; `tools/sim.sh` act 3 alone, normal, `fair=1&tgmiss=0.33`, `bal=encounters.boss_dm.dmg:1.2`)
+Shares of party max a fight (party max ~165), the gates G13 at once ≤ 30%, G14 biggest ≤ 15%, G15 mechanic share ≥ 50%:
+
+| page (seeds) | numbers | at once | wind-up | biggest | mechanic share | rounds | DM won by the party |
+|---|---|---|---|---|---|---|---|
+| dm1 (412000-099) | the plan's first cut: roll 12, shove 8, hook 4; rocks 33, train 30, doom 75 | 32.8% ✗ | 24.9% | Fudged Roll 21.1% ✗ | 42.9% ✗ | 8.7 | 93% (91/98) |
+| dm2 (412000-099) | roll 7, shove 6; rocks 36, train 33 | 22.8% | 23.7% | Fudged Roll 12.9% | 50.9% (thin) | 8.4 | 96% (95/99) |
+| **dm3 (412200-299, fresh)** | **as landed: roll 7, shove 4, hook 4; rocks 36, train 33, doom 75** | **20.1%** | **28.5%** | **Fudged Roll 13.4%** | **58.2%** | 8.3 | **99% (99/100)** |
+
+dm3: all of his damage 55.0% of party max a fight (adds 6.0% apart, statuses 0.3%, friendly 0.1%); at once = Fudged Roll
+13.4% + Get Off My Table 6.5% + Plot Hook 0.1%; wind-ups 7.56 started / 4.20 landed a fight, 33% of the landings hit a
+hero. Per fight (HP): Rocks Fall 24.7, Fudged Roll 22.2, the train 22.1, Get Off My Table 10.7. Act 3 cleared 99%.
+The Roll Behind the Screen dealt nothing measurable (< 0.4 HP a fight): AutoPlay breaks a panel every round, so every
+roll is spoiled — the puzzle working as meant (a party that ignores the screen eats 20s).
+**For the tuner**: at ×1.2 and these numbers the DM is a walkover (99%; v3.6's ~72% campaign band was at ×1.6 with
+20-damage rolls). His HP row (×1.35) is the lever left (G16 caps the damage row); a longer fight raises the Fudged Roll's
+per-fight share (13.4% at 8.3 rounds: ~+1.6 points a round), so G14 holds to about 9.3 rounds at 7 damage.
+
+### Deviations (v3.7)
+- The plan's first cuts (roll ~12, shove 8, wind-ups +25%) missed G13 / G14 / G15 (dm1 above), so the at-once hits went
+  lower (roll 7, shove 4) and Rocks Fall / the train went to +38% (36 / 33). The doom stays +25% (75).
+- "Secret roll only while the screen stands and telegraphed": it was already screen-only; now a wind-up at 20 (its old
+  at-once number), the one roll he has behind the screen.
+- `tests/content/boss_dm.js` "AutoPlay sims with the real heroes": the upper band (≤ 95% wins) is dropped: the bare
+  sims dodge every mark (no tgmiss) and win 16/16; the campaign rate is the tuner's.
+
+### Requests (v3.7)
+- **BAL (`js/data/balance.js`, the tuner's file)**: `encounters.boss_dm.dmg` 1.6 → **1.2** (G16; everything above was
+  measured at 1.2). The HP row (×1.35) is the lever for his rate (99% at the current numbers).
+- **BAL / DOCS**: DESIGN §5's balance-rows bullet ("the Dungeon Master ×1.35 HP / ×1.6 damage", checked by
+  `tests/docs_tests.js` against balance.js) changes with the row. His content numbers in §5 and §9 item 5 are updated.
+
+### Tests (v3.7)
+New suite `boss_dm: v3.7 — the Roll Behind the Screen winds up on one hero; a falling panel spoils it, a stun
+interrupts it`; the screen, shown-number, mercy and real-hero suites adapted (see Deviations).
+Iterated with `tools/test.sh "suite=boss_dm&isolate=dm,svammiel,syllamin,kiri,zarathor,josiah"`; final full
+`bash tools/test.sh` (`.tmp/bal-v37/bosses-34/full.txt`): 1654 suites, 208,287 assertions ok, 1 failure, 0 "Error in"
+lines; the failure is another lane's (`bosses_act1: rat king autoplay sims`, the Rat King's "hard" band: 10/10 won,
+26% HP lost in wins); every `boss_dm` / `boss_svammiel` suite passes.
+
+### Review (v3.7, `v37:bosses-34:review`, Dec 8)
+Re-ran the suites, harness fights through the real engine (sandbox, and the real path with his ×1.6 row) and a shot.
+Checked, no change needed: the Roll Behind the Screen is marked on the hero's tile a turn ahead (`DD.AI.windups()`,
+the badge and the inspect line show its number under the row: 32 at ×1.6), lands on the marked hero only, his mercy
+rule holds on the landing (a 15-HP hero at full HP: left at 1), a falling panel spoils it (also when the last panel
+brings the screen down), a stun interrupts it, the desc, the inspect line and the kit say what `dmTurn` does, his
+three other at-once numbers and three wind-ups match their descs, pronouns. Added one pin to the v3.7 suite: a dry
+run of a panel smash (`DD.Targeting.simulate`, as previews and AutoPlay do) leaves the real roll, the panel, his stats
+and the log alone.
+Note for the lead / tuner: his wind-ups were raised assuming `encounters.boss_dm.dmg` 1.6 → 1.2 (Requests). Until that
+row lands, Rocks Fall hits for 58, a train for 53 and the doom for 120 at ×1.6 (v3.6: 42 / 38 / 96): the dm.js numbers
+and the row change must ship together.
+
+### v3.7 integrate (`v37:integrate`, Dec 9)
+- The Dungeon Master says `pronoun: 'he'` (`dm.js` :1454; his texts say he). Open (QA, pre-existing v3.6): `dmHit`
+  passes `noHighGround` on his at-once attacks too, so `DD.AI.estimate` overstates them from a higher tile (never
+  understates). Full list: `docs/notes/v37-digest.md`.

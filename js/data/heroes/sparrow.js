@@ -1,6 +1,6 @@
 /* Dungeons and Degenerates — js/data/heroes/sparrow.js
  * Hero: Sparrow the Hemogoblin, goblin blood mage (she/her). v2 kit, one verb per skill: most of her spells cost HP,
- * and her passive Blood Price makes an adjacent Bleeding foe pay those costs instead. Bleed is her signature status:
+ * and her passive Blood Price makes a Bleeding foe within 2 tiles pay those costs instead (adjacent before the v3.7 lift). Bleed is her signature status:
  * her own payoffs (Juice Box, Blood Puppet Show) and every ally who shoves a Bleeding foe cash it in. Her melee basic
  * is also her attack of opportunity (a foe walking off her gets shivved); Goblin Mode and Vein Glory teleport, so they
  * never provoke. Juice Box is her sustain (D9: heals all the HP it drains). Conditional heal (Nov 18, "Sharing Is
@@ -14,8 +14,8 @@
 
   const BLOOD = '#c0102a';
   const BLOOD_HI = '#ff3b5c';
-  const DONOR_RANGE = 1;   // Blood Price: an adjacent Bleeding foe pays
-  const CARD_RANGE = 3;    // ...up to 3 tiles away with the Organ Donor Card
+  const DONOR_RANGE = 2;   // Blood Price: a Bleeding foe within 2 tiles pays (v3.7 lift: 1 -> 2)
+  const CARD_RANGE = 3;    // ...up to 3 tiles away with the Organ Donor Card (still 1 over the base)
   const SLURP = 3;         // Bloodsucker's Bib: HP per blood puddle slurped
   // Juice Box's reach (sustain refit, spec §9 fallback: 2 -> 3; she sat at 0.47x the median run-win share without it)
   const JUICE_RANGE = 3;
@@ -585,11 +585,11 @@
     id: 'sparrow', name: 'Sparrow', epithet: 'the Hemogoblin', race: 'Goblin', cls: 'Blood Mage',
     role: 'High-risk bleed assassin', complexity: 2,
     blurb: 'A pint-sized goblin edgelord who pays for every spell in blood: hers, ideally someone else\'s. ' +
-      'Any Bleeding foe standing next to her picks up the tab. It\'s not a phase, Mom.',
+      'Any Bleeding foe standing close enough picks up the tab. It\'s not a phase, Mom.',
     color: '#c0102a',
     unlock: null, // all heroes are available from the start (user request; was: clear act 2)
-    stats: { hp: 22, ap: 3, mov: 5, armor: 0, init: 3 },
-    growth: { hp: 3 },
+    stats: { hp: 25, ap: 3, mov: 5, armor: 0, init: 3 },   // v3.7 lift: hp 22 -> 25, growth 3 -> 4
+    growth: { hp: 4 },
     flags: {},
     sprite: {
       base: 'humanoid', scale: 0.9, build: 'tiny', outfit: 'rags',
@@ -604,7 +604,7 @@
     signature: 'spa_signature',
     passive: {
       name: 'Blood Price',
-      desc: 'Her skills\' HP costs are paid by an adjacent Bleeding foe instead of her, when there is one.',
+      desc: 'Her skills\' HP costs are paid by a Bleeding foe within ' + DONOR_RANGE + ' tiles instead of her, when there is one.',
       /** For the HUD's "paid by" pill (combat_hud.js hpPayer): the foe that pays this skill's HP cost, or null. */
       hpPayer: function (unit, def, level) {
         if (!active(unit) || !ownSkill(def) || rawHpCost(unit, def, level) <= 0) return null;
@@ -745,5 +745,6 @@
   ]);
 
   // a small public surface (tests and the balance pass read the share's numbers)
-  DD.Sparrow = { SHARE: SHARE, SHARE_RANGE: SHARE_RANGE, JUICE_RANGE: JUICE_RANGE, shareOf: shareOf, shareTarget: shareTarget, shareWord: shareWord };
+  DD.Sparrow = { SHARE: SHARE, SHARE_RANGE: SHARE_RANGE, JUICE_RANGE: JUICE_RANGE, shareOf: shareOf, shareTarget: shareTarget, shareWord: shareWord,
+    DONOR_RANGE: DONOR_RANGE, CARD_RANGE: CARD_RANGE, donorFor: donorFor };
 })();
