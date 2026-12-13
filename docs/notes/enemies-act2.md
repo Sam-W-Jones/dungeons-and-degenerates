@@ -365,3 +365,145 @@ Confirmed playtest findings that live in act2.js (fix:content):
   walkers only for a step (a stomp stays a floor effect). Suite `enemies_act2: finish review — D5 …`: the real pile, a
   rooted walking and a flying mage 3 tiles off each shoot it to bits on their own AutoPlay turn (without the
   change the flyer's two checks fail: its hint is 0 and it passes).
+
+## v3.7 "Fair Fights" (Dec 7) — B1 `v37:enemies-12` (plan §2.0, §2.1, W2)
+
+Scratch: `.tmp/bal-v37/enemies-12/` (`mummy.png`, `monitor.png` gallery shots; `a2_414000.txt` the measure page).
+
+### Changes (js/data/enemies/act2.js unless named)
+- **Move or shoot guard** (`js/engine/ai.js:117-145`, one named block `[v3.7 move or shoot]`, plus four tagged one-line
+  hooks: `usableSlots` :153, `walk()` :789, `AI.useNow` :1028, `AI.act` :1459). A `fromStand` skill is refused once the
+  unit has walked (or blinked) during the AI turn being played, whichever planner asks (bestAttack, reachableTargets,
+  api.canUse, api.act / useNow). Wind-ups are exempt; outside AI.act nothing is refused. `AI.walkedThisTurn(unit)`.
+  ARCHITECTURE §5.6 line filled in. Suite `engine: fromStand after a walk (v3.7)` (`tests/engine_tests.js:6268`).
+- Skills:
+  - Coffee Run :784: r3, line of sight, fromStand, cooldown 2.
+  - Scalding Latte :906: fromStand (r4, line of sight).
+  - Swamp Gas Zap :979: r4, a wind-up (windupOnly; the target and the chain tile glow, it lands at the start of the
+    wisp's next turn, a Stun cancels it).
+  - One-Star Review :1178: r4, fromStand.
+  - Fairy Dust-Up :1321: r4, line of sight, fromStand.
+  - Earth-Shaking Stomp :1599: windupOnly (contract (b)(2): the shading and AutoPlay no longer read it as an instant 13).
+  - Red Pen of Doom :1672: r5, fromStand.
+  - Gary Throw :1815: a wind-up from where he stands (windupOnly).
+  - Arc Discharge :1910: line of sight.
+- Planners:
+  - `pending` :1053 and `windAt` :1059 (optional blink or walk, re-aim, a range and sight check, then `api.windUp`
+    anchored on the ground).
+  - wispPlan :1081 winds up the zap when none is pending.
+  - bansheePlan :1205 reviews only without moving.
+  - taPlan :1753 uses the Red Pen without moving, else closes in.
+  - garyPlan :1854 winds up the throw from where he stands when it beats walking to Clobber.
+- The descs and passives of the intern, cultist, wisp, banshee, pixie, TA and Gary state the range, line of sight
+  and "can't move and use it in the same turn" (or "it lands next turn"). The file header lists the wind-ups and the
+  fromStand skills.
+- New kinds (stats in the act-2 normal bands, a sprite, barks, a passive, desc == execute, an AI style):
+  - **Tenured Mummy** :1394, with Required Reading :1367 and Tied Up in Committee :1378:
+    - normal tier, 30 HP, move 2, armor 2, initiative -2, melee style, fire +50%;
+    - Required Reading: a 'dir' line of 2 tiles, 7 damage, foes only (coworkers are spared);
+    - Tied Up in Committee: up to 2 tiles in line of sight, 3 damage + Root, cooldown 2, never on a Rooted or immovable
+      hero;
+    - sprite `SPR.mummy` :734, overlay `mummyOverlay` :673.
+  - **Hall Monitor Skeleton** :1512, with Hall Pass, Please :1428 and No Running in the Halls! :1434:
+    - normal tier, 22 HP, move 3, armor 1, initiative +2, melee style, tagged skeleton;
+    - Hall Pass: melee, 6 damage;
+    - the charge: fromStand, cooldown 2, up to 3 tiles in a line, stops at the first foe, 8 damage + Slowed (1 AP
+      less on the hero's next turn);
+    - `lineUp` :1469: with the charge ready by next turn and nothing to hit, it walks to a tile lined up 2-3 tiles from
+      a hero, not next to one, and does nothing else that turn;
+    - `monitorPlan` :1499; sprite `SPR.monitor` :738, overlay `monitorOverlay` :686.
+- Rosters:
+  - The Unpaid Internship :1984: the banshee became a zombie.
+  - Don't Follow the Lights :2006: 1 wisp (was 2) and a Tenured Mummy.
+  - Graveyard Shift :2054: a Hall Monitor instead of the wisp.
+  - The Last Coffee Machine :2023: a Tenured Mummy instead of the banshee.
+  - Bottomless Brunch :1992: a second hollandaise instead of the pixies.
+- Tests (`tests/content/enemies_act2.js`):
+  - The lists (ENEMIES, SKILLS, INIT, STYLE, AOO), the at-once / wind-up checks and the existing suites were updated
+    for the new ranges and wind-ups.
+  - New suites:
+    - `v3.7 move or shoot` :1852: each planner after a pre-walk (defaultThen BRUTE / SUPPORT / PIXIE, bansheePlan,
+      taPlan, monitorPlan) does not fire its fromStand skill; the control from the same tile does. Plus reachOf and
+      AutoPlay.incomingAt for the banshee.
+    - `v3.7 wind-ups` :1881: marks, landing, stepping off, Stun cancels, Gary's throw.
+    - `v3.7 Tenured Mummy` :1940.
+    - `v3.7 Hall Monitor Skeleton` :1985.
+    - `v3.7 rosters` :2028.
+
+### Deviations
+- The guard is one named block plus four one-line hooks tagged `[v3.7 move or shoot]` in other functions of ai.js (the
+  walk and the two entry points must call it). The grant said "the guard block only"; nothing else in ai.js changed.
+- "Red Tape" (the plan's working name) is Buga's hero skill (`buga.js:519`), so the mummy's wrap is "Tied Up in
+  Committee" (display names are unique per side).
+- The Hall Monitor's charge is 3 tiles, not 4. DD.AI.reachOf and AutoPlay read a custom-area 'dir' skill as 3 tiles
+  from where it stands (1 + extent 2), so a 4-tile charge would be under-shaded. Changing that is ai.js reach code,
+  outside the grant.
+- "Hall Monitor Skeleton" shares the words "Hall Monitor" with the `rp_hall_monitor` relic. The unique-names check is
+  for skills, so it passes. Rename it if the codex gets confusing.
+
+### Requests
+- **R1 (`v37:integrate`)**: a normal enemy now winds up (the wisp's Swamp Gas Zap). The "only bosses and a few elites
+  wind up" texts are now false: `DESIGN.md:20` and `:1218`, `narrator.js:474`, `combat_hud.js:2509`, `title.js:21` and
+  their pins. I left them alone. DESIGN §8's "Elite wind-ups" bullet (act-2 part) now names Gary's Throw and the wisp.
+- **For later (the flags are this file's; the blocker is ai.js's reach model)**: the cub's charge, the banshee's
+  scream, the gargoyle's dive and Mama's pounce go off only from where the unit stands (by planner), but they are not
+  flagged fromStand. The reach shading therefore counts walk + reach for them (an over-shade, the safe side). Flagging
+  them is not safe yet: `DD.AI.reachOf` reads a custom-area 'dir' skill as 3 tiles, and the Cub Charge runs 4, so a
+  flagged charge would be under-shaded. Needs the ai.js reach owner first (a skill-declared reach), then the flags here.
+- None for sprites.js / gallery.js: the new kinds' art is in-file (`SPR` entries with overlays).
+
+### Numbers (one page: `tools/sim.sh "seeds=100&from=414000&diff=normal&start=2&stop=2&fair=1"`)
+- Measured on the shared working tree, so other lanes' work in progress is included. Brackets: m1 before v3.7. Errors 0.
+- Act 2 normal fights, n 346:
+
+  | Gate | Measured | m1 | Limit | Result |
+  |---|---|---|---|---|
+  | Damage from 4+ tiles | 10.8% | 45% | ≤ 30% | PASS |
+  | HP lost before the first hero hit | 0.2% (0.1-0.4) | 4.4% | ≤ 2.5% | PASS |
+  | HP lost in rounds 1-2 | 5.8% (5.2-6.4) | 16.4% | ≤ 11% | PASS |
+  | Melee hero's own HP before his or her first hit | 2.9% (n 724) | 11.9% | ≤ 8% | PASS |
+
+  Wind-ups: 83 landed; 18.1% hit a hero.
+- Act 2 elite fights, n 58: 4+ tiles 6.8%; before the first hit 0.6%; rounds 1-2 7.2%; melee own 3.5%.
+- Act 2 cleared: 81/100 (lost to Lich-tenstein 10, Dr. Iris 9). Those bosses are not my lane.
+- start=2 parties enter act 2 fresh, not carrying act-1 attrition, so the rounds 1-2 share is not exactly the m1
+  campaign's.
+
+### Review (`v37:enemies-12:review`, Dec 7)
+Checked by running code: the isolated suites, two scratch probe suites through the real engine (removed again), the
+act-2 AutoPlay sims at 4 seeds a level (12 fights per encounter, no idle or stuck unit, no one-shot), and a combat shot
+of Graveyard Shift (`.tmp/bal-v37/enemies-12-review/graveyard.png`).
+- Confirmed in the sandbox:
+  - The guard: walk / blink / out-and-back each refuse a fromStand skill, through every planner.
+  - Required Reading is stopped by a pillar or a wall in front, and Tied Up in Committee needs sight.
+  - The Hall Monitor's charge reaches 3 tiles, not 4. It provokes no attack of opportunity. Next to a hero it charges
+    (8 + Slowed) rather than checking the pass. Off every line it walks closer.
+  - Gary's throw: the marked tiles are the hero's and the 4 next to it, 11 each. The thrown zombie lands on a marked
+    tile, and a Stun clears the throw.
+  - The wisp winds up again on the turn its zap lands, so it zaps every turn after the first, always telegraphed.
+  - The Tesla Coil overcharges when a pillar hides the hero.
+  - AutoPlay's danger and threat reads and `DD.AI.reachOf` change nothing in the state while a zap is pending.
+- Added `enemies_act2: v3.7 numbers`. It pins each skill in the plan's table three ways:
+  - The data: range, line of sight, fromStand, windupOnly, cooldown.
+  - What targeting allows: the range is a target and one tile further is not; a pillar blocks it unless sight is not
+    needed.
+  - What the desc says: the range, line of sight, move or shoot, or the wind-up wording.
+  - The Tesla Coil's sight rule is checked on its own turn.
+- Fixed:
+  - The DESIGN §8 act-2 line now reads "at-once shots" and names the 5-tile leaps and the Gary Throw's 2-6 tiles (it
+    read "at most 4").
+  - "The one normal enemy that winds up" now reads "act 2's one normal enemy": act 3's wind-ups come with B2.
+  - Gary's stale aiScore comment ("from a tile next to one") now says the throw is wound up from where he stands.
+  - The Requests line above now names the reach-model blocker.
+- Left as is:
+  - "Hall Monitor Skeleton" shares two words with the `rp_hall_monitor` blessing. It is the plan's working name and the
+    joke reads.
+  - Don't Follow the Lights still says "Pretty lights" with one wisp: it still reads.
+
+### v3.7 integrate (`v37:integrate`, Dec 9; the full list: `docs/notes/v37-digest.md`)
+- `act2.js` `landOpts(ctx, opts)` (after `say`): Mama Owlbear's Stomp, Gary's Throw and the wisp's Swamp Gas Zap land
+  their shown number from high ground too (`noHighGround` on a landing only; at-once attacks keep the +25%). Pinned by
+  `engine: v3.7 integrate — every enemy wind-up lands its shown number from high ground too`.
+- R1 done: the "only bosses and a few elites wind up" texts now say "a few others" / "a few other enemies" (DESIGN §1,
+  §4.1, §4.4, §8, §12; ARCHITECTURE §4.5, §7.2, §8.3; narrator tip; the HUD's Round / threat tooltips; the title quip)
+  and their pins (`docs_tests.js`, `hud_tests.js`, `ui_tests.js`, `content/narrative.js`).

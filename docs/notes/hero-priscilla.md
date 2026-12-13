@@ -274,3 +274,17 @@ done (over the 95% freebie line: report).
   PRI-07/V4 new bark pool `goblin_lunch` (only for Goblin Lunchboxes), `goblin_hello` has no lunchbox line; PRI-08 two flavors name Priscilla instead of "She"; V3 the pit-loss log reads "Her master will not accept ..."; S3 the passive now reads
   "within 2 tiles of her when the fight is won" (trimmed elsewhere to stay at 50 words: "collect things", "+1 AP now and each later turn").
 - PRI-09 (Flash-Frozen / Splinters finish rates) left as a balance finding: no number changed.
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: 0.96x on the v3.7 pages (0.48x on Q, n 10), 1.12x in v3.6 no-healer parties, 52.6% no-healer on P+Q.
+### What changed
+- **The Gold Star biscuit heals 6 + her level** (was 4 + her level): `HEAL_BASE` 4 -> 6 (`js/data/heroes/priscilla.js`
+  29). `healOf` (143) reads it, so her passive desc ("... and she heals 7 HP" at level 1), the errand's reward line in
+  the quest tracker (1340-1342), the completion preview and AutoPlay's errand value (`bagWorth` 903, `healWorth` of
+  `healOf`) all follow. The Robe With a Biscuit Pocket still adds 3 (level 1 with the Robe: 10). Still her ONE
+  conditional heal: once a fight, only when her sidequest is done, self only, `lift:priscilla`.
+### Expected (plan)
+About +1.5 a fight where the errand is done.
+### Tests
+`tests/content/hero_priscilla.js`: the passive desc word for word (217: 7 HP), the biscuit suite (722: 7 / 9 / 12 at
+levels 1 / 3 / 6, 10 with the Robe; the full-HP call of 7), the Robe item (1011: 10) and the completion preview (1051: +7).

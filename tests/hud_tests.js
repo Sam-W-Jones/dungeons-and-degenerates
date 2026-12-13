@@ -2585,7 +2585,7 @@
         } finally { DD.Balance.hype.kill = k0; }
         t.ok(!/their Signature/.test(tip(E.hype)), 'no "their" for a hero');
       }
-      t.ok(/Only bosses and a few elites wind up/.test(tip(E.round)), 'the round tooltip: bosses and a few elites wind up');
+      t.ok(/Only bosses and a few other enemies wind up/.test(tip(E.round)), 'the round tooltip: bosses and a few other enemies wind up');
     } finally { leave(); }
   });
 

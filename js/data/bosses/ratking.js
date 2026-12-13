@@ -7,13 +7,15 @@
  * thing: a Rat Pile on everyone around him when a Rooted hero, or three or more heroes, stand on the 8 tiles next to
  * him; otherwise the next step of his docket — Tangled Tails (reel a hero in and Root them), Gnaw (wind-up: marked
  * rotten floor collapses into pits) or Sewer Surge (wind-up: a whole channel floods and washes everyone in it into
- * the drain). Wind-ups land one round later, at the start of the same turn of his (every unit, so every hero, gets
- * one turn first); stunning or flushing him cancels them. Tangled Tails + the Rat Pile is his combo: a reeled-in,
- * rooted hero can't walk out of the pile. His ranged picks weigh the damage (capped at what the hero has left), a
- * knockout, a hero close enough to reel into the pile and "contempt of court" — the hero who has dealt the most damage
- * (never just "whoever is lowest").
- * Swelling Ranks (soft timer): +1 stack every round from round 2, +1 damage per stack on his at-once attacks (no cap;
- * not on wind-ups).
+ * the drain); with nobody to catch he winds up his gavel (Order in the Court!: a 3x3 around a marked hero). Wind-ups
+ * land one round later, at the start of the same turn of his (every unit, so every hero, gets one turn first);
+ * stunning or flushing him cancels them. Tangled Tails + the Rat Pile is his combo: a reeled-in, rooted hero can't
+ * walk out of the pile. His ranged picks weigh the damage (capped at what the hero has left), a knockout, a hero close
+ * enough to reel into the pile and "contempt of court" — the hero who has dealt the most damage (never just "whoever
+ * is lowest").
+ * Swelling Ranks (soft timer): +1 stack every round from round 2 (max 6), +1 damage per stack on his wind-ups only,
+ * frozen when he winds one up (v3.7 "Fair Fights", plan §2.2: it used to grow his at-once attacks without a cap; the
+ * gavel became a wind-up and Tangled Tails a light hit).
  * Phases at 66% / 33% HP: he SPLITS, two Rat Lawyers break off (max 3 on retainer). Phase 2 "Cross-Examination":
  * Gnaw takes 3 tiles. Phase 3 "Closing Arguments": Sewer Surge floods both channels at once, Class Action.
  * Puzzle: two sluice valves (mid-arena: A on the island, B on the party walkway). Opening one washes everyone in its
@@ -31,8 +33,9 @@
   const VALVE_CD = 4;            // rounds a valve needs to build pressure again (3 made the flush an 80% win button)
   const WADE = 3;                // how much the King likes ending his move in a channel (he holds court in the sewage)
   const LAWYER_CAP = 3;
-  const SWARM_DMG = 1;           // Swelling Ranks: +1 damage per stack on his at-once attacks, +1 stack per round
-  const SWARM_MAX = 99;          // no real cap: the soft timer keeps growing until a flush washes it away (no stalls)
+  const SWARM_DMG = 1;           // Swelling Ranks: +1 damage per stack on his wind-ups, +1 stack per round...
+  const SWARM_MAX = 6;           // ...up to 6 (v3.7; a flush washes them all away)
+  const GAVEL_MAX = 2;           // v3.7: up to two gavels coming at once (on different heroes)
   const GUARD_TURNS = 3;         // Recess: the turn a stun costs him + his next two
   const FLUSH_STUN = 2;          // a flush costs him both of his next turns (a round)
   // balance knobs (tests may tweak them for sims): lawyers on retainer, valve recharge, wading, swarm damage
@@ -43,7 +46,9 @@
   const FLOW = { x: -1, y: 0 };          // the channels drain west
   const SPLITS = [0.66, 0.33];
   // his docket: one step per turn (two turns a round); a crowd (or a Rooted hero) next to him gets the Rat Pile instead
-  const PATTERNS ={ 1: ['tails', 'gnaw', 'tails', 'surge'], 2: ['tails', 'surge', 'tails', 'gnaw'], 3: ['tails', 'surge', 'class', 'gnaw'] };
+  // v3.7 (plan §2.2): one Tangled Tails a docket in phases 1-2 (the other one is the gavel wind-up now): fewer Rooted
+  // heroes reeled in for a Rat Pile, more of his damage telegraphed
+  const PATTERNS = { 1: ['tails', 'gnaw', 'gavel', 'surge'], 2: ['tails', 'surge', 'gavel', 'gnaw'], 3: ['tails', 'surge', 'class', 'gnaw'] };
   const STEP_NAMES = { tails: 'Tangled Tails', gavel: 'Order in the Court!', gnaw: 'Gnaw', surge: 'Sewer Surge', class: 'Class Action', pile: 'Rat Pile' };
   const LAWYER_NAMES = ['Ratticus Finch', 'Squeakson Esq.', 'Barrister Whiskers', 'Ratrick, Ratrick & Rat', 'Cheddarton QC', 'Johnnie Gnawchran'];
 
@@ -124,33 +129,28 @@
     },
   });
 
-  // the soft timer: more sewer rats join the pile every round; a flush washes them away. Only his at-once attacks get
-  // the bonus: it grows at the round start, which could raise a pending wind-up after the heroes' last look at it
-  const WINDUPS = { rat_gnaw: 1, rat_surge: 1 };
+  // the soft timer: more sewer rats join the pile every round (up to SWARM_MAX); a flush washes them away. v3.7: only his
+  // wind-ups get the bonus, frozen when he winds one up (intent.data.swarm): the round start adds a stack, which must
+  // not raise a pending wind-up after the heroes' last look at it. It lands with min(frozen, now) (a flush cancels it).
+  const WINDUPS = { rat_gnaw: 1, rat_surge: 1, rat_gavel: 1 };
   function swarmNow(u) { const st = u && DD.Act.getStatus(u, 'rat_swarm'); return st ? CFG.swarmDmg * st.stacks : 0; }
-  /**
-   * The Swelling Ranks bonus his NEXT turn will carry (threat shading and reach lines read it between his turns): when
-   * that turn falls in the next round, the round start adds a stack first (playtest bosses-objectives-3: the previews
-   * were 1 low). On his own turn: what he has now.
-   */
-  function swarmAhead(u) {
-    const now = swarmNow(u), s = S();
-    if (!now || !s || !s.order || !s.order.length || DD.Combat.isTurnOf(u)) return now;
-    for (let i = Math.max(0, s.turnIndex + 1); i < s.order.length; i++) if (s.order[i].unitId === u.id) return now;
-    const st = DD.Act.getStatus(u, 'rat_swarm');
-    return now + ((s.round || 0) + 1 >= (CFG.swarmFrom || 2) && st && st.stacks < SWARM_MAX ? CFG.swarmDmg : 0);
+  /** The Swelling Ranks bonus a wind-up intent lands with. */
+  function swarmOf(u, it) {
+    const frozen = it && it.data && typeof it.data.swarm === 'number' ? it.data.swarm : 0;
+    return Math.max(0, Math.min(frozen, swarmNow(u)));
   }
   DD.registerStatus({
     id: 'rat_swarm', name: 'Swelling Ranks', icon: '🐀', color: '#b59a86', type: 'buff', stacking: 'stack', maxStacks: SWARM_MAX,
     decay: 'never', defaultTurns: -1,
     desc: function (st) {
-      return 'More sewer rats join the pile every round: +' + CFG.swarmDmg * st.stacks + ' damage on his Rat Pile, Tangled Tails and gavel (no cap; not on his wind-ups). ' +
-        'Flushing him down the drain washes them all away.';
+      return 'More sewer rats join the pile every round: +' + CFG.swarmDmg * st.stacks + ' damage on his wind-ups (Gnaw, Sewer Surge, the gavel; set when he winds one up; up to +' +
+        CFG.swarmDmg * SWARM_MAX + '). Flushing him down the drain washes them all away.';
     },
-    telegraphFlat: function (st, u) { return u ? swarmAhead(u) : CFG.swarmDmg * st.stacks; },
     hooks: {
-      modifyOutgoingDamage: function (d, st) {
-        if (d.cause === 'skill' && d.source && d.source.defId === 'rat_king' && !(d.skill && WINDUPS[d.skill.id])) d.flat += CFG.swarmDmg * st.stacks;
+      modifyOutgoingDamage: function (d) {
+        if (d.cause !== 'skill' || !d.source || d.source.defId !== 'rat_king' || !(d.skill && WINDUPS[d.skill.id])) return;
+        const sk = DD.Act.currentSkill();
+        d.flat += swarmOf(d.source, sk && sk.extra && sk.extra.intent);
       },
     },
   });
@@ -590,7 +590,7 @@
 
   eskill({
     id: 'rat_pile', name: 'Rat Pile', icon: '🐀', kind: 'attack', tags: ['melee', 'aoe'], anchor: 'self',
-    levels: [{ dmg: 7, bleed: 1 }],
+    levels: [{ dmg: 3, bleed: 1 }],
     target: { type: 'self' }, area: { shape: 'custom', fn: function (ctx) { return around(ctx && ctx.user); } },
     desc: function (L) {
       return 'Deal ' + L.dmg + ' damage and Bleed ' + L.bleed + ' to every hero on the 8 tiles around him (diagonals too).';
@@ -607,16 +607,19 @@
     },
   });
 
+  // v3.7 (plan §2.2): Gnaw / Sewer Surge 8 → 16 and the gavel (10 → 20, a wind-up now) carry Swelling Ranks; Tangled
+  // Tails 6 → 1 and the Rat Pile 7 → 3 lose it (HP 150 → 200: a longer fight, a bigger swarm on the wind-ups). At the
+  // requested act-1 boss row ×1.2 they hit 19 / 24 in a fight, what 14 / 18 give at today's ×1.35 (notes "v3.7")
   eskill({
     id: 'rat_gnaw', name: 'Gnaw', icon: '🦷', kind: 'attack', tags: ['aoe', 'terrain', 'windup'], anchor: 'ground',
-    levels: [{ dmg: 8, n: 2, n2: 3 }],
+    levels: [{ dmg: 16, n: 2, n2: 3 }],
     target: { type: 'tile', range: [0, 40], los: false, filter: 'any' },
     desc: function (L) {
       return 'Wind-up (lands one round later): the marked rotten floor tiles (up to ' + L.n + ' near heroes, ' + L.n2 + ' from phase 2) give way: ' + L.dmg +
-        ' damage to every hero on them, then they collapse into pits (a falling hero loses 25% max HP and climbs out).';
+        ' damage (+ Swelling Ranks) to every hero on them, then they collapse into pits (a falling hero loses 25% max HP and climbs out).';
     },
     flavor: 'The building code was more of a suggestion.',
-    telegraphFlat: function (unit) { return -swarmAhead(unit); },   // Swelling Ranks don't apply to wind-ups
+    telegraphFlat: function (unit, intent) { return swarmOf(unit, intent); },
     execute: function (ctx) {
       DD.FX.sound('bump');
       ctx.tiles.forEach(function (p, i) { DD.FX.tile(p.x, p.y, 'crack', { parallel: i > 0 }); DD.FX.particles(p, { kind: 'dust', count: 8, parallel: true }); });
@@ -633,13 +636,13 @@
 
   eskill({
     id: 'rat_surge', name: 'Sewer Surge', icon: '🌊', kind: 'attack', tags: ['aoe', 'windup', 'water', 'push'], anchor: 'ground',
-    levels: [{ dmg: 8 }],
+    levels: [{ dmg: 16 }],
     target: { type: 'tile', range: [0, 40], los: false, filter: 'any' },
     desc: function (L) {
-      return 'Wind-up (lands one round later): the marked channel floods: ' + L.dmg + ' damage to every hero in it, then everyone standing in it but him is washed into the drain (flyers stay dry; a hero loses 25% max HP and climbs out; his own rats drown).';
+      return 'Wind-up (lands one round later): the marked channel floods: ' + L.dmg + ' damage (+ Swelling Ranks) to every hero in it, then everyone standing in it but him is washed into the drain (flyers stay dry; a hero loses 25% max HP and climbs out; his own rats drown).';
     },
     flavor: 'High tide in the low places.',
-    telegraphFlat: function (unit) { return -swarmAhead(unit); },   // Swelling Ranks don't apply to wind-ups
+    telegraphFlat: function (unit, intent) { return swarmOf(unit, intent); },
     execute: function (ctx) {
       const chan = (ctx.intent && ctx.intent.data && ctx.intent.data.chan) || chanOf(ctx.tiles[0] ? G().tile(ctx.tiles[0].x, ctx.tiles[0].y) : null);
       A().log('SEWER SURGE! Channel ' + (chan || '?') + ' floods.', 'enemy');
@@ -648,24 +651,38 @@
     },
   });
 
+  /** The 3x3 block centred on p. */
+  function box3(p) {
+    const res = [];
+    if (!p) return res;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) res.push({ x: p.x + dx, y: p.y + dy });
+    return res;
+  }
+  // wind-up only (like Gnaw and Sewer Surge): not in his skill list, so threat shading and AutoPlay never read it as a
+  // strike now
   eskill({
-    id: 'rat_gavel', name: 'Order in the Court!', icon: '🔨', kind: 'attack', tags: ['ranged'], anchor: 'unit',
-    levels: [{ dmg: 10 }],
-    target: { type: 'unit', range: [1, 6], los: true, filter: 'enemy' },
-    desc: function (L) { return 'Hurl the gavel at a hero ' + reachText('rat_gavel') + ' tiles away (line of sight): deal ' + L.dmg + ' damage.'; },
+    id: 'rat_gavel', name: 'Order in the Court!', icon: '🔨', kind: 'attack', tags: ['ranged', 'aoe', 'windup'], anchor: 'ground',
+    levels: [{ dmg: 20 }],
+    target: { type: 'tile', range: [1, 6], los: true, filter: 'any' },
+    area: { shape: 'custom', fn: function (ctx) { return ctx && ctx.target ? box3(ctx.target) : []; } },
+    desc: function (L) {
+      return 'Wind-up (lands one round later): he marks a hero ' + reachText('rat_gavel') + ' tiles away (line of sight) and the gavel comes down on the 3x3 around that spot: ' +
+        L.dmg + ' damage (+ Swelling Ranks) to every hero in it.';
+    },
     flavor: 'ORDER! ORDER! (The rats have never once achieved order.)',
+    telegraphFlat: function (unit, intent) { return swarmOf(unit, intent); },
     execute: function (ctx) {
-      ctx.foes.forEach(function (f) {
-        DD.FX.projectile(ctx.user, f, { kind: 'rock', color: '#8a5a33' });
-        DD.FX.text(f, 'ORDER!', { color: '#ffe066', size: 15 });
-        A().damage(ctx.user, f, ctx.L.dmg, { noHighGround: true });
-      });
+      const at = (ctx.intent && ctx.intent.abs) || ctx.target;
+      if (at) DD.FX.projectile(ctx.user, at, { kind: 'rock', color: '#8a5a33' });
+      DD.FX.shake(4, 160);
+      ctx.foes.forEach(function (f) { DD.FX.text(f, 'ORDER!', { color: '#ffe066', size: 15 }); });
+      A().damageTiles(ctx.user, ctx.tiles, ctx.L.dmg, { filter: 'foes', noHighGround: true });
     },
   });
 
   eskill({
     id: 'rat_tails', name: 'Tangled Tails', icon: '🪢', kind: 'attack', tags: ['ranged', 'pull', 'root'], anchor: 'unit',
-    levels: [{ dmg: 6, pull: 2, turns: 1 }],
+    levels: [{ dmg: 1, pull: 2, turns: 1 }],
     target: { type: 'unit', range: [1, 6], los: true, filter: 'enemy' },
     desc: function (L) {
       return 'Lash a hero ' + reachText('rat_tails') + ' tiles away (line of sight): deal ' + L.dmg + ' damage, pull them ' + L.pull + ' tiles toward him and Root them for ' + plural(L.turns, 'turn') + '.';
@@ -816,7 +833,7 @@
    */
   function stalled(unit, api, foes) {
     if (pileTime(unit, api)) return false;
-    return !rangedTarget(unit, api, foes, 'rat_tails', false) && !rangedTarget(unit, api, foes, 'rat_gavel', false);
+    return !rangedTarget(unit, api, foes, 'rat_tails', false) && !gavelTarget(unit, api, foes);
   }
   /**
    * Boxed in with nowhere to walk and nothing in reach (bodies can't be walked through, and a corner + a barrel + one
@@ -884,7 +901,7 @@
     }).filter(function (e) { return e.sc > 0; }).sort(function (a, b) { return b.sc - a.sc || a.p.y - b.p.y || a.p.x - b.p.x; });
     if (!scored.length || scored[0].sc < 6) return false;
     const picks = scored.slice(0, n).map(function (e) { return e.p; });
-    return !!windUpRound(api, unit, 'rat_gnaw', picks[0], { tiles: picks, label: 'Gnaw' });
+    return !!windUpRound(api, unit, 'rat_gnaw', picks[0], { tiles: picks, label: 'Gnaw', data: { swarm: swarmNow(unit) } });
   }
 
   /**
@@ -903,7 +920,7 @@
     const pick = phase >= 3 ? cands : cands.slice(0, 1);
     pick.forEach(function (e, i) {
       const anchor = e.first || e.tiles[Math.floor(e.tiles.length / 2)];
-      windUpRound(api, unit, 'rat_surge', { x: anchor.x, y: anchor.y }, { tiles: e.tiles, data: { chan: e.chan }, label: 'Sewer Surge (' + e.chan + ')',
+      windUpRound(api, unit, 'rat_surge', { x: anchor.x, y: anchor.y }, { tiles: e.tiles, data: { chan: e.chan, swarm: swarmNow(unit) }, label: 'Sewer Surge (' + e.chan + ')',
         banner: i === 0 ? (pick.length > 1 ? 'Both channels are about to flood!' : 'Channel ' + e.chan + ' is about to flood!') : false });
     });
     return true;
@@ -920,7 +937,7 @@
    */
   function rangedTarget(unit, api, foes, skillId, skipRooted) {
     const L = DD.skillLevel(DD.getSkill(skillId), 1);
-    const dmg = ((L && L.dmg) || 0) + swarmNow(unit);
+    const dmg = (L && L.dmg) || 0;
     const top = Math.max(1, foes.reduce(function (m, f) { return Math.max(m, dealt(f)); }, 0));
     // Tangled Tails roots: never a hero on (or reeled onto) his pending Gnaw / Surge tiles (bosses-objectives-v1)
     const marked = skillId === 'rat_tails' ? markedTiles(unit) : {};
@@ -948,9 +965,34 @@
     const tgt = rangedTarget(unit, api, foes, 'rat_tails', true);
     return !!tgt && api.act(unit, 'rat_tails', tgt, { noCooldown: true });
   }
+  /**
+   * The gavel's mark (v3.7, a wind-up): a hero in reach and in sight whose 3x3 holds no pinned hero (Rooted / held /
+   * stunned: his one turn could not take him out of it); the spot that catches the most heroes, then contempt of court
+   * (the hero who has dealt the most damage), then the healthiest. At most GAVEL_MAX gavels pending, and never a mark on
+   * a hero already under one.
+   */
+  function gavelTarget(unit, api, foes) {
+    const pend = pendingOf(unit, 'rat_gavel');
+    if (pend.length >= GAVEL_MAX) return null;
+    const under = {};
+    pend.forEach(function (it) { DD.AI.intentTiles(unit, it).forEach(function (q) { under[q.x + ',' + q.y] = 1; }); });
+    const top = Math.max(1, foes.reduce(function (m, f) { return Math.max(m, dealt(f)); }, 0));
+    let best = null, bs = -Infinity;
+    foes.forEach(function (f) {
+      const d = dist(unit, f);
+      if (!inReach('rat_gavel', d) || !G().los(unit, f) || under[f.x + ',' + f.y]) return;
+      const caught = foes.filter(function (o) { return Math.max(Math.abs(o.x - f.x), Math.abs(o.y - f.y)) <= 1; });
+      if (caught.some(pinned)) return;
+      const sc = caught.length * 10 + 4 * dealt(f) / top + f.hp / Math.max(1, f.maxHp) - d * 0.01;
+      if (sc > bs) { bs = sc; best = f; }
+    });
+    return best;
+  }
   function doGavel(unit, api, foes) {
-    const tgt = rangedTarget(unit, api, foes, 'rat_gavel', false);
-    return !!tgt && api.act(unit, 'rat_gavel', tgt, { noCooldown: true });
+    const tgt = gavelTarget(unit, api, foes);
+    if (!tgt) return false;
+    const at = { x: tgt.x, y: tgt.y };
+    return !!windUpRound(api, unit, 'rat_gavel', at, { anchor: 'ground', tiles: box3(at), label: 'Order in the Court!', data: { swarm: swarmNow(unit) } });
   }
   function doClass(unit, api) {
     const L = DD.skillLevel(DD.getSkill('rat_class'), 1);
@@ -973,28 +1015,41 @@
     return near.length >= crowd() || near.some(rooted);
   }
   const WIND_STEP = { gnaw: 1, surge: 1 };
+  /** Gnaw or Sewer Surge (k first, then the other one), if neither is pending; the one wound up, or null. */
+  function windEither(unit, api, k, phase) {
+    if (pendingOf(unit, 'rat_gnaw').length || pendingOf(unit, 'rat_surge').length) return null;
+    if (doWind(unit, api, k, phase)) return k;
+    const v = k === 'gnaw' ? 'surge' : 'gnaw';
+    return doWind(unit, api, v, phase) ? v : null;
+  }
   /**
    * One docket step now. Tangled Tails falls back to the gavel (everyone in reach is already Rooted), Class Action to
-   * Tangled Tails; a wind-up step winds up its Gnaw / Sewer Surge (or the other one) and throws the gavel instead while
-   * one is still pending or when neither has anyone to catch.
+   * Tangled Tails, then the gavel; a wind-up step winds up its Gnaw / Sewer Surge (or the other one) and winds up the
+   * gavel instead while one is still pending or when neither has anyone to catch (then Tangled Tails, with a gavel
+   * already pending too); the gavel step (v3.7), with two gavels already pending or nobody to mark, winds up a Gnaw /
+   * Sewer Surge instead, then Tangled Tails.
    */
   function docketStep(unit, api, k, phase) {
     if (WIND_STEP[k]) {
-      if (!pendingOf(unit, 'rat_gnaw').length && !pendingOf(unit, 'rat_surge').length) {
-        if (doWind(unit, api, k, phase)) return k;
-        const v = k === 'gnaw' ? 'surge' : 'gnaw';
-        if (doWind(unit, api, v, phase)) return v;
-      }
-      return doAction(unit, api, 'gavel') ? 'gavel' : null;
+      const w = windEither(unit, api, k, phase);
+      if (w) return w;
+      if (doAction(unit, api, 'gavel')) return 'gavel';
+      return doAction(unit, api, 'tails') ? 'tails' : null;
     }
     if (doAction(unit, api, k)) return k;
-    const alt = k === 'tails' ? 'gavel' : 'tails';
-    return doAction(unit, api, alt) ? alt : null;
+    if (k === 'gavel') {
+      const w = windEither(unit, api, 'gnaw', phase);
+      if (w) return w;
+    }
+    const alts = k === 'tails' ? ['gavel'] : k === 'gavel' ? ['tails'] : ['tails', 'gavel'];
+    for (let i = 0; i < alts.length; i++) if (doAction(unit, api, alts[i])) return alts[i];
+    return null;
   }
 
   /**
    * One of his two turns a round: walk, then ONE thing — a Rat Pile when a Rooted hero, or three or more heroes, stand
-   * on the 8 tiles around him, otherwise the next step of his docket (PATTERNS; see docketStep for the fallbacks).
+   * on the 8 tiles around him (v3.7: never two turns running), otherwise the next step of his docket (PATTERNS; see
+   * docketStep for the fallbacks).
    */
   function ratKingPlan(unit, api) {
     const d = unit.data;
@@ -1004,7 +1059,7 @@
     moveKing(unit, api, api.foes(unit));
     if (out(unit)) return;
     let did = null;
-    if (pileTime(unit, api) && api.act(unit, 'rat_pile', unit, { noCooldown: true })) did = 'pile';
+    if (d.lastAct !== 'pile' && pileTime(unit, api) && api.act(unit, 'rat_pile', unit, { noCooldown: true })) did = 'pile';
     else {
       const pat = PATTERNS[phase] || PATTERNS[1];
       const k = pat[(d.step || 0) % pat.length];
@@ -1072,8 +1127,8 @@
   });
 
   DD.registerEnemy({
-    id: 'rat_king', name: 'The Rat King', act: 1, tier: 'boss',
-    hp: 150, mov: 5, armor: 0, init: 2, turnsPerRound: 2, tags: ['beast', 'rat', 'swarm', 'boss'],
+    id: 'rat_king', name: 'The Rat King', act: 1, tier: 'boss', pronoun: 'he',
+    hp: 200, mov: 5, armor: 0, init: 2, turnsPerRound: 2, tags: ['beast', 'rat', 'swarm', 'boss'],
     flags: { large: true, immovable: true, immune: ['frozen', 'sleep'] }, resist: { poison: 0.5 },
     sprite: {
       base: 'custom', scale: 1.9, height: 40, width: 40, headY: -30,
@@ -1081,16 +1136,16 @@
       portrait: { x: 0, y: -24, r: 18 },
       draw: drawRatKing,
     },
-    skills: ['rat_pile', 'rat_tails', 'rat_gavel', 'rat_class'],
+    skills: ['rat_pile', 'rat_tails', 'rat_class'],
     ai: ratKingPlan, aiStyle: 'ranged', xp: 40, gold: [30, 40],
     passive: {
       name: 'Court Docket', icon: '⏳',
       desc: function (u) {
         const pat = PATTERNS[phaseOf(u)] || PATTERNS[1];
         const next = u && u.data ? pat[(u.data.step || 0) % pat.length] : null;
-        return 'Two turns a round. Each turn: a Rat Pile if ' + NUM[crowd()] + ' or more heroes, or a Rooted one, are next to him, otherwise his docket: ' +
+        return 'Two turns a round. Each turn: a Rat Pile if ' + NUM[crowd()] + ' or more heroes, or a Rooted one, are next to him (never two turns running), otherwise his docket: ' +
           pat.map(function (k) { return STEP_NAMES[k]; }).join(', ') + (next ? ' (next: ' + STEP_NAMES[next] + ')' : '') +
-          '. Gnaw and Sewer Surge are wind-ups that land one round later (a stun or a flush cancels them); with nobody near the rot or in the water he throws his gavel instead.';
+          '. Gnaw, Sewer Surge and Order in the Court! (his gavel: a 3x3 around a marked hero; up to two coming at once) are wind-ups that land one round later (a stun or a flush cancels them); with nobody near the rot or in the water he winds up a gavel instead, and with no gavel to give, a Gnaw or a Sewer Surge.';
       },
     },
     hooks: {
@@ -1103,7 +1158,7 @@
         const st = A().addStatus(u, 'rat_swarm', { stacks: 1, silent: true }, u);
         if (!st) return;
         DD.FX.status(u, 'rat_swarm', '+Swelling Ranks ' + st.stacks);
-        A().log('More sewer rats pile onto the King: Swelling Ranks ' + st.stacks + ' (+' + CFG.swarmDmg * st.stacks + ' damage).', 'enemy');
+        A().log('More sewer rats pile onto the King: Swelling Ranks ' + st.stacks + ' (+' + CFG.swarmDmg * st.stacks + ' damage on his next wind-ups).', 'enemy');
       },
       // stun guard: after a stun (or charm) none of them lands for his next GUARD_TURNS turns, but a stun still scatters
       // his pending wind-ups
@@ -1129,7 +1184,7 @@
       phase: ['Motion to split: GRANTED!', 'My associates will handle this.', 'We are many. We are billable.'],
       flush: ['Not the drain! Anything but the drain!', 'GLUB! Objection! GLUB!', 'We\'ll remember this. All forty of us.'],
     },
-    desc: 'Too many rats to shove (only sewer water moves him) and too many to put to sleep or freeze; after a stun the court calls a recess (no second one for a while, though a stun always cancels his wind-ups). More rats join the pile every round (+' + SWARM_DMG + ' damage each on his Rat Pile, Tangled Tails and gavel, no cap) until a flush washes them away. Takes two turns a round. Reels heroes in with Tangled Tails and buries them under a Rat Pile, gnaws rotten floor into pits, floods the channels, splits into Rat Lawyers at 66% and 33% HP. Open a sluice while he wades and the drain does the rest.',
+    desc: 'Too many rats to shove (only sewer water moves him) and too many to put to sleep or freeze; after a stun the court calls a recess (no second one for a while, though a stun always cancels his wind-ups). More rats join the pile every round (+' + SWARM_DMG + ' damage each on his wind-ups, up to +' + SWARM_DMG * SWARM_MAX + ') until a flush washes them away. Takes two turns a round. Reels heroes in with Tangled Tails and buries them under a Rat Pile, gnaws rotten floor into pits, floods the channels, splits into Rat Lawyers at 66% and 33% HP. Open a sluice while he wades and the drain does the rest.',
     boss: { title: 'and the Rat Bar Association', intro: 'A crowned knot of rats rises from the sewage, wearing a tiny wig. "The Court of Rats is now in session."', music: null },
   });
 
@@ -1221,5 +1276,5 @@
   // test hooks (read-only helpers for tests/content/bosses_act1.js)
   DD.RatKingBoss = { channels: channels, chanTiles: chanTiles, rotTiles: rotTiles, valves: valves, flood: flood, phaseOf: phaseOf,
     FLUSH_DMG: FLUSH_DMG, VALVE_CD: VALVE_CD, LAWYER_CAP: LAWYER_CAP, SPLITS: SPLITS.slice(), PATTERNS: PATTERNS,
-    SWARM_MAX: SWARM_MAX, GUARD_TURNS: GUARD_TURNS, cfg: CFG };
+    SWARM_MAX: SWARM_MAX, GAVEL_MAX: GAVEL_MAX, GUARD_TURNS: GUARD_TURNS, cfg: CFG, swarmOf: swarmOf, gavelTarget: gavelTarget, box3: box3, markedTiles: markedTiles };
 })();

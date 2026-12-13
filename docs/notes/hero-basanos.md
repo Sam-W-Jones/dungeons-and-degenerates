@@ -521,3 +521,32 @@ Forced-party sim with Ellaria in the party (`seeds=30&from=55100&stop=2&party=ba
 elite 2.41 / 5.9, boss 2.32 / 6.1), overheal 15%: on T8's floor (≥ 2.0 fires, 4.5-14 HP), guard rail far below (3.9 a
 regular fight). The build's sim (no healer: 2.73 / 6.6) read higher: with Ellaria topping him up, the quick pass prices
 the mend lower and he flips less. Worth watching on the final gate. 0 errors, 0 DD.warn, 0 stalls.
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: 0.89x on the v3.7 pages, 33.3% no-healer on P+Q (n 18), 19.1 damage taken a fight with 0.20 downs. His Transform
+mend is already strong (6.9 HP a fight), so the gap is damage taken, not healing.
+### What changed
+- **The werewolf hide**: in werewolf form every skill hit on him deals `HIDE` (1) less: the Werewolf status's
+  `takenFlat` (`js/data/heroes/basanos.js` 386: `d.cause === 'skill' ? -1 : 0`), the engine's per-hit rule, which
+  DD.AI.estimate reads (previews, threat shading, AutoPlay's danger model). Attacks of opportunity and wind-ups are skill
+  hits; Burn, Bleed, falls and terrain are not. Texts: the Werewolf status (381), Transform's desc (436: "Werewolf: +2
+  move, 1 less damage from skill hits; basic attack Claw ..."), Hair Trigger (722: "... (+2 move, 1 less damage from
+  every skill hit, Claw basic attack, wolf skills)"), the file header. Hair Trigger turns the hide into his comeback:
+  below half HP he is the wolf, and the wolf takes less.
+- **Max HP 30** (was 28; +4 a level unchanged): 769.
+- Transform's mend is deliberately unchanged (pinned in tests/docs_tests.js 372-376 and v2-digest §2).
+### Expected (plan)
+About half his turns are in wolf form: about -2 damage a fight; HP ~+1.5: about +3.5 a fight.
+### Tests
+`tests/content/hero_basanos.js` 1529 "v3.7 lift" (`HIDE`, stats, 46 max HP at level 5; the status, Transform I-III and
+Hair Trigger texts; a 6-damage skill hit on the man and on the wolf, with DD.AI.estimate predicting each; a burn tick not
+reduced; an attack of opportunity 1 less; the AI expects 1 less against the wolf; Hair Trigger's wolf takes 1 less from
+the next hit). Old pins moved: the stats text (129), Transform's word caps with the hide clause (147, 281), its desc word
+for word (1442), the 28-HP Hair Trigger pins (318, 356-364, 1482) and the Wolfsbane-Lined Coat's (406, 425-428).
+### Deviations
+- Transform's live desc may now run past the old word cap (the hide clause adds six words); the caps in the definition
+  suite (147) and the levels suite (281) were raised with it, as the Nov 18 crowd clause did.
+### Requests
+- Lead / lift integrator: docs/notes/v2-digest.md §2 (HP line 347 "28 HP", the table row at 39, Transform's and Hair
+  Trigger's lines without the hide) is stale: regenerate with `kits=1` (not in this grant). Transform's mend line (the
+  docs-test pin) does not change.

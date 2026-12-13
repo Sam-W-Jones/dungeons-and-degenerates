@@ -358,3 +358,61 @@ Confirmed playtest findings that live in act1.js (fix:content):
   keg desc's "(6 HP)" is terrain.js and the objective's object name is combat/encounter (fix:engine). Both fixed there
   (rules.md: the keg desc states no HP number; "Protect The Last Keg…" uses the placed object's label).
 - **text-tone-8 (polish)**: no act 1 change (the Rat's cheese line and the Bugbear's "I quit" stay as the originals).
+
+## v3.7 "Fair Fights" (Dec 7) — B1 `v37:enemies-12` (plan §2.0, §2.1, W2)
+
+### Changes (js/data/enemies/act1.js)
+- Rock Toss :375: r4 (was 5), line of sight (was lobbed), fromStand. The Goblin Grunt's passive :386 says "from where
+  he stands (never after a walk)".
+- Slingshot :407: a 5-tile line (was 6).
+- Strongly Worded Memo :490 and Bad Review :768: r5 (were 6).
+- Bar Stool Toss :1024: line of sight, fromStand. In bugbearPlan :1085 the stool is offered only from his own tile
+  (`p.here`) at a foe he can see, and is re-checked after a walk that was cut short.
+- Spit Out Previous Adventurer :1171: line of sight, fromStand. cubePlan :1199 reaches it through actSkill :120 (the
+  guard refuses it after a walk).
+- The descs say the range, "in line of sight" and "Only from where he/it stands: he/it can't move and use it in the
+  same turn". The bugbear's and the cube's passives say it too.
+- Act 1 now reaches at most 5 tiles.
+- The guard itself is in `js/engine/ai.js:117-145`; see enemies-act2.md "v3.7".
+- Tests (`tests/content/enemies_act1.js`):
+  - The Rock Toss check: a pillar now blocks it (0); in the open it hits a hero 4 tiles off (4).
+  - The bugbear's stool now comes from 5 tiles in sight without a walk. A second case: 8 tiles off, he walks up and
+    throws no stool.
+  - New suite `enemies_act1: v3.7 move or shoot` :1191:
+    - the goblin grunt (default turn), the bugbear (bugbearPlan) and the cube (cubePlan / actSkill) each, after a
+      pre-walk, do not fire their fromStand skill; the control from the same tile does;
+    - the goblin's own default turn walks up and throws no rock;
+    - reachOf shades the rock 4 tiles from his own tile.
+
+### Deviations
+- None beyond the ones in enemies-act2.md "v3.7" (the guard's hooks).
+- The act-1 wind-up list is unchanged (`WINDUPS = { a1_mimic_slam: 1 }`).
+
+### Requests
+- R1 (`v37:integrate`): see enemies-act2.md "v3.7".
+
+### Numbers
+- Not measured this pass: the one page was start=2 (act 2; see enemies-act2.md).
+- The m1 act-1 numbers before v3.7:
+  - damage from 4+ tiles: 28%;
+  - HP lost before the first hero hit: 1.6%;
+  - HP lost in rounds 1-2: 11.9%;
+  - a melee hero's own HP before his or her first hit: 7.2%.
+- The act-1 changes only shorten reach and remove walk-then-shoot, so these should not rise.
+- The act-1 autoplay sims in the suite still pass (normal and elite, fixture party L1-2).
+
+### Review (`v37:enemies-12:review`, Dec 7)
+- Confirmed by running the code:
+  - Act 1's walk-then-throw is gone in all three planners (the default turn, bugbearPlan, cubePlan / actSkill).
+  - The act-1 AutoPlay sims at 4 seeds a level: 66 fights, all won, no stuck unit.
+- Added `enemies_act1: v3.7 numbers`. It pins:
+  - Rock Toss, Bar Stool Toss, Spit, Bad Review and Strongly Worded Memo three ways: the data, what targeting allows
+    (the range is a target, one tile further is not, a pillar blocks it), and the desc wording.
+  - The Slingshot: a hero 5 tiles down the line is hit, one 6 tiles down is not.
+  - DESIGN §8's "act 1 reaches at most 5 tiles" over every act-1 enemy skill.
+
+### v3.7 integrate (`v37:integrate`, Dec 9; the full list: `docs/notes/v37-digest.md`)
+- `act1.js` `landOpts(ctx, opts)` (before `strike`): a wind-up that lands (`ctx.intent.windup`) passes `noHighGround`,
+  so the Mimic's Lid Slam deals the number its marked tiles show from high ground too (was +25%: 7 shown, 9 dealt at
+  level 1 when the Mimic stood higher; ARCHITECTURE §5.6 "Wind-up numbers"). At-once attacks keep the bonus.
+  Pinned by the registry sweep `engine: v3.7 integrate — every enemy wind-up lands its shown number from high ground too`.

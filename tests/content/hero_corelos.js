@@ -112,7 +112,7 @@
         t.ok(d && !/undefined|NaN|null/.test(d), id + ' L' + lv + ' desc without a user: ' + d);
         t.ok(!v1.test(d), id + ' L' + lv + ': no v1 wording (telegraphs / intents / Guard / planning): ' + d);
         // Nov 18 (conditional healing): Glyph's one rider is the class-action sentence; the rune sentence stays ≤ 26
-        const main = id === 'cor_glyph' ? d.replace(/ A burst that hits \d+ or more foes is a class action: you heal \d+ HP \(once per round\)\.$/, '') : d;
+        const main = id === 'cor_glyph' ? d.replace(/ A burst that hits a boss or \d+ or more foes is a class action: you heal \d+ HP \(once per round\)\.$/, '') : d;
         if (id === 'cor_glyph') t.ok(main !== d, id + ' L' + lv + ': the rune sentence plus the one class-action rider: ' + d);
         t.ok(words(main) <= 26, id + ' L' + lv + ': the desc reads in one breath (' + words(main) + ' words): ' + main);
       }
@@ -292,9 +292,9 @@
     DD.Combat.endTurn();
     t.ok(r.g.x === 4 && r.g.y === 1, 'round 2: still Rooted on its turn, it stays on the rune tile (' + r.g.x + ',' + r.g.y + ')');
     t.ok(!st(r.g, 'root'), 'round 2: the root ends with that turn (its next turn)');
-    t.eq(r.f.me.hp, 24, 'nothing reached Corelos yet');
+    t.eq(r.f.me.hp, 26, 'nothing reached Corelos yet');
     DD.Combat.endTurn();
-    t.ok(r.g.x === 2 && r.f.me.hp === 24 - 4, 'round 3: free again, it walks up and stabs (' + r.g.x + ',' + r.g.y + ', Corelos ' + r.f.me.hp + ')');
+    t.ok(r.g.x === 2 && r.f.me.hp === 26 - 4, 'round 3: free again, it walks up and stabs (' + r.g.x + ',' + r.g.y + ', Corelos ' + r.f.me.hp + ')');
     r = corr(1, true);
     t.eq(r.g.hp, 14, 'flyers float over runes');
     t.ok(hasRune(4, 1), 'the rune is still armed after a flyer passed');
@@ -307,7 +307,7 @@
     t.ok(units('test_grunt').length === 0, 'the rune killed the 4-HP grunt on its own turn');
     t.eq(A().statOf(fk.me).kills, 1, 'kill credited to Corelos');
     t.eq(S().hype - h0, hype('kill'), '+' + hype('kill') + ' Hype for the kill');
-    t.eq(fk.me.hp, 24 - 2, 'the kill paid off 4 of the 6 Debt before it came due (paid 2 HP at his turn start)');
+    t.eq(fk.me.hp, 26 - 2, 'the kill paid off 4 of the 6 Debt before it came due (paid 2 HP at his turn start)');
     // pushed onto a rune (Restraining Order); allies walk over runes freely on their own turn
     const fp = fight({ cx: 3, cy: 4, skills: [{ id: 'cor_restraining', level: 1 }], allies: [{ id: 'test_mage', x: 1, y: 1 }],
       enemies: [{ id: 'test_grunt', x: 4, y: 4 }] });
@@ -330,7 +330,7 @@
       const gb = units('test_grunt')[0];
       t.eq(!!st(gb, 'root'), root, (root ? 'binding' : 'plain') + ' rune: Rooted ' + root);
       DD.Combat.endTurn();
-      t.ok(root ? gb.x === 6 && gb.y === 4 && fb.me.hp === 24 : DD.Grid.dist(gb, fb.me) === 1 && fb.me.hp === 20,
+      t.ok(root ? gb.x === 6 && gb.y === 4 && fb.me.hp === 26 : DD.Grid.dist(gb, fb.me) === 1 && fb.me.hp === 22,
         (root ? 'binding rune: it stays put on its turn, Corelos untouched' : 'plain rune: it walks back and stabs Corelos') + ' (at ' + gb.x + ',' + gb.y + ', Corelos ' + fb.me.hp + ')');
     });
     // pulled across two runes (You've Been Served)
@@ -392,9 +392,9 @@
       t.eq(f.me.ap, 3 + Lv.gain, 'L' + lv + ': +' + Lv.gain + ' AP now (free to use)');
       t.eq(debt(f.me), Lv.debt, 'L' + lv + ': ' + Lv.debt + ' Debt');
       t.eq(f.slot.cd, 2, 'L' + lv + ': cooldown 2');
-      t.eq(f.me.hp, 24, 'L' + lv + ': nothing paid yet');
+      t.eq(f.me.hp, 26, 'L' + lv + ': nothing paid yet');
       DD.Combat.endTurn();
-      t.eq(f.me.hp, 24 - Lv.debt, 'L' + lv + ': Debt paid in HP at the start of his next turn');
+      t.eq(f.me.hp, 26 - Lv.debt, 'L' + lv + ': Debt paid in HP at the start of his next turn');
       t.ok(!st(f.me, 'cor_debt'), 'L' + lv + ': Debt cleared once paid');
       t.ok(DD.Combat.canUse(f.me, f.slot) !== true, 'L' + lv + ': on cooldown in round 2');
       DD.Combat.endTurn();
@@ -406,9 +406,9 @@
     const ft = fight({ skills: [{ id: 'cor_bargain', level: 1 }], allies: [{ id: 'test_mage', x: 1, y: 6 }], enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
     use(t, ft.me, ft.slot, ft.me.x, ft.me.y, 'bargain then pass');
     DD.Combat.endTurn();
-    t.ok(DD.Combat.current() === units('test_mage')[0] && ft.me.hp === 24 && debt(ft.me) === 6, 'the mage\'s turn: Corelos still owes 6, nothing paid');
+    t.ok(DD.Combat.current() === units('test_mage')[0] && ft.me.hp === 26 && debt(ft.me) === 6, 'the mage\'s turn: Corelos still owes 6, nothing paid');
     DD.Combat.endTurn();
-    t.ok(DD.Combat.current() === ft.me && ft.me.hp === 18, 'his own next turn: 6 HP paid');
+    t.ok(DD.Combat.current() === ft.me && ft.me.hp === 26 - 6, 'his own next turn: 6 HP paid');
     // never below 1 HP; Debt stacks; Block does not help
     const f = fight({ hp: 4, enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
     DD.Corelos.addDebt(f.me, 6, f.me);
@@ -546,10 +546,10 @@
       t.eq(f.me.ap, 3 - Lv.cost, 'L' + lv + ': ' + Lv.cost + ' AP');
       t.eq(f.slot.cd, Lv.cd, 'L' + lv + ': cooldown ' + Lv.cd);
       DD.Combat.endTurn();
-      t.eq(f.me.hp, 24, 'L' + lv + ': its turn passed: the adjacent grunt did not stab');
+      t.eq(f.me.hp, 26, 'L' + lv + ': its turn passed: the adjacent grunt did not stab');
       t.ok(!st(g, 'stun'), 'L' + lv + ': the stun is gone after that turn');
       DD.Combat.endTurn();
-      t.eq(f.me.hp, 20, 'L' + lv + ': the turn after, it stabs again (exactly one lost turn)');
+      t.eq(f.me.hp, 26 - 4, 'L' + lv + ': the turn after, it stabs again (exactly one lost turn)');
     });
     // diplomatic immunity: stun-immune foes are not targets
     const fi = fight({ cx: 4, cy: 4, skills: [{ id: 'cor_cease', level: 1 }], enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 4, y: 6 }] });
@@ -566,7 +566,7 @@
     try { use(t, fb.me, fb.slot, 7, 4, 'cease the boss'); } finally { off(); }
     t.ok(b.intents.length === 0 && cancelled === 1, 'the wind-up is interrupted (windup:cancel)');
     DD.Combat.endTurn();
-    t.eq(fb.me.hp, 24, 'no meteor, no slam: the boss lost its turn');
+    t.eq(fb.me.hp, 26, 'no meteor, no slam: the boss lost its turn');
     // AutoPlay sends the letter to the brute that acts before the wounded cleric it is standing next to
     DD.Combat.sandbox({ w: 9, h: 9, seed: 3, heroes: [{ id: 'corelos', x: 1, y: 4, level: 3, skills: [{ id: 'cor_glyph', level: 1 }, { id: 'cor_cease', level: 1 }] },
       { id: 'test_cleric', x: 5, y: 4, level: 1, hp: 10 }], enemies: [{ id: 'test_brute', x: 6, y: 4 }], order: ['corelos', 'test_brute', 'test_cleric'] });
@@ -591,15 +591,15 @@
       t.eq(f.slot.cd, 3, 'L' + lv + ': cooldown 3');
       DD.Combat.endTurn();
       t.eq(g[1].hp, 42 - 4, 'L' + lv + ': on its turn the charmed grunt stabs its friend');
-      t.eq(f.me.hp, 24 - Lv.debt, 'L' + lv + ': Corelos only pays his Debt at his turn start (no stab)');
+      t.eq(f.me.hp, 26 - Lv.debt, 'L' + lv + ': Corelos only pays his Debt at his turn start (no stab)');
       DD.Combat.endTurn();
       if (Lv.turns > 1) {
         t.eq(g[1].hp, 42 - 8, 'L3 round 2: still charmed, it stabs its friend again');
-        t.eq(f.me.hp, 24 - Lv.debt, 'L3 round 2: Corelos is still not hit');
+        t.eq(f.me.hp, 26 - Lv.debt, 'L3 round 2: Corelos is still not hit');
         t.ok(!st(g[0], 'charmed'), 'L3: the contract ends after its 2 turns');
       } else {
         t.ok(!st(g[0], 'charmed'), 'L' + lv + ': the contract ended with its one turn');
-        t.eq(f.me.hp, 24 - Lv.debt - 4, 'L' + lv + ' round 2: back on its side, it stabs Corelos');
+        t.eq(f.me.hp, 26 - Lv.debt - 4, 'L' + lv + ' round 2: back on its side, it stabs Corelos');
       }
     });
     // no signing bosses, charm-immune foes or foes already under contract
@@ -642,7 +642,7 @@
     previewMatches(t, f.me, f.slot, 4, 4, 'contract self');
     t.eq(f.me.block, 8, 'self: 8 Block');
     DD.Combat.endTurn();
-    t.eq(f.me.hp, 24 - 4, 'self: the stab hit the Block; he paid only the 4 Debt');
+    t.eq(f.me.hp, 26 - 4, 'self: the stab hit the Block; he paid only the 4 Debt');
     t.eq(f.me.block, 0, 'self: Block gone at his turn start');
     t.ok(!DD.Targeting.isValidTarget(f.me, f.slot, 5, 4), 'foes are not targets');
   });
@@ -687,7 +687,7 @@
     use(t, imp, slotOf(imp, 'cor_imp_objection'), 5, 2, 'objection');
     const hp = imp.hp;
     DD.Combat.endTurn();
-    t.ok(f.me.hp === 24 && imp.hp === hp - 4, 'the taunted archer shot the Lawyer (imp ' + imp.hp + '/' + hp + ', Corelos ' + f.me.hp + ')');
+    t.ok(f.me.hp === 26 && imp.hp === hp - 4, 'the taunted archer shot the Lawyer (imp ' + imp.hp + '/' + hp + ', Corelos ' + f.me.hp + ')');
     t.ok(!st(units('test_archer')[0], 'taunt'), 'the taunt lasted exactly its one turn');
     t.eq(imp.ap, 2, 'the Lawyer gets its AP back at Corelos\' turn start');
     // combo: Soul Contract co-signs the Lawyer, so the arrow it drew with Objection! only scratches the Block
@@ -700,7 +700,7 @@
     use(t, fc.me, slotOf(fc.me, 'cor_soul_contract'), ic.x, ic.y, 'co-sign the Lawyer');
     t.eq(ic.block, 8, 'the Lawyer holds 8 Block');
     DD.Combat.endTurn();
-    t.ok(ic.hp === ic.maxHp && fc.me.hp === 24 - 4, 'the taunted archer shot the co-signed Lawyer: Block only; Corelos paid just his 4 Debt (imp ' +
+    t.ok(ic.hp === ic.maxHp && fc.me.hp === 26 - 4, 'the taunted archer shot the co-signed Lawyer: Block only; Corelos paid just his 4 Debt (imp ' +
       ic.hp + '/' + ic.maxHp + ', Corelos ' + fc.me.hp + ')');
     // combo: a taunt drags the foe across his runes on its own turn (the same goes for every ally's taunt)
     const fd = fight({ cx: 1, cy: 4, ai: true, skills: [{ id: 'cor_lawyer', level: 1 }], enemies: [{ id: 'test_grunt', x: 6, y: 4 }] });
@@ -711,7 +711,7 @@
     use(t, id2, slotOf(id2, 'cor_imp_objection'), 6, 4, 'objection across the rune');
     DD.Combat.endTurn();
     const gd = units('test_grunt')[0];
-    t.ok(gd.hp === 14 - 5 && !hasRune(4, 4) && fd.me.hp === 24 && id2.hp === id2.maxHp - 4,
+    t.ok(gd.hp === 14 - 5 && !hasRune(4, 4) && fd.me.hp === 26 && id2.hp === id2.maxHp - 4,
       'the taunted grunt marched over the rune and stabbed the Lawyer, not Corelos (grunt ' + gd.hp + ' HP at ' + gd.x + ',' + gd.y + ', imp ' + id2.hp + ')');
   });
 
@@ -762,10 +762,10 @@
     t.eq(f.me.ap, 1, '2 AP');
     t.ok(S().hype < 100, 'Hype spent (' + S().hype + ')');
     DD.Combat.endTurn();
-    t.eq(f.me.hp, 24, 'nobody hit Corelos: grunt, archer and brute all lost their turn');
+    t.eq(f.me.hp, 26, 'nobody hit Corelos: grunt, archer and brute all lost their turn');
     t.ok([g, a, br].every(function (u) { return !st(u, 'stun'); }), 'the stuns are gone after those turns');
     DD.Combat.endTurn();
-    t.ok(f.me.hp < 24, 'the turn after, they are back at it (Corelos ' + f.me.hp + ')');
+    t.ok(f.me.hp < 26, 'the turn after, they are back at it (Corelos ' + f.me.hp + ')');
     // a boss wind-up is interrupted by the fine print
     const fb = fight({ cx: 4, cy: 4, enemies: [{ id: 'test_boss', x: 7, y: 4 }, { id: 'test_minion', x: 1, y: 1 }] });
     const b = units('test_boss')[0];
@@ -808,17 +808,17 @@
     // Notarized Soul: once per combat, a lethal hit leaves him at half HP + 10 Debt, which really comes due
     f = fight({ items: ['cor_notarized'], enemies: [{ id: 'test_grunt', x: 2, y: 4 }] });
     t.ok(/stays up at half his max HP and takes 10 Debt/.test(DD.getItem('cor_notarized').desc), 'desc: ' + DD.getItem('cor_notarized').desc);
-    t.eq(f.me.maxHp, 30, 'Notarized Soul: +6 max HP');
+    t.eq(f.me.maxHp, 32, 'Notarized Soul: +6 max HP (26 + 6 since the v3.7 lift)');
     const g = units('test_grunt')[0];
     A().damage(g, f.me, 40);
-    t.ok(!f.me.downed && f.me.hp === 15, 'first lethal hit: stays up with half his HP (' + f.me.hp + ')');
+    t.ok(!f.me.downed && f.me.hp === 16, 'first lethal hit: stays up with half his HP (' + f.me.hp + ')');
     t.eq(debt(f.me), 10, '+10 Debt');
     A().damage(g, f.me, 40);
     t.ok(f.me.downed, 'second lethal hit: down (once per combat)');
     f = fight({ items: ['cor_notarized'], cx: 4, cy: 4, enemies: [{ id: 'test_grunt', x: 5, y: 4 }] });
     A().damage(units('test_grunt')[0], f.me, 40);
     DD.Combat.endTurn();
-    t.eq(f.me.hp, 15 - 10, 'the 10 Debt is collected at his next turn start (15 → 5)');
+    t.eq(f.me.hp, 16 - 10, 'the 10 Debt is collected at his next turn start (16 → 6)');
     t.ok(!!DD.getItem('cor_notarized').hooks.preventDeath, 'the save is a preventDeath hook (mid-fight, not a starting shield)');
   });
 
@@ -866,7 +866,7 @@
     try { DD.Combat.endTurn(); } finally { offP(); }
     t.eq(passed, 1, 'stunned: his round-2 turn starts with 0 AP');
     t.ok(S().round === 3 && DD.Combat.current() === fs.me && !st(fs.me, 'stun'), 'stunned: that turn passed by itself; round 3 is his again');
-    t.eq(fs.me.hp, 21, 'stunned: the Debt was still collected at the start of the lost turn');
+    t.eq(fs.me.hp, 26 - 3, 'stunned: the Debt was still collected at the start of the lost turn');
     // downed: statuses (Debt) are cleared, nothing is collected later
     const fd = fight({ allies: [{ id: 'test_mage', x: 1, y: 6 }], enemies: [{ id: 'test_grunt', x: 2, y: 4 }] });
     DD.Corelos.addDebt(fd.me, 5, fd.me);
@@ -895,14 +895,14 @@
     let f = fight({ cx: 4, cy: 4, enemies: [{ id: 'test_grunt', x: 5, y: 4 }] });
     t.eq(A().opportunitySlot(f.me), null, 'Rune Bolt is ranged: no attack of opportunity of his own');
     t.eq((DD.Combat.provokes(f.me, 2, 4) || []).length, 1, 'walking off the grunt provokes it');
-    t.ok(DD.Combat.move(f.me, 2, 4) && f.me.hp === 24 - 4, 'the grunt stabs him on the way out (' + f.me.hp + ')');
+    t.ok(DD.Combat.move(f.me, 2, 4) && f.me.hp === 26 - 4, 'the grunt stabs him on the way out (' + f.me.hp + ')');
     // his three ways out: shove it away, stun it or sign it, then walk off for free
     [['cor_restraining', 4, 4, 'Restraining Order shoved it away'], ['cor_cease', 5, 4, 'Cease & Desist stunned it'],
       ['cor_sign_here', 5, 4, 'Sign Here charmed it']].forEach(function (c) {
       f = fight({ cx: 4, cy: 4, ap: 5, skills: [{ id: c[0], level: 1 }], enemies: [{ id: 'test_grunt', x: 5, y: 4 }] });
       use(t, f.me, f.slot, c[1], c[2], c[0]);
       t.eq((DD.Combat.provokes(f.me, 2, 4) || []).length, 0, c[3] + ': walking off provokes nothing');
-      t.ok(DD.Combat.move(f.me, 2, 4) && f.me.hp === 24, c[3] + ': he walks off untouched (' + f.me.hp + ')');
+      t.ok(DD.Combat.move(f.me, 2, 4) && f.me.hp === 26, c[3] + ': he walks off untouched (' + f.me.hp + ')');
     });
     // the Lawyer's Billable Poke is a melee basic: a foe walking off it gets poked (the imp holds the line)
     f = fight({ cx: 1, cy: 4, skills: [{ id: 'cor_lawyer', level: 2 }], enemies: [{ id: 'test_grunt', x: 4, y: 4 }] });
@@ -927,11 +927,11 @@
         DD.Combat.endRound();
       } finally { offS(); offK(); }
       if (knight) {
-        t.ok(gs.x === 3 && gs.y === 4 && fs.me.hp === 24 && kBefore !== null && k.hp + k.block < kBefore,
+        t.ok(gs.x === 3 && gs.y === 4 && fs.me.hp === 26 && kBefore !== null && k.hp + k.block < kBefore,
           'engaged with the knight, the grunt stays and hits HIM, not Corelos (grunt ' + gs.x + ',' + gs.y + ', Corelos ' + fs.me.hp +
           ', knight HP + Block ' + kBefore + ' → ' + (k.hp + k.block) + ')');
       } else {
-        t.ok(DD.Grid.dist(gs, fs.me) === 1 && fs.me.hp === 24 - 4, 'control, no knight: the grunt walks up and stabs Corelos (' + fs.me.hp + ')');
+        t.ok(DD.Grid.dist(gs, fs.me) === 1 && fs.me.hp === 26 - 4, 'control, no knight: the grunt walks up and stabs Corelos (' + fs.me.hp + ')');
       }
     });
     // a binding rune still ends a walk that already provoked the knight
@@ -1083,9 +1083,9 @@
     const C = DD.Corelos, def = DD.getSkill('cor_glyph');
     t.ok(JSON.stringify(C.SETTLE) === '[3,4,4]' && C.CLASS_SIZE === 2, 'DD.Corelos.SETTLE = 3/4/4, CLASS_SIZE = 2');
     const texts = [
-      'Inscribe a rune (max 3): when a foe steps on it, foes on and next to it take 5 damage. A burst that hits 2 or more foes is a class action: you heal 3 HP (once per round).',
-      'Inscribe a rune (max 3): when a foe steps on it, foes on and next to it take 6 damage. A burst that hits 2 or more foes is a class action: you heal 4 HP (once per round).',
-      'Inscribe a rune (max 3): when a foe steps on it, that foe is Rooted and foes on and next to it take 6 damage. A burst that hits 2 or more foes is a class action: you heal 4 HP (once per round).',
+      'Inscribe a rune (max 3): when a foe steps on it, foes on and next to it take 5 damage. A burst that hits a boss or 2 or more foes is a class action: you heal 3 HP (once per round).',
+      'Inscribe a rune (max 3): when a foe steps on it, foes on and next to it take 6 damage. A burst that hits a boss or 2 or more foes is a class action: you heal 4 HP (once per round).',
+      'Inscribe a rune (max 3): when a foe steps on it, that foe is Rooted and foes on and next to it take 6 damage. A burst that hits a boss or 2 or more foes is a class action: you heal 4 HP (once per round).',
     ];
     [1, 2, 3].forEach(function (lv) {
       const Lv = L('cor_glyph', lv);
@@ -1093,7 +1093,7 @@
       t.eq(desc('cor_glyph', lv), texts[lv - 1], 'L' + lv + ': the desc, word for word');
     });
     const q = fight({ skills: [{ id: 'cor_glyph', level: 1 }], items: ['cor_quill'] });
-    t.ok(desc('cor_glyph', 1, q.me).indexOf('take 7 damage. A burst that hits 2 or more foes is a class action: you heal 3 HP') >= 0, 'with the Quill: 7 damage, the heal unchanged');
+    t.ok(desc('cor_glyph', 1, q.me).indexOf('take 7 damage. A burst that hits a boss or 2 or more foes is a class action: you heal 3 HP') >= 0, 'with the Quill: 7 damage, the heal unchanged');
     t.ok(def.tags.indexOf('heal') < 0 && def.target.type === 'tile', 'Glyph: a tile target, no heal tag (never an aimed revive)');
     t.eq((DD.getHero('corelos').barks.settle || []).join(' | '), ['Class action! I\'m the class.', 'Settled out of court. Mostly out of you.', 'Pleasure doing business.'].join(' | '),
       'barks.settle: the plan\'s three lines');
@@ -1198,5 +1198,62 @@
     const full = C.runeValue(DD.Targeting.buildCtx(fv2.me, fv2.slot, { x: 6, y: 4 }));
     fv2.me.data.cor = { settled: S().round };
     t.eq(C.runeValue(DD.Targeting.buildCtx(fv2.me, fv2.slot, { x: 6, y: 4 })), full, 'at full HP: no class-action term');
+  });
+
+  // ---- v3.7 lift (THE HEALERS, docs/notes/hero-corelos.md "v3.7 lift"): suing a boss is a class action; 26 max HP -----------
+  T.suite(P + 'v3.7 lift — a rune burst that hits a boss is a class action (3 / 4 / 4, once a round, lift:corelos); previews and runeValue see it; 26 max HP', function (t) {
+    const C = DD.Corelos, p0 = DD.problems.length;
+    t.ok(DD.getHero('corelos').stats.hp === 26 && DD.getHero('corelos').growth.hp === 4, 'stats: 26 HP (was 24), +4 a level');
+    t.eq(typeof C.classAction, 'function', 'DD.Corelos.classAction');
+    t.ok(C.classAction([{ unit: { tier: 'boss' }, dealt: 0 }]) && !C.classAction([{ unit: { tier: 'normal' }, dealt: 5 }]) && C.classAction([{ unit: {}, dealt: 1 }, { unit: {}, dealt: 1 }]),
+      'classAction: one boss, or 2+ foes; one plain foe is no class');
+    // a burst on a lone boss heals him the Glyph level's settle, labelled, once a round
+    [1, 2, 3].forEach(function (lv) {
+      const f = fight({ cx: 2, cy: 4, skills: [{ id: 'cor_glyph', level: lv }], ap: 10, enemies: [{ id: 'test_boss', x: 5, y: 4 }] });
+      f.me.hp = 10;
+      t.ok(use(t, f.me, f.slot, 4, 4, 'glyph L' + lv) !== false && hasRune(4, 4), 'L' + lv + ': a rune next to the boss');
+      const b = units('test_boss')[0], b0 = b.hp;
+      const calls = healCalls(function () { C.burst(4, 4, {}); });
+      const l = lifts(calls);
+      t.ok(b.hp < b0 && l.length === 1 && l[0].src === f.me && l[0].target === f.me && l[0].n === C.SETTLE[lv - 1] && f.me.hp === 10 + C.SETTLE[lv - 1],
+        'L' + lv + ': the boss alone in the burst: Corelos heals ' + C.SETTLE[lv - 1] + ' (' + f.me.hp + ')');
+      t.ok(!C.canSettle(f.me), 'L' + lv + ': the round\'s settlement is spent');
+    });
+    // a second boss burst the same round: nothing; a lone grunt: never
+    let f = fight({ cx: 2, cy: 4, enemies: [{ id: 'test_boss', x: 5, y: 4 }, { id: 'test_grunt', x: 7, y: 7, hpMult: 3 }] });
+    f.me.hp = 10;
+    C.placeRune(f.me, 4, 4, { dmg: 5, settle: 3 });
+    C.placeRune(f.me, 6, 4, { dmg: 5, settle: 3 });
+    C.burst(4, 4, {});
+    const calls = healCalls(function () { C.burst(6, 4, {}); });
+    t.ok(lifts(calls).length === 0 && f.me.hp === 13, 'a second boss burst the same round: no second heal');
+    f = fight({ cx: 2, cy: 4, enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    f.me.hp = 10;
+    C.placeRune(f.me, 4, 4, { dmg: 5, settle: 3 });
+    t.ok(lifts(healCalls(function () { C.burst(4, 4, {}); })).length === 0 && f.me.hp === 10, 'one plain grunt: still no class action');
+    // a Rune Bolt at the boss next to his rune: the preview shows the +3, and it happens
+    f = fight({ cx: 2, cy: 4, enemies: [{ id: 'test_boss', x: 5, y: 4 }] });
+    f.me.hp = 10;
+    C.placeRune(f.me, 5, 5, { dmg: 5, settle: 3 });
+    const pv = DD.Combat.preview(f.me, f.me.basic, 5, 4);
+    t.eq(pv && pv.perUnit[f.me.id] && pv.perUnit[f.me.id].heal, 3, 'Rune Bolt on the boss beside a rune: the preview shows +3 on Corelos');
+    previewMatches(t, f.me, f.me.basic, 5, 4, 'class-action bolt on a boss');
+    t.eq(f.me.hp, 13, 'and he heals 3');
+    // AutoPlay: runeValue's class-action term for a boss within 2 of the rune tile (as for 2+ foes); none farther off
+    const fv = fight({ cx: 1, cy: 4, skills: [{ id: 'cor_glyph', level: 2 }], enemies: [{ id: 'test_boss', x: 6, y: 3 }] });
+    fv.me.hp = 8;
+    const ctx = function (x, y) { return DD.Targeting.buildCtx(fv.me, fv.slot, { x: x, y: y }); };
+    const want = 0.4 * DD.AutoPlay.healWorth(fv.me, 4);
+    const v1 = C.runeValue(ctx(6, 4));
+    fv.me.data.cor = { settled: S().round };
+    const v0 = C.runeValue(ctx(6, 4));
+    t.ok(want > 0 && Math.abs(v1 - v0 - want) < 1e-9, 'runeValue, a boss within 2, unspent: + 0.4 × healWorth(Corelos, 4) = ' + want.toFixed(2) + ' (' + (v1 - v0).toFixed(2) + ')');
+    fv.me.data.cor = {};
+    const far = C.runeValue(ctx(3, 4));
+    fv.me.data.cor = { settled: S().round };
+    t.eq(C.runeValue(ctx(3, 4)), far, 'a boss 4 tiles from the rune tile: no class-action term');
+    fv.me.data.cor = {};
+    const errs = DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); });
+    t.eq(errs.length, 0, 'no swallowed errors' + (errs.length ? ' — ' + errs[0].slice(0, 160) : ''));
   });
 })();

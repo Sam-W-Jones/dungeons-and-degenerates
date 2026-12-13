@@ -1487,16 +1487,16 @@
 
   T.suite('hero_zarathor: conditional heal (Nov 18)', function (t) {
     if (!ready(t)) return;
-    const Zr = DD.Zarathor, CARD = 'zar_loyalty_card', HEAL = 3, throwDef = DD.getSkill('zar_bling_throw');
+    const Zr = DD.Zarathor, CARD = 'zar_loyalty_card', HEAL = 4, throwDef = DD.getSkill('zar_bling_throw');
     const p0 = DD.problems.length;
-    t.ok(Zr.CARD === CARD && Zr.CARD_HEAL === HEAL, 'DD.Zarathor.CARD = zar_loyalty_card (the sim\'s WORN table reads it), CARD_HEAL = 3');
+    t.ok(Zr.CARD === CARD && Zr.CARD_HEAL === HEAL, 'DD.Zarathor.CARD = zar_loyalty_card (the sim\'s WORN table reads it), CARD_HEAL = 4 (v3.7 lift, was 3)');
     // the item, word for word; the shared item rules (desc ends with '.', ≤ 150; flavor ≤ 120); he/him
     const it = DD.getItem(CARD);
     if (!t.ok(!!it, 'Loyalty Card (Platinum Pending) registered')) return;
     t.ok(it.name === 'Loyalty Card (Platinum Pending)' && it.slot === 'trinket' && it.rarity === 'common' && it.icon === '🎫' && it.hero === ZAR,
       'a common trinket only Zarathor wears');
     t.eq(JSON.stringify(it.stats || {}) + JSON.stringify(it.hooks || {}), '{}{}', 'no stats, no hooks (the rule lives in payGold)');
-    t.eq(it.desc, 'Whenever Zarathor pays for one of his skills with gold, he heals 3 HP (once per turn).', 'desc, word for word');
+    t.eq(it.desc, 'Whenever Zarathor pays for one of his skills with gold, he heals 4 HP (once per turn).', 'desc, word for word (v3.7 lift: 4)');
     t.ok(it.desc.indexOf('heals ' + HEAL + ' HP') >= 0, 'desc built from CARD_HEAL');
     t.eq(it.flavor, 'Every purchase earns points. The points are feelings. Platinum status: pending.', 'flavor, word for word');
     t.ok(/\.$/.test(it.desc) && it.desc.length <= 150 && it.flavor.length <= 120, 'item text lengths (' + it.desc.length + ' / ' + it.flavor.length + ')');
@@ -1506,7 +1506,7 @@
     rb.forEach(function (l) { t.ok(!FEM.test(l) && l.length <= 70, 'his retail bark: ' + l); });
     t.ok(throwDef.tags.indexOf('heal') < 0 && throwDef.kind === 'attack', 'Throw Money At It is still an attack (no heal tag: never an aimed revive)');
 
-    // fires: Throw Money At It paid from the purse with the card on → +3, his own heal, labelled
+    // fires: Throw Money At It paid from the purse with the card on → +4, his own heal, labelled
     fight({ heroes: [Z(1, 4, [sk('zar_bling_throw', 1), sk('zar_gold_plating', 1)], { items: [CARD] })], enemies: [E(5, 4), E(8, 8)], gold: 40 });
     let z = zar();
     z.hp = z.maxHp - 10;
@@ -1516,7 +1516,7 @@
     t.eq(DD.Act.gold(), 35, '5 gold paid from the purse');
     t.eq(z.hp - hp0, HEAL, 'the card pays out: +' + HEAL);
     t.eq(healsBy(z) - heals0, HEAL, 'the heal\'s src is Zarathor (his heals stat grows by ' + HEAL + ')');
-    t.ok(payouts(c).length === 1 && payouts(c)[0].src === z && payouts(c)[0].target === z && payouts(c)[0].n === HEAL, 'one DD.Act.heal(Zarathor, Zarathor, 3, { via: \'lift:zarathor\' })');
+    t.ok(payouts(c).length === 1 && payouts(c)[0].src === z && payouts(c)[0].target === z && payouts(c)[0].n === HEAL, 'one DD.Act.heal(Zarathor, Zarathor, ' + HEAL + ', { via: \'lift:zarathor\' })');
     // once per turn: Gold Plating (another gold skill) the same turn pays, but no second payout
     hp0 = z.hp;
     c = healCalls(function () { t.ok(use(z, 'zar_gold_plating', 1, 4), 'gold-plates himself the same turn'); });
@@ -1554,7 +1554,7 @@
     c = healCalls(function () { throwDef.execute(DD.Targeting.buildCtx(z, slotOf(z, 'zar_bling_throw'), { x: 5, y: 4 })); });
     t.ok(z.downed && z.hp === 0 && payouts(c).length === 0, 'downed: no heal is called, he stays down');
 
-    // preview: the heal is inside the action (gold is sandboxed in previews), so the preview shows +3 and changes nothing
+    // preview: the heal is inside the action (gold is sandboxed in previews), so the preview shows +4 and changes nothing
     fight({ heroes: [Z(1, 4, [sk('zar_bling_throw', 1)], { items: [CARD] })], enemies: [E(5, 4), E(8, 8)], gold: 40 });
     z = zar();
     z.hp = z.maxHp - 10;
@@ -1598,13 +1598,13 @@
       t.ok(!B.healsWith(throwDef, L('zar_bling_throw', 1), { items: [] }), 'healsWith: without it, it does not');
     } else t.log('svammiel not loaded: healsWith checked through heals() only');
 
-    // AutoPlay quick pass: aiScore = healWorth(Zarathor, 3) with the card, unspent, the purse covering the cost; else 0
+    // AutoPlay quick pass: aiScore = healWorth(Zarathor, CARD_HEAL) with the card, unspent, the purse covering the cost; else 0
     fight({ heroes: [Z(1, 4, [sk('zar_bling_throw', 1)], { items: [CARD] })], enemies: [E(5, 4), E(8, 8)], gold: 40 });
     z = zar();
     z.hp = z.maxHp - 14;
     const qctx = function () { return DD.Targeting.buildCtx(z, slotOf(z, 'zar_bling_throw'), { x: 5, y: 4 }); };
     const w3 = DD.AutoPlay.healWorth(z, HEAL);
-    t.ok(w3 > 0 && throwDef.aiScore(qctx()) === w3, 'aiScore: card worn, unspent, 40 gold: healWorth(Zarathor, 3) = ' + w3);
+    t.ok(w3 > 0 && throwDef.aiScore(qctx()) === w3, 'aiScore: card worn, unspent, 40 gold: healWorth(Zarathor, ' + HEAL + ') = ' + w3);
     const ex = qctx();
     ex.autoplay = { preview: {} };
     t.eq(throwDef.aiScore(ex), 0, 'aiScore: 0 in the exact pass (its dry run sees the heal)');
@@ -1632,8 +1632,25 @@
     t.ok(on.total !== null && off.total !== null, 'the exact pass priced the throw both times (' + on.total + ' / ' + off.total + ')');
     if (on.total !== null && off.total !== null) {
       const d = on.total - off.total;
-      t.ok(d >= on.w - 0.15 && d <= on.w + 3, 'the throw\'s exact total includes the card\'s heal (+' + d.toFixed(1) + ', healWorth ' + on.w + ')');
+      // (v3.7 lift: the card heals 4, and the extra HP also lowers his danger terms a little more: up to +4 over healWorth)
+      t.ok(d >= on.w - 0.15 && d <= on.w + 4, 'the throw\'s exact total includes the card\'s heal (+' + d.toFixed(1) + ', healWorth ' + on.w + ')');
     }
     t.eq(DD.problems.slice(p0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+})();
+
+// ---- v3.7 lift (Fair Fights, "the healers": the strongest get little; his is item-only) -------------------------------
+(function () {
+  'use strict';
+  const T = window.DD_TEST, DD = window.DD;
+  if (!T || !DD || !DD.getHero('zarathor')) return;
+  T.suite('hero_zarathor: v3.7 lift — the Loyalty Card heals 4 (was 3), once per turn; nothing else of his changes', function (t) {
+    const Zr = DD.Zarathor, h = DD.getHero('zarathor');
+    t.eq(Zr.CARD_HEAL, 4, 'CARD_HEAL 4 (v3.6: 3)');
+    t.eq(DD.getItem(Zr.CARD).desc, 'Whenever Zarathor pays for one of his skills with gold, he heals 4 HP (once per turn).', 'the card says 4');
+    t.ok(/ Loyalty Card: paying in gold heals him 4 HP \(once per turn\)\.$/.test(DD.skillDesc(DD.getSkill('zar_bling_throw'), 1, { items: [Zr.CARD] })),
+      'Throw Money At It, worn: the clause says 4');
+    t.eq(JSON.stringify(h.stats) + JSON.stringify(h.growth), JSON.stringify({ hp: 24, ap: 3, mov: 4, armor: 0, init: 1 }) + JSON.stringify({ hp: 4 }),
+      'his stats as in v3.6 (no lift beyond the card)');
   });
 })();

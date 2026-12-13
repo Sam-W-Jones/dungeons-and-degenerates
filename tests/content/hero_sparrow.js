@@ -1,8 +1,8 @@
 /* Dungeons and Degenerates — tests/content/hero_sparrow.js
  * Suites "hero_sparrow: …" for js/data/heroes/sparrow.js (v2: initiative turns, no telegraphs, no Guard, simple kit):
  * registry data, numbers and barks; the simplicity rules (one verb + at most one rider per skill, measured by what
- * each execute really does; short descs; honest levels); the Blood Price passive (an adjacent Bleeding foe pays her HP
- * costs); every skill at every level against armor-free fixture foes (damage, statuses, displacement, summons, costs,
+ * each execute really does; short descs; honest levels); the Blood Price passive (a nearby Bleeding foe pays her HP
+ * costs; within 2 tiles since the v3.7 lift); every skill at every level against armor-free fixture foes (damage, statuses, displacement, summons, costs,
  * cooldowns, charges) and how its effect plays out on the enemies' own turns; the signature; the items; combos with
  * fixture allies; v2 edge cases (silenced / stunned / sheep / charmed user, not her turn, targets dying mid-skill, pits,
  * lava, water, map edges, AP, statuses lasting exactly the right own turns); previews against reality; sprites; and
@@ -222,7 +222,7 @@
     texts.forEach(function (txt) { t.ok(!V1_WORDS.test(txt), 'no v1 mechanics in ' + JSON.stringify(String(txt).slice(0, 60))); });
     // the passive: one rule, two hooks (waive the cost, the donor pays) + the HUD's exact payer query
     t.eq(h.passive.name, 'Blood Price', 'passive name');
-    t.ok(/adjacent Bleeding foe/.test(h.passive.desc) && /HP costs/.test(h.passive.desc), 'passive desc: the one rule');
+    t.ok(/Bleeding foe within 2 tiles/.test(h.passive.desc) && /HP costs/.test(h.passive.desc), 'passive desc: the one rule');
     t.eq(Object.keys(h.passive.hooks).sort().join(','), 'modifyCost,onCostPaid', 'passive hooks: modifyCost + onCostPaid only');
     t.eq(typeof h.passive.hpPayer, 'function', 'passive.hpPayer for the HUD "paid by" pill');
     // summon and items
@@ -310,8 +310,8 @@
   });
 
   // ---- passive -----------------------------------------------------------------------------------------------
-  T.suite('hero_sparrow: Blood Price — an adjacent Bleeding foe pays her HP costs', function (t) {
-    // an adjacent Bleeding foe pays; the target is elsewhere
+  T.suite('hero_sparrow: Blood Price — a Bleeding foe within 2 tiles pays her HP costs', function (t) {
+    // an adjacent Bleeding foe pays (any within 2 tiles since the v3.7 lift); the target is elsewhere
     let a = arena({ skills: [['spa_hemoglob', 1]], enemies: [E(3, 4, 'test_grunt', 3), E(2, 7, 'test_grunt', 3)] });
     const donor = at(3, 4), target = at(2, 7);
     t.eq(DD.Combat.costOf(a.spa, sk('spa_hemoglob'), 1).hp, 2, 'no Bleeding foe: she pays 2');
@@ -323,15 +323,19 @@
     const d0 = donor.hp, t0 = target.hp;
     const prev = previewThenUse(t, a.spa, a.slot('spa_hemoglob'), 2, 7, 'donor pays');
     t.eq(prev.perUnit[donor.id] && prev.perUnit[donor.id].dmg, 2, 'the preview shows the donor paying 2');
-    t.eq(a.spa.hp, 22, 'Sparrow keeps her HP');
+    t.eq(a.spa.hp, 25, 'Sparrow keeps her HP');
     t.eq(d0 - donor.hp, 2, 'the donor pays the 2 HP');
     t.eq(t0 - target.hp, 6, 'the target takes the glob');
-    // a Bleeding foe 2 tiles away is no donor
+    // v3.7 lift: a Bleeding foe 2 tiles away is a donor (DONOR_RANGE 1 -> 2); one 3 tiles away is not
     a = arena({ skills: [['spa_hemoglob', 1]], enemies: [E(4, 4, 'test_grunt', 3)] });
     DD.Act.addStatus(at(4, 4), 'bleed', { stacks: 2 }, a.spa);
-    t.eq(DD.Combat.costOf(a.spa, sk('spa_hemoglob'), 1).hp, 2, 'a foe 2 tiles away is no donor');
-    use(t, a.spa, a.slot('spa_hemoglob'), 4, 4, 'self-paid');
-    t.eq(a.spa.hp, 20, 'paid 2 herself');
+    t.eq(DD.Combat.costOf(a.spa, sk('spa_hemoglob'), 1).hp, 0, 'v3.7 lift: a foe 2 tiles away is a donor');
+    t.eq(passive().hpPayer(a.spa, sk('spa_hemoglob'), 1), at(4, 4), 'hpPayer names the 2-tile donor');
+    a = arena({ skills: [['spa_hemoglob', 1]], enemies: [E(5, 4, 'test_grunt', 3)] });
+    DD.Act.addStatus(at(5, 4), 'bleed', { stacks: 2 }, a.spa);
+    t.eq(DD.Combat.costOf(a.spa, sk('spa_hemoglob'), 1).hp, 2, 'a foe 3 tiles away is no donor');
+    use(t, a.spa, a.slot('spa_hemoglob'), 5, 4, 'self-paid');
+    t.eq(a.spa.hp, 23, 'paid 2 herself');
     // at 1 HP: blocked without a donor, free with one; the one with the most Bleed pays on a tie
     a = arena({ skills: [['spa_scab', 1]], enemies: [E(3, 4, 'test_grunt', 3), E(1, 4, 'test_grunt', 3)] });
     a.spa.hp = 1;
@@ -367,7 +371,7 @@
     DD.Act.addStatus(frail, 'bleed', { stacks: 1 }, null);
     const far0 = at(6, 4).hp;
     use(t, a.spa, a.slot('spa_hemoglob'), 6, 4, 'donor dies');
-    t.ok(frail.dead && a.spa.hp === 22, 'the donor bled out paying, Sparrow paid nothing');
+    t.ok(frail.dead && a.spa.hp === 25, 'the donor bled out paying, Sparrow paid nothing');
     t.eq(far0 - at(6, 4).hp, 6, 'the glob still lands');
     // the donor IS the target and dies paying: the skill fizzles cleanly
     a = arena({ skills: [['spa_hemoglob', 1]], enemies: [E(3, 4), E(8, 8)] });
@@ -375,7 +379,7 @@
     f3.hp = 1;
     DD.Act.addStatus(f3, 'bleed', { stacks: 1 }, null);
     use(t, a.spa, a.slot('spa_hemoglob'), 3, 4, 'target pays and dies');
-    t.ok(f3.dead && a.spa.hp === 22 && !DD.Combat.state.result, 'target died paying, no errors, the fight goes on');
+    t.ok(f3.dead && a.spa.hp === 25 && !DD.Combat.state.result, 'target died paying, no errors, the fight goes on');
     // the charmer is no donor (a charmed hero can't hurt her charmer); another adjacent Bleeding foe still is
     a = arena({ skills: [['spa_scab', 1], ['spa_hemoglob', 1]], enemies: [E(3, 4, 'test_grunt', 3), E(2, 5, 'test_grunt', 3), E(6, 4, 'test_grunt', 3)] });
     const charmer = at(3, 4), other = at(2, 5), far = at(6, 4);
@@ -384,12 +388,12 @@
     t.eq(DD.Combat.costOf(a.spa, sk('spa_scab'), 1).hp, 3, 'charmed: the charmer is no donor');
     const c0 = charmer.hp;
     previewThenUse(t, a.spa, a.slot('spa_scab'), 2, 4, 'charmed scab');
-    t.ok(charmer.hp === c0 && a.spa.hp === 19, 'the charmer loses nothing, Sparrow pays 3');
+    t.ok(charmer.hp === c0 && a.spa.hp === 22, 'the charmer loses nothing, Sparrow pays 3');
     DD.Act.addStatus(other, 'bleed', { stacks: 1 }, null);
     t.eq(DD.Combat.costOf(a.spa, sk('spa_hemoglob'), 1).hp, 0, 'charmed: another adjacent Bleeding foe still donates');
     const o0 = other.hp, fr0 = far.hp;
     previewThenUse(t, a.spa, a.slot('spa_hemoglob'), 6, 4, 'charmed glob');
-    t.ok(o0 - other.hp === 2 && charmer.hp === c0 && a.spa.hp === 19 && fr0 - far.hp === 6, 'the other foe pays 2, the glob lands');
+    t.ok(o0 - other.hp === 2 && charmer.hp === c0 && a.spa.hp === 22 && fr0 - far.hp === 6, 'the other foe pays 2, the glob lands');
     // a resolve that pays no costs (a free "make an attack" effect, a preview by def) charges nobody
     a = arena({ skills: [['spa_hemoglob', 1]], enemies: [E(3, 4, 'test_grunt', 3), E(6, 4, 'test_grunt', 3)] });
     DD.Act.addStatus(at(3, 4), 'bleed', { stacks: 1 }, null);
@@ -428,7 +432,7 @@
       t.eq(DD.Combat.costOf(b.spa, def, 1).hp, 0, p[0] + ': shown free with a donor');
       const dd0 = dn.hp;
       use(t, b.spa, slot, p[1], p[2], p[0] + ' with a donor');
-      t.ok(b.spa.hp === 22 && dd0 - dn.hp >= raw && raw > 0, p[0] + ': the donor paid ' + (dd0 - dn.hp) + ' (cost ' + raw + '), Sparrow ' + b.spa.hp);
+      t.ok(b.spa.hp === 25 && dd0 - dn.hp >= raw && raw > 0, p[0] + ': the donor paid ' + (dd0 - dn.hp) + ' (cost ' + raw + '), Sparrow ' + b.spa.hp);
     });
     // a skill that isn't hers (a generic HP-cost skill from a tome) is paid by her as usual
     a = arena({ enemies: [E(3, 4, 'test_grunt', 3)] });
@@ -461,7 +465,7 @@
       previewThenUse(t, b.spa, b.slot('spa_hemoglob'), 6, 4, 'hemoglob L' + lv);
       t.eq(g0 - g.hp, Lv.dmg, 'L' + lv + ' damage ' + Lv.dmg);
       t.eq(stacks(g, 'bleed'), Lv.bleed, 'L' + lv + ' Bleed ' + Lv.bleed);
-      t.eq(b.spa.hp, 20, 'L' + lv + ' costs 2 HP');
+      t.eq(b.spa.hp, 23, 'L' + lv + ' costs 2 HP');
       t.eq(b.spa.ap, 2, 'L' + lv + ' costs 1 AP');
       t.eq(DD.Combat.canUse(b.spa, b.slot('spa_hemoglob')), 'On cooldown (1).', 'L' + lv + ' cooldown 1');
     });
@@ -560,12 +564,12 @@
     const est = DD.AI.estimate(q.spa, at(3, 4), L('spa_juicebox', 1).dmg + L('spa_juicebox', 1).per, null);
     t.ok(est >= 7 && est <= 14, 'the drain estimate (5 +3 per Bleed against a plain grunt): ' + est);
     t.eq(def.aiScore(ctxOf(false)), 1, 'full HP: aiScore = the Bleed on it (1)');
-    q.spa.hp = 15;   // 7 missing (not below half): min(estimate, 7) × 0.8
+    q.spa.hp = 15;   // 10 missing of 25 (not below half): min(estimate, 10) × 0.8
     const quick = def.aiScore(ctxOf(false)), exact = def.aiScore(ctxOf(true));
-    t.ok(quick > 1 && Math.abs(quick - (1 + Math.min(est, 7) * 0.8)) < 1e-6, 'hurt, quick pass: Bleed + min(drain, missing) × 0.8 (' + quick + ')');
+    t.ok(quick > 1 && Math.abs(quick - (1 + Math.min(est, 10) * 0.8)) < 1e-6, 'hurt, quick pass: Bleed + min(drain, missing) × 0.8 (' + quick + ')');
     t.eq(exact, 1, 'hurt, exact pass (ctx.autoplay): only the Bleed (the dry run prices the heal)');
-    q.spa.hp = 6;    // 16 missing (below half): min(estimate, 16) × 1.5
-    t.ok(Math.abs(def.aiScore(ctxOf(false)) - (1 + Math.min(est, 16) * 1.5)) < 1e-6, 'below half HP: the heal counts × 1.5 (' + def.aiScore(ctxOf(false)) + ')');
+    q.spa.hp = 6;    // 19 missing (below half): min(estimate, 19) × 1.5
+    t.ok(Math.abs(def.aiScore(ctxOf(false)) - (1 + Math.min(est, 19) * 1.5)) < 1e-6, 'below half HP: the heal counts × 1.5 (' + def.aiScore(ctxOf(false)) + ')');
     // the loading tip (D9)
     const tips = (DD.defs.narration.tips || []).filter(function (l) { return /Juice Box heals Sparrow/.test(l); });
     t.ok(tips.length === 1 && tips[0].length <= 140 && !/\b(he|him|his|himself)\b/i.test(tips[0]), 'a loading tip: ' + tips[0]);
@@ -586,7 +590,7 @@
       });
       t.eq(miss.hp, m0, 'L' + lv + ' radius 1 only');
       t.eq(knight.hp, k0, 'L' + lv + ' allies are spared');
-      t.eq(a.spa.hp, 20, 'L' + lv + ' costs 2 HP');
+      t.eq(a.spa.hp, 23, 'L' + lv + ' costs 2 HP');
       t.eq(a.spa.ap, 1, 'L' + lv + ' costs 2 AP');
       t.eq(a.slot('spa_papercuts').cd, 2, 'L' + lv + ' cooldown 2');
       t.eq(a.s.hype, 4, 'L' + lv + ' 3 foes in one skill: +4 Hype');
@@ -603,7 +607,7 @@
       t.ok(has(e1, 'dazzled') && has(e2, 'dazzled'), 'L' + lv + ' Dazzled');
       t.eq(h[2] - e3.hp, Lv.len >= 3 ? Lv.dmg : 0, 'L' + lv + ' cone length ' + Lv.len);
       t.eq(surf(4, 4), null, 'L' + lv + ' no blood splatter any more (one rider: Dazzle)');
-      t.eq(a.spa.hp, 20, 'L' + lv + ' costs 2 HP');
+      t.eq(a.spa.hp, 23, 'L' + lv + ' costs 2 HP');
     });
     // v2: the dazzled grunt acts on its own turn and its stab lands 1 tile off; Dazzle wears off with that turn
     [11, 12, 13, 14].forEach(function (seed) {
@@ -625,7 +629,7 @@
       const a = arena({ skills: [['spa_scab', lv]], enemies: [E(3, 4)] });
       previewThenUse(t, a.spa, a.slot('spa_scab'), 2, 4, 'scab L' + lv);
       t.eq(a.spa.block, Lv.block, 'L' + lv + ' Block ' + Lv.block);
-      t.eq(a.spa.hp, 19, 'L' + lv + ' costs 3 HP');
+      t.eq(a.spa.hp, 22, 'L' + lv + ' costs 3 HP');
       t.eq(stacks(a.spa, 'thorns'), Lv.thorns || 0, 'L' + lv + ' Thorns ' + (Lv.thorns || 0));
       t.eq(a.slot('spa_scab').cd, 2, 'L' + lv + ' cooldown 2');
     });
@@ -637,7 +641,7 @@
     DD.Combat.endTurn();
     off();
     t.eq(during, 4, 'the grunt\'s 4 on its turn came off the Block (8 → 4)');
-    t.eq(b.spa.hp, 19, 'no HP lost to it');
+    t.eq(b.spa.hp, 22, 'no HP lost to it');
     t.eq(b.spa.block, 0, 'Block expired at the start of her next turn');
     // Scab Armor III: Thorns bite on the enemy's turn and last exactly through her next turn
     b = arena({ ai: true, skills: [['spa_scab', 3]], enemies: [E(3, 4, 'test_grunt', 3)] });
@@ -659,7 +663,7 @@
       t.ok(a.spa.x === 2 + Lv.r && a.spa.y === 4, 'L' + lv + ' teleported');
       t.ok(has(a.spa, 'stealth'), 'L' + lv + ' Stealthed');
       t.eq(a.slot('spa_goblinmode').cd, 3, 'L' + lv + ' cooldown 3');
-      t.ok(a.spa.hp === 22 && a.spa.ap === 2, 'L' + lv + ' 1 AP, no HP');
+      t.ok(a.spa.hp === 25 && a.spa.ap === 2, 'L' + lv + ' 1 AP, no HP');
     });
     // v2: on their turns enemies ignore her; Stealth lasts through her next turn and ends with it
     b = arena({ ai: true, skills: [['spa_goblinmode', 1]], enemies: [E(2, 8, 'test_archer'), E(4, 1)] });
@@ -685,7 +689,7 @@
       previewThenUse(t, a.spa, a.slot('spa_blooddrive'), 5, 4, 'blood drive L' + lv);
       t.eq(k.hp, 10 + Lv.heal, 'L' + lv + ' heals ' + Lv.heal);
       t.ok(has(k, 'empowered'), 'L' + lv + ' Empowered');
-      t.eq(a.spa.hp, 19, 'L' + lv + ' costs 3 HP');
+      t.eq(a.spa.hp, 22, 'L' + lv + ' costs 3 HP');
       DD.Combat.endTurn();
       t.eq(DD.Combat.current(), k, 'L' + lv + ' the knight\'s turn comes next');
       const g2 = at(6, 4), g20 = g2.hp;
@@ -721,7 +725,7 @@
       t.ok(surf(b1.x, b1.y) === 'blood' && surf(b2.x, b2.y) === 'blood', 'L' + lv + ' leaving blood where they stop');
       t.ok(still.x === 2 && still.y === 6, 'L' + lv + ' non-bleeding foes stay');
       t.eq(far.x, Lv.r >= 5 ? 6 + Lv.push : 6, 'L' + lv + ' range ' + Lv.r + ' (foe 5 tiles away ' + (Lv.r >= 5 ? 'dragged' : 'untouched') + ')');
-      t.eq(a.spa.hp, 20, 'L' + lv + ' costs 2 HP');
+      t.eq(a.spa.hp, 23, 'L' + lv + ' costs 2 HP');
       t.eq(a.spa.ap, 2, 'L' + lv + ' costs 1 AP');
     });
     // nobody bleeding: no valid target, with a clear reason
@@ -754,11 +758,11 @@
     DD.Act.addStatus(down, 'bleed', { stacks: 1 }, c.spa);
     use(t, c.spa, c.slot('spa_puppet'), 2, 5, 'puppet south');
     t.ok(down.y === 7 && has(down, 'wet'), 'dragged into water: Wet');
-    // a wall stops the drag with a bonk
-    const d = arena({ skills: [['spa_puppet', 3]], enemies: [E(4, 4, 'test_grunt', 3)], terrain: function (tl) { if (tl.x === 6 && tl.y === 4) tl.t = 'wall'; } });
+    // a wall stops the drag with a bonk (Sparrow 3 tiles off: since the v3.7 lift a Bleeding foe 2 tiles away pays her blood price)
+    const d = arena({ at: [1, 4], skills: [['spa_puppet', 3]], enemies: [E(4, 4, 'test_grunt', 3)], terrain: function (tl) { if (tl.x === 6 && tl.y === 4) tl.t = 'wall'; } });
     const wf = at(4, 4);
     DD.Act.addStatus(wf, 'bleed', { stacks: 1 }, d.spa);
-    use(t, d.spa, d.slot('spa_puppet'), 3, 4, 'puppet into wall');
+    use(t, d.spa, d.slot('spa_puppet'), 2, 4, 'puppet into wall');
     t.ok(wf.x === 5 && wf.hp === 42 - 3 - 1, 'wall: stops after 1 tile, bump 3 + bleed 1');
     // v2: dragged out of its reach (move 3 + a 1-tile stab), the grunt can't hit her on its turn
     const e = arena({ ai: true, skills: [['spa_puppet', 3]], enemies: [E(4, 4, 'test_grunt', 3)] });
@@ -782,7 +786,7 @@
       t.ok(has(at(4, 3), 'taunt') && has(at(5, 4), 'taunt'), 'L' + lv + ' adjacent foes Taunted');
       t.eq(DD.Act.getStatus(at(4, 3), 'taunt').source, c.id, 'L' + lv + ' the clone is the taunter');
       t.eq(has(at(7, 7), 'taunt'), false, 'L' + lv + ' far foe not taunted');
-      t.eq(a.spa.hp, 18, 'L' + lv + ' costs 4 HP');
+      t.eq(a.spa.hp, 21, 'L' + lv + ' costs 4 HP');
       t.eq(a.spa.ap, 1, 'L' + lv + ' costs 2 AP');
     });
     // radius 2 at level III
@@ -846,7 +850,7 @@
       previewThenUse(t, a.spa, a.slot('spa_veinglory'), 5, 4, 'vein glory L' + lv);
       t.ok(a.spa.x === 4 && a.spa.y === 4, 'L' + lv + ' darted next to it');
       t.eq(f0 - f.hp, Lv.dmg, 'L' + lv + ' damage ' + Lv.dmg);
-      t.eq(a.spa.hp, 18, 'L' + lv + ' costs 4 HP');
+      t.eq(a.spa.hp, 21, 'L' + lv + ' costs 4 HP');
       t.eq(a.spa.ap, 0, 'L' + lv + ' costs 3 AP');
       t.eq(a.slot('spa_veinglory').cd, 3, 'L' + lv + ' cooldown 3');
       // an adjacent Bleeding target is also the donor: it pays the 4 HP blood price on top
@@ -855,7 +859,7 @@
       DD.Act.addStatus(g, 'bleed', { stacks: 1 }, null);
       use(t, b.spa, b.slot('spa_veinglory'), 3, 4, 'vein glory adjacent bleeding L' + lv);
       t.eq(g0 - g.hp, Lv.dmg + 4, 'L' + lv + ' ' + Lv.dmg + ' + the 4 HP blood price it paid');
-      t.ok(b.spa.hp === 22 && b.spa.x === 2 && b.spa.y === 4, 'L' + lv + ' Sparrow paid nothing and did not need to dash');
+      t.ok(b.spa.hp === 25 && b.spa.x === 2 && b.spa.y === 4, 'L' + lv + ' Sparrow paid nothing and did not need to dash');
     });
     // a kill gives nothing extra any more (no refund): just the kill
     let a = arena({ skills: [['spa_veinglory', 1]], enemies: [E(5, 4), E(8, 8)] });
@@ -883,10 +887,10 @@
     a.s.hype = 100;
     const near = at(5, 4), top = at(4, 1), diag = at(5, 6), out = at(8, 8), knight = at(3, 4);
     const k0 = knight.hp;
-    t.eq(DD.Combat.costOf(a.spa, sk('spa_signature'), 1).hp, 11, 'the HUD shows the half-HP cost (11)');
+    t.eq(DD.Combat.costOf(a.spa, sk('spa_signature'), 1).hp, 12, 'the HUD shows the half-HP cost (12 of her 25, rounded down)');
     const prev = previewThenUse(t, a.spa, a.spa.signature, 4, 4, 'crimson tide');
     t.ok(prev && prev.perUnit[near.id], 'preview shows the wave');
-    t.eq(a.spa.hp, 11, 'costs half her HP (22 → 11)');
+    t.eq(a.spa.hp, 13, 'costs half her HP, rounded down (25 → 13)');
     t.eq(a.spa.ap, 1, 'costs 2 AP');
     t.eq(a.s.hype, 4, 'spent 100 Hype (+4 for hitting 2+ foes)');
     [near, top, diag].forEach(function (f, i) {
@@ -908,8 +912,8 @@
     a.s.hype = 100;
     DD.Act.addStatus(at(5, 4), 'bleed', { stacks: 1 }, null);
     use(t, a.spa, a.spa.signature, 4, 4, 'tide with a donor');
-    t.eq(a.spa.hp, 22, 'Sparrow keeps her HP');
-    t.eq(at(5, 4).hp, 42 - 11 - Ls.dmg, 'the donor pays 11, then takes the wave');
+    t.eq(a.spa.hp, 25, 'Sparrow keeps her HP');
+    t.eq(at(5, 4).hp, 42 - 12 - Ls.dmg, 'the donor pays 12, then takes the wave');
     t.eq(stacks(at(5, 4), 'bleed'), 1 + Ls.bleed, 'and keeps bleeding (1 + 3)');
     // kills mid-wave: no errors
     a = arena({ at: [4, 4], enemies: [E(5, 4), E(4, 3, 'test_grunt', 3)] });
@@ -937,7 +941,7 @@
     // Bloodsucker's Bib (id spa_scab_mail): stepping into blood while hurt slurps it up (3 HP), by any means
     let b = arena({ items: ['spa_scab_mail'], enemies: [E(8, 8)], surfaces: [{ x: 3, y: 4, id: 'blood', turns: 4 }] });
     t.ok(DD.Combat.move(b.spa, 3, 4), 'step into blood at full HP');
-    t.ok(b.spa.hp === 22 && surf(3, 4) === 'blood', 'full HP: no slurp, the blood stays for later');
+    t.ok(b.spa.hp === 25 && surf(3, 4) === 'blood', 'full HP: no slurp, the blood stays for later');
     b = arena({ items: ['spa_scab_mail'], enemies: [E(8, 8)], surfaces: [{ x: 3, y: 4, id: 'blood', turns: 4 }, { x: 4, y: 4, id: 'blood', turns: 4 }] });
     b.spa.hp = 10;
     t.ok(DD.Combat.move(b.spa, 4, 4), 'walk across two blood tiles');
@@ -962,7 +966,7 @@
     t.eq(DD.Combat.costOf(a.spa, sk('spa_scab'), 1).hp, 0, 'a donor 3 tiles away counts');
     t.eq(passive().hpPayer(a.spa, sk('spa_scab'), 1), at(5, 4), 'hpPayer names it');
     previewThenUse(t, a.spa, a.slot('spa_scab'), 2, 4, 'donor card scab');
-    t.ok(42 - at(5, 4).hp === 3 && a.spa.hp === 22, 'the far donor pays the 3 HP, she pays nothing');
+    t.ok(42 - at(5, 4).hp === 3 && a.spa.hp === 25, 'the far donor pays the 3 HP, she pays nothing');
     a = arena({ items: ['spa_donor_card'], skills: [['spa_scab', 1]], enemies: [E(6, 4, 'test_grunt', 3)] });
     DD.Act.addStatus(at(6, 4), 'bleed', { stacks: 1 }, null);
     t.eq(DD.Combat.costOf(a.spa, sk('spa_scab'), 1).hp, 3, '4 tiles is too far even with the card');
@@ -1025,7 +1029,7 @@
     const dn = at(3, 4), dn0 = dn.hp;
     t.eq(DD.Combat.costOf(a.spa, sk('spa_hemoglob'), 1).hp, 0, 'the rogue\'s Bleed made it her donor');
     use(t, a.spa, a.slot('spa_hemoglob'), 6, 4, 'free glob');
-    t.ok(a.spa.hp === 22 && dn0 - dn.hp === 2, 'the rogue\'s victim paid her 2 HP');
+    t.ok(a.spa.hp === 25 && dn0 - dn.hp === 2, 'the rogue\'s victim paid her 2 HP');
     // 6. v2 attacks of opportunity: Say It, Don't Spray It Dazzles the grunt pinning the mage, who walks off it for free
     [false, true].forEach(function (spray) {
       const b = arena({ skills: [['spa_spray', 1]], heroes: [{ id: 'test_mage', x: 3, y: 5 }], enemies: [E(3, 4, 'test_grunt', 3)] });
@@ -1050,19 +1054,19 @@
     t.ok(pv.length === 1 && pv[0].skillId === 'test_grunt_stab' && pv[0].dmg === 4, 'the move preview names its stab for 4 (' + JSON.stringify(pv) + ')');
     let ok = false;
     t.eq(opps(function () { ok = DD.Combat.move(a.spa, 0, 4); }), 'test_grunt>sparrow', 'the grunt strikes as she leaves');
-    t.ok(ok && a.spa.hp === 18 && a.spa.x === 0 && a.spa.ap === 2, 'stabbed for 4 (as previewed), she walks on, 1 AP');
+    t.ok(ok && a.spa.hp === 21 && a.spa.x === 0 && a.spa.ap === 2, 'stabbed for 4 (as previewed), she walks on, 1 AP');
     t.ok(!DD.Combat.canUndo(), 'a move that provoked cannot be undone');
     // 2. Goblin Mode teleports out of the same spot for free; Stealthed, her next walk slips away too
     a = arena({ skills: [['spa_goblinmode', 1]], enemies: [E(3, 4, 'test_grunt', 3), E(6, 4, 'test_grunt', 3)] });
     t.eq(opps(function () { use(t, a.spa, a.slot('spa_goblinmode'), 5, 4, 'goblin mode out'); }), '', 'Goblin Mode (a teleport) never provokes');
-    t.ok(a.spa.hp === 22 && a.spa.x === 5 && a.spa.y === 4, 'out without a scratch, next to the other grunt');
+    t.ok(a.spa.hp === 25 && a.spa.x === 5 && a.spa.y === 4, 'out without a scratch, next to the other grunt');
     t.eq(opps(function () { DD.Combat.move(a.spa, 5, 1); }), '', 'Stealthed: walking off the second grunt provokes nothing');
-    t.ok(a.spa.hp === 22 && a.spa.y === 1, 'still unscratched');
+    t.ok(a.spa.hp === 25 && a.spa.y === 1, 'still unscratched');
     // 3. Vein Glory darts from one foe to another: a dash never provokes
     a = arena({ skills: [['spa_veinglory', 1]], enemies: [E(3, 4, 'test_grunt', 3), E(2, 7, 'test_grunt', 3)] });
     const far = at(2, 7);
     t.eq(opps(function () { use(t, a.spa, a.slot('spa_veinglory'), 2, 7, 'vein glory away'); }), '', 'Vein Glory (a dash) never provokes');
-    t.ok(a.spa.hp === 18 && a.spa.x === 2 && a.spa.y === 6 && far.hp === 42 - L('spa_veinglory', 1).dmg, 'only the 4 HP price; landed next to the other grunt and gutted it');
+    t.ok(a.spa.hp === 21 && a.spa.x === 2 && a.spa.y === 6 && far.hp === 42 - L('spa_veinglory', 1).dmg, 'only the 4 HP price; landed next to the other grunt and gutted it');
     // 4. dragging her Bleeding neighbour off her (Blood Puppet Show) is a push: no Shiv for her either
     a = arena({ skills: [['spa_puppet', 1]], enemies: [E(3, 4, 'test_grunt', 3)] });
     const pg = at(3, 4);
@@ -1116,7 +1120,7 @@
     a = arena({ skills: [['spa_spray', 1]], enemies: [E(3, 4, 'test_grunt', 3)] });
     use(t, a.spa, a.slot('spa_spray'), 3, 4, 'spray the neighbour');
     t.eq(opps(function () { DD.Combat.move(a.spa, 0, 4); }), '', 'Dazzled: it can\'t strike as she leaves');
-    t.ok(a.spa.hp === 20 && a.spa.x === 0, 'only the 2 HP spray price');
+    t.ok(a.spa.hp === 23 && a.spa.x === 0, 'only the 2 HP spray price');
     // 11. Evil Twin: a foe Taunted by the clone lets her go; the clone shivs foes that walk off it
     a = arena({ skills: [['spa_twin', 1]], enemies: [E(3, 4, 'test_grunt', 3)] });
     const tg = at(3, 4);
@@ -1124,7 +1128,7 @@
     const cl = at(3, 5);
     t.ok(cl && has(tg, 'taunt'), 'the grunt is Taunted by the clone');
     t.eq(opps(function () { DD.Combat.move(a.spa, 0, 4); }), '', 'Taunted by her clone, it only strikes the clone: she walks away');
-    t.eq(a.spa.hp, 18, 'she only paid the 4 HP');
+    t.eq(a.spa.hp, 21, 'she only paid the 4 HP');
     t.eq(cl && DD.Act.opportunitySlot(cl) && DD.Act.opportunitySlot(cl).id, 'spa_clone_shiv', 'the clone strikes with Copycat Shiv');
     t.eq(opps(function () { DD.AI.moveTo(tg, 6, 4); }), 'spa_clone>test_grunt', 'the grunt walking off the clone gets shivved');
     t.ok(tg.hp === 42 - L('spa_clone_shiv', 1).dmg - 1 && stacks(tg, 'bleed') === 1, 'Copycat Shiv 3 + Bleed 1, and the walk bleeds 1 (' + tg.hp + ')');
@@ -1365,7 +1369,7 @@
       const pe = pv.perUnit[k.id];
       t.ok(!!pe && pe.revived && pe.text.indexOf('UP! ' + Lv.heal + ' HP') >= 0, 'L' + lv + ': preview "UP! ' + Lv.heal + ' HP" (' + (pe && pe.text) + ')');
       t.ok(!k.downed && k.hp === Lv.heal && k.ap === 0 && has(k, 'empowered'), 'L' + lv + ': up at ' + Lv.heal + ' HP, 0 AP, Empowered');
-      t.eq(a.spa.hp, 19, 'L' + lv + ': she paid 3 HP (a blood transfusion, technically)');
+      t.eq(a.spa.hp, 22, 'L' + lv + ': she paid 3 HP (a blood transfusion, technically)');
       DD.Combat.endTurn();
       t.ok(DD.Combat.current() === k && k.ap === 3, 'L' + lv + ': the knight acts on his own slot with full AP');
     });
@@ -1382,7 +1386,7 @@
     t.ok(DD.Targeting.validTargets(b.spa, b.spa.basic).some(function (q) { return q.obj && q.x === 3 && q.y === 4; }), 'Shiv Happens: the adjacent barrel is a target');
     const g = at(4, 5);
     previewThenUse(t, b.spa, b.spa.basic, 3, 4, 'shiv at the barrel');
-    t.ok(!DD.Grid.tile(3, 4).obj && b.spa.hp === 22 - 8 && g.hp === 14 && stacks(g, 'bleed') === 0,
+    t.ok(!DD.Grid.tile(3, 4).obj && b.spa.hp === 25 - 8 && g.hp === 14 && stacks(g, 'bleed') === 0,
       'KABOOM: Sparrow eats 8; the diagonal foe is outside radius 1 and nothing Bleeds (no riders on a barrel)');
 
     // 3. a flying Sparrow (status wings, items or a Blessing) floats over blood: the Bib slurps nothing
@@ -1618,6 +1622,48 @@
 
     // 7. barks
     t.eq((DD.getHero('sparrow').barks.share || []).join(' | '), 'Here. Sip. Don\'t make it weird. | Sharing is caring. Ew. | Bendy straw, best friend edition.', 'barks.share');
+    const errs = DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); });
+    t.eq(errs.length, 0, 'no swallowed errors' + (errs.length ? ' — ' + errs[0].slice(0, 160) : ''));
+  });
+
+  // ---- v3.7 lift (THE HEALERS, docs/notes/hero-sparrow.md "v3.7 lift"): 25 HP + 4 a level; Blood Price reaches 2 tiles --------
+  T.suite('hero_sparrow: v3.7 lift — 25 max HP (+4 a level: 41 at level 5); a Bleeding foe within 2 tiles pays her blood price (the Card still 3); the HUD and previews agree', function (t) {
+    const p0 = DD.problems.length;
+    const h = DD.getHero('sparrow');
+    t.ok(h.stats.hp === 25 && h.growth.hp === 4, 'stats: 25 HP, +4 a level (was 22, +3)');
+    [[1, 25], [3, 33], [5, 41]].forEach(function (c) {
+      const a = arena({ level: c[0], enemies: [E(8, 8)] });
+      t.eq(a.spa.maxHp, c[1], 'level ' + c[0] + ': ' + c[1] + ' max HP');
+    });
+    t.ok(DD.Sparrow.DONOR_RANGE === 2 && DD.Sparrow.CARD_RANGE === 3, 'DONOR_RANGE 2 (was 1), the Organ Donor Card still 3');
+    t.eq(h.passive.desc, 'Her skills\' HP costs are paid by a Bleeding foe within 2 tiles instead of her, when there is one.', 'passive desc, word for word');
+    t.eq(DD.getItem('spa_donor_card').desc, 'Sparrow\'s blood price can be paid by a Bleeding foe up to 3 tiles away.', 'the Card desc is unchanged (3, still 1 over the base)');
+    // 1, 2 and 3 tiles away (Manhattan), straight and diagonal-ish: within 2 pays, 3 doesn't; the Card reaches 3
+    [[[3, 4], true], [[4, 4], true], [[3, 5], true], [[3, 6], false], [[5, 4], false]].forEach(function (c) {
+      const a = arena({ skills: [['spa_scab', 1]], enemies: [E(c[0][0], c[0][1], 'test_grunt', 3)] });
+      const f = at(c[0][0], c[0][1]);
+      DD.Act.addStatus(f, 'bleed', { stacks: 1 }, null);
+      const d = DD.Grid.dist(a.spa, f);
+      t.eq(DD.Combat.costOf(a.spa, sk('spa_scab'), 1).hp, c[1] ? 0 : 3, 'a Bleeding foe ' + d + ' away: ' + (c[1] ? 'it pays (costOf 0)' : 'she pays 3'));
+      t.eq(passive().hpPayer(a.spa, sk('spa_scab'), 1), c[1] ? f : null, 'hpPayer agrees (' + d + ' away)');
+      const f0 = f.hp, s0 = a.spa.hp;
+      const prev = DD.Combat.preview(a.spa, a.slot('spa_scab'), 2, 4);
+      t.eq((prev.perUnit[f.id] && prev.perUnit[f.id].dmg) || 0, c[1] ? 3 : 0, 'the preview shows the donor paying ' + (c[1] ? 3 : 0));
+      use(t, a.spa, a.slot('spa_scab'), 2, 4, 'scab, donor ' + d + ' away');
+      t.ok(f0 - f.hp === (c[1] ? 3 : 0) && s0 - a.spa.hp === (c[1] ? 0 : 3), d + ' away: the donor paid ' + (f0 - f.hp) + ', Sparrow ' + (s0 - a.spa.hp));
+    });
+    const card = arena({ skills: [['spa_scab', 1]], items: ['spa_donor_card'], enemies: [E(5, 4, 'test_grunt', 3)] });
+    DD.Act.addStatus(at(5, 4), 'bleed', { stacks: 1 }, null);
+    t.eq(DD.Combat.costOf(card.spa, sk('spa_scab'), 1).hp, 0, 'the Organ Donor Card: a foe 3 tiles away pays');
+    // the nearest donor pays (the 1-tile one before the 2-tile one, whatever their Bleed)
+    const two = arena({ skills: [['spa_scab', 1]], enemies: [E(3, 4, 'test_grunt', 3), E(2, 6, 'test_grunt', 3)] });
+    DD.Act.addStatus(at(3, 4), 'bleed', { stacks: 1 }, null);
+    DD.Act.addStatus(at(2, 6), 'bleed', { stacks: 4 }, null);
+    t.eq(passive().hpPayer(two.spa, sk('spa_scab'), 1), at(3, 4), 'the nearest Bleeding foe pays first');
+    // AutoPlay reads the waived cost through costOf (nothing else to price): a 2-tile donor makes Scab Armor free to it too
+    const ap = arena({ hp: 3, skills: [['spa_scab', 1]], enemies: [E(4, 4, 'test_grunt', 3)] });
+    DD.Act.addStatus(at(4, 4), 'bleed', { stacks: 1 }, null);
+    t.eq(DD.Combat.canUse(ap.spa, ap.slot('spa_scab')), true, 'at 3 HP, a donor 2 tiles away makes a 3-HP skill usable');
     const errs = DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); });
     t.eq(errs.length, 0, 'no swallowed errors' + (errs.length ? ' — ' + errs[0].slice(0, 160) : ''));
   });

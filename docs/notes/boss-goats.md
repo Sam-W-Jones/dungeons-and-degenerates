@@ -305,3 +305,127 @@ The 13 failing suites belong to other owners:
   his mother; forgetful, never forgettable). **HERO-7**: the Benedick bar no longer repeats Svammiel's "last Tuesday".
   Suite "QA voice-8 / HERO-7". Deviation: these three lines differ from addendum §17 (the lead may restore voice-8).
   **Decided (Nov 18, the user): "Keep them"** - the softened voice-8 lines stay as shipped; nothing to restore.
+
+## v3.7 "Fair Fights" (v37:doors, Dec 8; plan `.tmp/bal-fairness/plan.md` §2.2 / W6, gates `docs/notes/v37-contract.md`)
+The plan: rap_gruff about -40%, WHAT?! needs line of sight, Turnip the Bass and Bar None carry the verse.
+- **WHAT?! needs sight** (`js/data/bosses/goats.js` :783: `los: true`; desc "Yell at a foe within 6 he can see: 3
+  psychic damage. …"). Lil' Kid's planner (`kidTurn`, :1234-1241) now walks to the least exposed tile that still sees
+  his mark (it used to yell from cover); his inspect line (:1743) says so. The bark "Can't see me? Can still HEAR me!"
+  became "Look at me! LOOK AT ME! ...WHAT?!" (:1750): the old one described the rule that is gone.
+- **Numbers** (`N`, :46-50; header :5-18): the disses are words that build the verse, Gruff Talk 10 → **4**, WHAT?! 8 →
+  **3**, Scratch That 9 → **4**, Big Words 11 → **5**; the melee hits Catchy Hook 9 → **6**, Kid Stuff 9 → **6**,
+  Writer's Block 11 → **7**; the wind-ups carry the verse: Turnip the Bass 10 → **24**, Bar None 22 / 26 → **32 / 36**.
+  Every desc and inspect line reads `N`. The +3 bar finish, the Headliner +2, the verse, the Clap Back and the bear are
+  unchanged.
+
+### Numbers (v3.7; `tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, 50-seed pages pooled with `tools/fair_pool.sh`)
+Overrides on every page: `bal=encounters.boss_galbraith.dmg:0.92,encounters.boss_goats.dmg:0.92,
+encounters.boss_league.dmg:0.92,encounters.boss_gardener.dmg:0.92,encounters.boss_svammiel.dmg:0.92` (the goats' new
+damage row 0.92: ×1.196 with `act[4]`). Shares of party max a fight (~191). Caveat: start=4 parties are weaker than
+real arrivals.
+
+| page (seeds) | numbers | n | at once | biggest | wind-up | mechanic share | rounds | won |
+|---|---|---|---|---|---|---|---|---|
+| sv7 baseline (412600-699; no damage row) | v3.6 | 80 | 56.3% ✗ | Gruff Talk 18.6% ✗ | 13.2% | 19.0% ✗ | 10.7 | 95% (76/80) |
+| d2 (413000-099) | disses 5/4/5/6, melee 6/6/7, bass 18, Bar None 32/36 | 97 | 23.3% | Gruff Talk 6.0% | 21.0% | 47.4% ✗ | 9.0 | 100% (97/97) |
+| d3 (413100-199) | disses 4/4/4/5, bass 20 | 96 | 19.0% | Gruff Talk 5.3% | 23.3% | 54.9% | 8.7 | 100% (96/96) |
+| d4 (413200-299) | same | 98 | 19.5% | Gruff Talk 4.8% | 20.1% | 50.6% | 8.7 | 100% (98/98) |
+| **d5 (413300-399)** | **as landed: WHAT?! 3, bass 24** | **96** | **19.3%** | **Gruff Talk 5.3%** | **20.3%** | **51.2%** | **8.6** | **100% (96/96)** |
+
+d5: all of the crew's damage 40.2% of party max a fight (70.6% in v3.6); per fight Bar None landed 0.69-0.79 (0.78),
+bass hits 1.02-1.06 (1.01), Clap Backs 1.2-1.7, bars hung 2.2-2.3; the bear in every fight, round ~4. G15 sits close to
+the line (50.6-54.9% over three pages): Bar None is wound up ~0.8 times a fight and the bass lands on ~1 hero a fight, so
+the shares swing with how often the verse closes.
+**For the tuner**: a walkover at start=4 (100%); the lever is `encounters.boss_goats.hp` (today ×0.8).
+
+### Deviations
+- Gruff Talk -60% (plan: about -40%) and every other diss and melee hit cut too: with Gruff alone at -40% the crew's
+  at-once damage stayed far over G13's 30%.
+- The disses (3-5) and the melee hits (6-7) sit under the squad hit band 7-11 on purpose; DESIGN's band row says so.
+- Two Lil' Kid texts changed with the rule (the bark above, the inspect line).
+- `tests/content/narrative.js:2796` (not my file): the one-line pin "WHAT?! needs no sight" now checks `los === true`
+  ("v3.7: Lil' Kid's WHAT?! needs sight, like Billy's Gruff Talk"); my change made it stale.
+
+### Requests
+- **tuner (js/data/balance.js)**: add `encounters.boss_goats.dmg` **0.92** (keep hp 0.8): ×1.3 × 0.92 = ×1.196 ≤ 1.2
+  (G16); the numbers above are measured with it.
+- **v37:integrate (js/data/narrator.js:609)**: the tip "The goats need to see who they diss. Hay bales and barn posts
+  hide you. Lil' Kid just yells, though." is now false; suggested: "The goats need to see who they diss. Hay bales and
+  barn posts hide you, even from Lil' Kid." The tip is pinned by a regex at `tests/content/narrative.js:2787` (update it
+  with the text).
+- **tuner / DOCS**: DESIGN §5 "Balance rows" bullet (`docs/DESIGN.md` :399-400, "the Rapping Goats ×0.8 HP with no
+  damage row") needs the new row.
+
+### Tests (`tests/content/boss_goats.js`)
+- New suite "boss_goats: v3.7 — Lil' Kid's WHAT?! needs sight: from behind a post he steps to a spot that sees his mark,
+  then yells" (every WHAT?! comes from a tile that sees its target within 6).
+- Updated: the WHAT?! desc pin, "every diss needs sight" (WHAT?!, Gruff Talk, Scratch That), the skills suite's post
+  check (no target through the post; from a tile in sight it hits for 3), the bass test refills the knight first (24
+  could outweigh what he had left).
+
+## v3.7 review (v37:doors:review, Dec 9)
+- **Risk for the tuner (no change)**: Bar None at 32 / 36 is a tracked wind-up that needs no sight, so its hero can't
+  walk out of it (the counters: stun, charm or drop the mic holder, the Clap Back moves it onto the clapper, stealth).
+  At today's act-4 row (×1.3) it is 42 / 47, and in a probe (seeds 413960-969, random real parties at L5.5, `tgMiss`
+  0.33) it took a hero from full HP to 0 at least once in 10 fights and dealt 22.6% of party max a fight. The bass at 24
+  (31 at ×1.3) peaked at 70.5% of its victim's max HP. Bar None stays a one-shot for the lower-HP heroes at the requested
+  ×1.196 too (38 / 43). The tuner's HP lever leaves it unchanged; if the doors get harder via HP, Bar None II stays the
+  spike.
+
+## v3.7 doors fix (v37:doors:fix, Dec 9; the lead's decisions on the review)
+- **Bar None is a ground wind-up now, not a tracked hit (the lead's decision 2).** The Golden Mic marks the Called-Out
+  hero's TILE (`anchor: 'ground'`, the chip "Bar None → <name>'s tile"); next turn the verse lands there: the hero on it
+  takes the damage and is Weakened, an empty tile is a miss ("Bar None lands on an empty tile."), and either way the
+  Verse resets. Stepping off it is the counter, with the old ones (the Clap Back now moves the pending mark onto the
+  clapper's tile; stun, charm or drop the mic holder). Stealth no longer helps on the mark (the rule's stealth re-sync is
+  gone; it re-reads the chip on `onEnterTile`). Every text follows: header, the skill desc ("Wind-up: marks the
+  Called-Out hero's tile. Next turn the verse lands there … Nobody on the tile: it misses."), Called Out, the Mic Stand,
+  the verse lines.
+- **Bar None 32 / 36 → 22 / 25** (Billy / the bear): at ×1.2 that is 26 / 30, under ~60% of a typical act-4 hero's max
+  HP (~50) and never a one-shot from full for the lightest (~37); the bass (24) is 28.8 at ×1.2.
+
+### Numbers (the fix page pair: `tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, seeds 413700-799, two 50-seed pages pooled)
+Same overrides as the builder's d-pages. Shares of party max a fight (189). Caveat: start=4 parties are weaker than real
+arrivals.
+
+| page | n | at once (G13 ≤ 30%) | biggest (G14 ≤ 15%) | wind-up | mechanic share (G15 ≥ 50%) | rounds | won |
+|---|---|---|---|---|---|---|---|
+| d5 (builder, tracked Bar None 32/36) | 96 | 19.3% | Gruff Talk 5.3% | 20.3% | 51.2% | 8.6 | 100% (96/96) |
+| **fix (413700-799)** | **100** | **20.1% ✓** | **Gruff Talk 5.1% ✓** | **7.4%** | **26.8% ✗** | **8.8** | **100% (100/100)** |
+
+Per fight: bars hung 2.1, Clap Backs 1.3-1.4, Bar None landed **0.06-0.16** (0.78 before), stepped off / missed 0.54-0.76,
+interrupted 0.24-0.34, bass hits 0.9-1.1, the bear in every fight (round ~4.2). HP lost 8-10% of party max a fight.
+
+### Deviations
+- **G15 misses badly (26.8%)**: an honest Bar None on one tile is dodged almost always (AutoPlay leaves the tile unless
+  it misses the telegraph, and often even then, because it moves to attack). The two wind-ups (Bar None, the bass) can't
+  carry half the goats' damage while the disses and the melee (at once 20%) stay. The lead's call; levers, none taken:
+  (a) the disses down to pure words (1-2 damage; est. ~38%), (b) Bar None marks the hero's tile and its neighbours (the
+  crowd gets roasted too; est. +5 points), (c) the bass every turn instead of every other (est. +2-3 points), (d) accept
+  the miss: the goats are the dodge-the-mic door. Even (a)+(b)+(c) stays near the line.
+
+### Requests
+- **tuner (js/data/balance.js)**: a walkover at start=4 (100%, HP lost 8-10%); the lever stays `encounters.boss_goats.hp`
+  (today ×0.8). Keep the dmg row ≤ ×1.2 with `act[4]` (the 60% math for Bar None assumes it).
+- **lead**: the G15 question above.
+
+### Tests (`tests/content/boss_goats.js`, 21 suites PASS isolated)
+- The lead's pin: "Bar None misses a hero who left the marked tiles" (the fizzle suite, scene 55: the hero steps off,
+  Bar None lands on an empty tile, missed 1, the log line). Also: the mark stays on the tile when the hero walks (the chip
+  says "→ nobody"), a stealthed hero on the mark is still hit, the Clap Back moves the mark to the clapper's tile, the
+  registry pins `anchor: 'ground'` and the new descs.
+
+## v3.7 doors re-check (v37:doors:recheck, Dec 9) — checked; one text fix, no number changed
+- Probe (`.tmp/bal-v37/doors-recheck/probe.js`, random real parties at L5.5, tgMiss 0.33, 12 fights, seeds 413620-631,
+  the requested ×1.196): 16 Bar None wind-ups; at the landing turn the marked hero had stayed on the mark 4 times; 3
+  landed, every one on the tiles marked at the landing (2 of them on a clapper's tile after a Clap Back moved the mark),
+  10 missed an empty tile, 3 were cut. Biggest hits on a hero: Bar None 30, the bass 29; no one-shot from full (the
+  lightest level-5 hero has 32). At today's row (×1.3) the bear's Bar None is 33: it needs the requested row.
+- Re-check page (`tools/sim.sh` start=4 `fair=1&tgmiss=0.33`, seeds 413500-549, the builder's rows; n 47): at once 19.3% ✓,
+  biggest Gruff Talk 5.5% ✓, wind-up 9.6%, mechanic share 33.2% ✗ (the lead's G15 call stands), won 100%.
+- Text fix: Bar None's desc said "psychic damage to the hero on it", but `execute` hits any hero-side unit on the mark (a
+  hero summon too, as the bass does). It now reads "to the hero or hero summon on it"; the exact-desc pin follows.
+
+### v3.7 integrate (`v37:integrate`, Dec 9)
+- Done: narrator tip (`narrator.js` :609) "The goats need to see who they diss. Hay bales and barn posts hide you, even
+  from Lil' Kid." and its two pins (`tests/content/narrative.js`).

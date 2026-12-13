@@ -9,7 +9,8 @@
  *   Wildfire: its own surface (rae_wildfire) that hurts only the other side, so it feeds no Hot Dog and burns no ally.
  *   Every Burn he (or the orb) applies goes through kindle(): Burn plus the status Kindled, so Controlled Burn can tell
  *   "his fire" from anybody else's. A Kindled foe that dies Burning passes the fire on (Burn 2 to the foes next to it)
- *   and, once a round, toasts a marshmallow: Marshmallow Break, his ONE heal (3 HP, 5 with Marshmallow on a Stick),
+ *   and, once a round, toasts a marshmallow (so does a Scorch of his orb that hits a foe: the v3.7 lift): Marshmallow
+ *   Break, his ONE heal (3 HP, 5 with Marshmallow on a Stick),
  *   through DD.Act.heal(r, r, n, { via: 'lift:rael' }) behind an active() check. Never a heal button, an HP threshold,
  *   a revive or a combat-start shield; he heals nobody else.
  *   FRIENDLY FIRE IS A RULE WITH A TEST: nothing of his burns an ally (the one exception is plain oil / brambles / webs
@@ -331,8 +332,8 @@
   // ---- passive: Controlled Burn + Marshmallow Break ---------------------------------------------------------------
   function marshHeal(r) { return hasItem(r, MARSH) ? MARSH_HEAL_ITEM : MARSH_HEAL; }
   function passiveDesc(user) {
-    return 'When a foe his fire set Burning dies while still Burning, the fire jumps: foes next to it gain Burn ' + JUMP_BURN + '. Marshmallow Break: that also heals Rai\'el ' +
-      marshHeal(user) + ' HP, once a round.';
+    return 'When a foe his fire set Burning dies while still Burning, the fire jumps: foes next to it gain Burn ' + JUMP_BURN + '. Marshmallow Break: that, ' +
+      'or a Scorch of his orb that hits a foe, heals Rai\'el ' + marshHeal(user) + ' HP, once a round.';
   }
   function start(u) {
     if (!isRael(u)) return;
@@ -965,6 +966,8 @@
         tally(r, 'scorchHits', hits);
         tally(r, 'scorchDmg', total);
         A().maybeBark(orb, 'attack', 0.3);
+        // v3.7 lift: he toasts one on the orb. Marshmallow Break's own gate (once a round, active, self only) decides
+        if (hits > 0) marshmallow(r);
       };
       if (peek(r)) guarded(r, run); else run();
     },
@@ -1016,7 +1019,7 @@
       'He lobs flames from a distance, steers a flaming orb around the battlefield and insists, every time, that it is a ' +
       'controlled burn. He is also Pebbles\'s master. The dog disputes the wording.',
     color: EMBER, unlock: null, pronoun: 'he',
-    stats: { hp: 24, ap: 3, mov: 4, armor: 0, init: 0 }, growth: { hp: 4 }, flags: {}, resist: {},
+    stats: { hp: 26, ap: 3, mov: 4, armor: 0, init: 0 }, growth: { hp: 4 }, flags: {}, resist: {},   // v3.7 lift: hp 24 -> 26
     sprite: RAE_SPRITE,
     basic: 'rae_basic', signature: 'rae_signature',
     passive: PASSIVE,

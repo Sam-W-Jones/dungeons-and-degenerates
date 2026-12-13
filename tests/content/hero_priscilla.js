@@ -214,7 +214,7 @@
     });
     const pd = h.passive.desc;
     t.eq(pd, 'Each fight her master sends a sidequest: collect things. She bags them on or next to her (within 2 tiles of her when the fight is won), or by defeating the foe herself. ' +
-      'Done: a Gold Star (+1 AP now and each later turn) and she heals 5 HP.', 'passive desc, word for word');
+      'Done: a Gold Star (+1 AP now and each later turn) and she heals 7 HP.', 'passive desc, word for word');
     t.ok(words(pd) <= 50, 'passive ≤ 50 words (' + words(pd) + ')');
     t.eq(h.passive.name, 'Sidequest!', 'passive: Sidequest!');
     t.eq(JSON.stringify(Object.keys(h.passive.hooks).sort()), JSON.stringify(['onCombatEnd', 'onCombatStart', 'onEnterTile', 'onStatusApplied', 'onTurnStart']),
@@ -719,9 +719,9 @@
   });
 
   // ---- 8. the biscuit ---------------------------------------------------------------------------------------------------
-  T.suite('hero_priscilla: the biscuit, her one conditional heal (D9) — 4 + level (+3 Robe) via lift:priscilla, exactly once, only on completion, only while active; never a button, a threshold, a revive or combat start', function (t) {
+  T.suite('hero_priscilla: the biscuit, her one conditional heal (D9) — 6 + level (v3.7 lift) (+3 Robe) via lift:priscilla, exactly once, only on completion, only while active; never a button, a threshold, a revive or combat start', function (t) {
     if (!ready(t)) return;
-    [[1, [], 5], [3, [], 7], [6, [], 10], [1, ['pri_biscuit_robe'], 8]].forEach(function (c) {
+    [[1, [], 7], [3, [], 9], [6, [], 12], [1, ['pri_biscuit_robe'], 10]].forEach(function (c) {
       fight({ errand: 'pri_q_corpses', heroes: [{ x: 0, y: 4, level: c[0], items: c[1] }], enemies: [{ id: 'test_mortar', x: 6, y: 2 }, { id: 'test_mortar', x: 6, y: 4 }, { id: 'test_mortar', x: 6, y: 6 }] });
       const u = Pr();
       t.eq(P().healOf(u), c[2], 'L' + c[0] + (c[1].length ? ' + Robe' : '') + ': the biscuit heals ' + c[2]);
@@ -736,7 +736,7 @@
     let u = Pr();
     hero('test_knight').hp = 1;
     let calls = healCalls(function () { A().kill(foes()[0], u); A().kill(foes()[1], u); });
-    t.ok(lifts(calls).length === 1 && lifts(calls)[0].n === 5 && lifts(calls)[0].healed === 0 && hero('test_knight').hp === 1, 'at full HP the call is made (0 healed); the hurt knight gets nothing');
+    t.ok(lifts(calls).length === 1 && lifts(calls)[0].n === 7 && lifts(calls)[0].healed === 0 && hero('test_knight').hp === 1, 'at full HP the call is made (0 healed); the hurt knight gets nothing');
     // every use that leaves the errand open leaves her HP unchanged; combat start HP- and Block-neutral
     fight({ errand: 'pri_q_corpses', heroes: [{ x: 0, y: 4, hp: 10 }], enemies: [{ id: 'test_mortar', x: 3, y: 4, hpMult: 9 }, { id: 'test_mortar', x: 6, y: 4 }, { id: 'test_mortar', x: 6, y: 6 }] });
     u = Pr();
@@ -1008,7 +1008,7 @@
     t.ok(DD.getQuestKind('pri_q_corpses').tip(rec(), S()).indexOf('(graded on a curve)') >= 0, 'the tooltip says so');
     fight({ errand: 'pri_q_corpses', heroes: [{ x: 0, y: 4, items: ['pri_biscuit_robe'] }], enemies: enemies });
     u = Pr();
-    t.ok(u.maxHp === 29 && P().healOf(u) === 8 && /heals 8 HP\.$/.test(P().passiveDesc(u)), 'Robe: 29 HP, the biscuit 8, the passive desc prints it');
+    t.ok(u.maxHp === 29 && P().healOf(u) === 10 && /heals 10 HP\.$/.test(P().passiveDesc(u)), 'Robe: 29 HP, the biscuit 10 (v3.7 lift: was 8), the passive desc prints it');
   });
 
   // ---- 21. previews ---------------------------------------------------------------------------------------------------------
@@ -1048,7 +1048,7 @@
     const n0 = specs().length;
     const prev = DD.Combat.preview(u, sl, 4, 4);
     const e = prev && prev.perUnit[u.id];
-    t.ok(e && e.heal === 5 && e.statuses.indexOf('pri_gold_star') >= 0, 'the preview shows +5 and ⭐: ' + (e && e.text));
+    t.ok(e && e.heal === 7 && e.statuses.indexOf('pri_gold_star') >= 0, 'the preview shows +7 (v3.7 lift: 6 + level 1) and ⭐: ' + (e && e.text));
     t.ok(q.status === 'open' && q.have === 0 && specs().length === n0 && !has(u, 'pri_gold_star') && u.hp === 10, 'the real state untouched');
   });
 

@@ -187,16 +187,16 @@
     t.ok(s42.indexOf('AP, cooldowns, charges and Hype for using a skill still count') >= 0, 'D4: …and that AP, cooldowns, charges and Hype for using a skill still count');
   });
 
-  T.suite('docs: DESIGN wind-ups, Hoard Piles and Wet match the game (only bosses and a few elites wind up; flyers pocket loot)', function (t) {
+  T.suite('docs: DESIGN wind-ups, Hoard Piles and Wet match the game (only bosses and a few other enemies wind up; flyers pocket loot)', function (t) {
     const d = docs(t, ['docs/DESIGN.md', 'js/ui/combat_hud.js']);
     if (!d) return;
     const design = d['docs/DESIGN.md'], all = flat(design);
-    // text-tone-17: five elites wind up too (the HUD's Round tooltip words)
+    // text-tone-17: five elites wind up too, and (v3.7) a few act 2-3 normal enemies (the HUD's Round tooltip words)
     const elites = Object.keys(DD.defs.enemies || {}).map(function (k) { return DD.defs.enemies[k]; }).filter(function (e) { return e.tier === 'elite'; });
     t.ok(elites.length > 0, 'elites are registered');
-    t.ok(d['js/ui/combat_hud.js'].indexOf('Only bosses and a few elites wind up their biggest attacks') >= 0, 'the HUD says "Only bosses and a few elites wind up their biggest attacks"');
+    t.ok(d['js/ui/combat_hud.js'].indexOf('Only bosses and a few other enemies wind up their biggest attacks') >= 0, 'the HUD says "Only bosses and a few other enemies wind up their biggest attacks"');
     t.ok(!/only bosses wind up/i.test(all) && !/only bosses' wind-ups/i.test(all), 'DESIGN never says "only bosses wind up" (the Mimic, Mama Owlbear, the dragon, the Death Knight and the Pit Fiend do too)');
-    t.ok(all.indexOf('only bosses and a few elites wind up their biggest attacks') >= 0, 'DESIGN §1 uses the game\'s words');
+    t.ok(all.indexOf('only bosses and a few other enemies wind up their biggest attacks') >= 0, 'DESIGN §1 uses the game\'s words');
     // review-open-14: the wind-up skew rule as built (AI.lastsToLanding)
     t.ok(typeof DD.AI.lastsToLanding === 'function' && typeof DD.AI.rollSkew === 'function', 'the engine rolls a wind-up\'s skew once and checks it lasts to the landing');
     t.ok(flat(section(design, '### 4.1')).indexOf('only if the Dazzle or Confuse lasts until the wind-up lands') >= 0, 'DESIGN §4.1 states the skew rule: the marked tiles move only if the Dazzle or Confuse lasts until the wind-up lands');

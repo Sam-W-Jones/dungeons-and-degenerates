@@ -126,7 +126,7 @@
     t.ok(h.name === 'Basanos' && h.epithet && /werewolf/i.test(h.race) && h.cls, 'name, epithet, race (werewolf), class');
     t.ok(h.complexity >= 1 && h.complexity <= 3 && h.role && h.blurb.length > 60 && /^#[0-9a-f]{6}$/i.test(h.color), 'role, complexity, blurb, color');
     t.eq(h.unlock, null, 'available from the start (unlock: null)');
-    t.ok(h.stats.hp >= 20 && h.stats.hp <= 36 && h.stats.ap === 3 && h.stats.mov === 4 && h.stats.armor === 0, 'stats in DESIGN §5 ranges (28 HP, 3 AP, move 4)');
+    t.ok(h.stats.hp >= 20 && h.stats.hp <= 36 && h.stats.ap === 3 && h.stats.mov === 4 && h.stats.armor === 0, 'stats in DESIGN §5 ranges (30 HP since the v3.7 lift, 3 AP, move 4)');
     t.eq(h.stats.init, 2, 'initiative modifier +2');
     t.ok(h.growth.hp >= 3 && h.growth.hp <= 5, 'growth');
     t.eq(h.basic, 'bas_sword', 'basic: Silvered Sword (human form)');
@@ -144,8 +144,8 @@
       if (HUMAN.indexOf(id) >= 0) t.eq(f, 'human', id + ' is a human skill');
       else if (WOLF.indexOf(id) >= 0) t.eq(f, 'wolf', id + ' is a wolf skill');
       else t.eq(f, null, id + ' works in both forms');
-      // Nov 18 (conditional healing): Transform's mend carries the crowd clause ("+2 for each adjacent foe (max +4)"): ≤ 32
-      const cap = id === 'bas_transform' ? 32 : 28;
+      // Nov 18 (conditional healing): Transform's mend carries the crowd clause ("+2 for each adjacent foe (max +4)"; v3.7 lift: the hide clause): ≤ 38
+      const cap = id === 'bas_transform' ? 38 : 28;
       for (let lv = 1; lv <= 3; lv++) t.ok(desc(id, lv).split(/\s+/).length <= cap, id + ' L' + lv + ' desc reads in one breath (≤ ' + cap + ' words: ' + desc(id, lv) + ')');
       if (f) t.ok(desc(id, 1).indexOf(f === 'wolf' ? 'Werewolf form:' : 'Human form:') === 0, id + ': its desc names its form');
     });
@@ -278,7 +278,7 @@
       t.eq(lines.length, 1, 'L' + lv + ': one log line ("' + (lines[0] || '') + '")');
       const live = desc('bas_transform', lv, u);
       t.ok(live.indexOf('heals you ' + M + ' HP, +' + L.perFoe + ' for each adjacent foe (max +' + L.foeCap + '); used this turn.') >= 0, 'L' + lv + ': the live desc says it is spent (Nov 18: "; used this turn" after the crowd clause): ' + live);
-      t.ok(words(live) <= 34, 'L' + lv + ': the live desc still reads in one breath (' + words(live) + ' words; ≤ 34 with the Nov 18 crowd clause, was ≤ 28)');
+      t.ok(words(live) <= 40, 'L' + lv + ': the live desc still reads in one breath (' + words(live) + ' words; ≤ 40 with the Nov 18 crowd clause and the v3.7 hide clause, was ≤ 28)');
       t.ok(desc('bas_transform', lv).indexOf('used this turn') < 0, 'L' + lv + ': the desc without a user never says "used this turn"');
       t.eq(mendOf(t, u, 'L' + lv + ' Transform back (wolf → man)'), 0, 'L' + lv + ': the second switch this turn heals 0');
       t.ok(!wolf(u) && u.ap === 1, 'L' + lv + ': a man again, 1 AP left');
@@ -315,7 +315,7 @@
     fight({ heroes: [{ x: 2, y: 4, skills: ['bas_transform'] }], enemies: [{ id: 'test_grunt', x: 3, y: 4 }] });
     u = B();
     A().damage(foes()[0], u, 16, { cause: 'other' });
-    t.ok(wolf(u) && u.hp === 12, 'Hair Trigger on his turn: a wolf at exactly 12 HP (no heal)');
+    t.ok(wolf(u) && u.hp === 14, 'Hair Trigger on his turn: a wolf at exactly 14 HP (30 - 16, no heal)');
     // Nov 18: the grunt next to him is a crowd of one (+2)
     t.eq(mendOf(t, u, 'Transform back after Hair Trigger'), Bz().MEND[0] + Bz().CROWD_PER, 'his first chosen switch that turn still heals ' + Bz().MEND[0] + ' (+' + Bz().CROWD_PER + ' for the grunt next to him)');
     // [review sustain] so the desc says "first Transform", not "first switch": the Hair Trigger switch above was his
@@ -353,15 +353,15 @@
   T.suite('hero_basanos: Hair Trigger (below half HP → werewolf, free)', function (t) {
     fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 3, y: 4 }] });
     const u = B(), g = foes()[0];
-    t.eq(u.maxHp, 28, '28 max HP');
-    A().damage(g, u, 14, { cause: 'other' });
-    t.ok(u.hp === 14 && !wolf(u), 'exactly half (14/28): still human');
+    t.eq(u.maxHp, 30, '30 max HP (v3.7 lift: 28)');
+    A().damage(g, u, 15, { cause: 'other' });
+    t.ok(u.hp === 15 && !wolf(u), 'exactly half (15/30): still human');
     const ap0 = u.ap;
     A().damage(g, u, 1, { cause: 'other' });
-    t.ok(u.hp === 13 && wolf(u), 'below half: the werewolf gets out');
+    t.ok(u.hp === 14 && wolf(u), 'below half: the werewolf gets out');
     t.ok(u.ap === ap0 && u.basic.id === 'bas_claw' && u.mov === 6, 'free: no AP spent; Claw and +2 move at once');
     A().damage(g, u, 2, { cause: 'other' });
-    t.ok(wolf(u) && u.hp === 11, 'already a wolf: nothing changes');
+    t.ok(wolf(u) && u.hp === 12, 'already a wolf: nothing changes');
     // transforming back while low: the next real hit turns him again; a fully blocked hit does not
     fight({ heroes: [{ x: 2, y: 4, skills: ['bas_transform'] }], enemies: [{ id: 'test_grunt', x: 3, y: 4 }] });
     const v = B(), g2 = foes()[0];
@@ -403,7 +403,7 @@
     t.ok(coat.desc.length <= 120 && coat.flavor.length <= 120 && !/heal/i.test(coat.desc), 'Coat desc / flavor short; it no longer heals');
     fight({ heroes: [{ x: 2, y: 4, items: ['bas_wolfsbane_coat'], skills: ['bas_transform'] }], enemies: [{ id: 'test_grunt', x: 6, y: 4 }] });
     const c = B();
-    t.eq(c.maxHp, 32, 'Coat: +4 max HP');
+    t.eq(c.maxHp, 34, 'Coat: +4 max HP (30 + 4)');
     c.hp = 22;
     use(t, c, c.skills[0], c.x, c.y, 'Transform (coat)');
     t.ok(wolf(c) && c.hp === 22 + Bz().MEND[0] && c.block === 0, 'a chosen Transform into the wolf: the mend (+' + Bz().MEND[0] + '), no Block (' + c.hp + ' HP, ' + c.block + ' Block)');
@@ -422,11 +422,11 @@
     A().cleanse(c, 'buff');
     A().addStatus(c, 'silenced', { turns: 1 }, foes()[0]);
     t.ok(!wolf(c) && c.block === 0, 'dispelled back into a man: no Coat Block');
-    // Hair Trigger with the Coat: exactly 15 HP (no heal)
+    // Hair Trigger with the Coat: exactly 16 HP (no heal)
     fight({ heroes: [{ x: 2, y: 4, items: ['bas_wolfsbane_coat'], skills: ['bas_transform'] }], enemies: [{ id: 'test_grunt', x: 3, y: 4 }] });
     const c2 = B();
-    A().damage(foes()[0], c2, 17, { cause: 'other' });
-    t.ok(wolf(c2) && c2.hp === 15 && c2.block === 0, 'Hair Trigger with the Coat: exactly 15 HP, no heal, no Block (' + c2.hp + ')');
+    A().damage(foes()[0], c2, 18, { cause: 'other' });
+    t.ok(wolf(c2) && c2.hp === 16 && c2.block === 0, 'Hair Trigger with the Coat: exactly 16 HP (34 - 18), no heal, no Block (' + c2.hp + ')');
     // Blood Moon from human form heals nothing, with or without the Coat (and leaves the mend for Transform)
     [[], ['bas_wolfsbane_coat']].forEach(function (items) {
       const tag = items.length ? ' (Coat)' : ' (no Coat)';
@@ -1439,7 +1439,7 @@
       const Lv = DD.skillLevel(def, lv), C = Bz().CLAW_LV[lv - 1];
       t.ok(Lv.perFoe === 2 && Lv.foeCap === 4 && Lv.mend === Bz().MEND[lv - 1] && Lv.heal === undefined, 'L' + lv + ': mend ' + Lv.mend + ', perFoe 2, foeCap 4 (no level key named heal)');
       t.eq(desc('bas_transform', lv), 'Switch between human and werewolf. Your first Transform each turn heals you ' + Lv.mend + ' HP, +' + Lv.perFoe +
-        ' for each adjacent foe (max +' + Lv.foeCap + '). Werewolf: +2 move; basic attack Claw (' + C.dmg + ' damage, ' + C.bleed + ' Bleed).', 'L' + lv + ': the desc, word for word');
+        ' for each adjacent foe (max +' + Lv.foeCap + '). Werewolf: +2 move, 1 less damage from skill hits; basic attack Claw (' + C.dmg + ' damage, ' + C.bleed + ' Bleed).', 'L' + lv + ': the desc, word for word');
       t.ok(desc('bas_transform', lv).indexOf('heals you ' + Lv.mend + ' HP') >= 0, 'L' + lv + ': still "heals you ' + Lv.mend + ' HP" (the v2-digest docs test pins it)');
     });
     t.ok(def.kind === 'utility' && def.tags.indexOf('heal') < 0 && def.target.type === 'self', 'still a self-target utility (no heal tag: never an aimed revive)');
@@ -1479,7 +1479,7 @@
     // Hair Trigger never heals (not even with a crowd); neither does Blood Moon
     u = crowd(1, [[3, 4], [1, 4]], 0);
     calls = healCalls(function () { A().damage(foes()[0], u, 16, { cause: 'other' }); });
-    t.ok(wolf(u) && u.hp === 12 && lifts(calls).length === 0, 'Hair Trigger with two foes next to him: a wolf at 12, no lift heal');
+    t.ok(wolf(u) && u.hp === 14 && lifts(calls).length === 0, 'Hair Trigger with two foes next to him: a wolf at 14, no lift heal');
     fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }, { id: 'test_grunt', x: 1, y: 4, hpMult: 5 }] });
     u = B();
     u.hp = 10;
@@ -1523,5 +1523,70 @@
     const got = lifts(calls);
     t.ok(got.length === 1 && got[0].n === 6 && Bz().crowdAt(u) === 2, 'AutoPlay, hurt, 2 AP: walks between the two grunts, then Transforms for 6 (at ' + u.x + ',' + u.y +
       ', ' + (got[0] ? 'mend ' + got[0].n : 'no mend') + ')');
+  });
+
+  // ---- v3.7 lift (THE HEALERS, docs/notes/hero-basanos.md "v3.7 lift"): the werewolf hide; 30 max HP ----------------------
+  T.suite('hero_basanos: v3.7 lift — in werewolf form every skill hit on him deals 1 less (takenFlat; estimates and previews honest); 30 max HP', function (t) {
+    const p0 = DD.problems.length;
+    t.ok(Bz().HIDE === -1, 'HIDE -1');
+    t.ok(DD.getHero('basanos').stats.hp === 30 && DD.getHero('basanos').growth.hp === 4, 'stats: 30 HP (was 28), +4 a level');
+    fight({ heroes: [{ x: 2, y: 4, level: 5 }], enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
+    t.eq(B().maxHp, 46, 'level 5: 46 max HP (30 + 4 x 4)');
+    // the texts, exactly: the status, Transform I-III, Hair Trigger
+    t.eq(DD.getStatus('bas_wolf').desc({ id: 'bas_wolf', stacks: 1, turns: -1, data: {} }),
+      'Werewolf form: +2 move, 1 less damage from every skill hit, Claw basic attack, wolf skills ready, human skills locked. Transform to change back.', 'Werewolf status desc');
+    [1, 2, 3].forEach(function (lv) {
+      t.ok(desc('bas_transform', lv).indexOf('Werewolf: +2 move, 1 less damage from skill hits; basic attack Claw') >= 0, 'Transform ' + lv + ' desc names the hide: ' + desc('bas_transform', lv));
+    });
+    t.eq(DD.getHero('basanos').passive.desc, 'When damage leaves him below half HP, he turns into the werewolf for free (+2 move, 1 less damage from every skill hit, ' +
+      'Claw basic attack, wolf skills). Sorry in advance.', 'Hair Trigger desc, word for word');
+    // a skill hit: full as a man, 1 less as the wolf; DD.AI.estimate predicts both
+    let base = null;
+    [false, true].forEach(function (w) {
+      fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
+      const u = B(), g = foes()[0];
+      form(u, w);
+      const est = DD.AI.estimate(g, u, 6, null);
+      const h0 = u.hp;
+      A().damage(g, u, 6, { cause: 'skill' });
+      const lost = h0 - u.hp;
+      if (base === null) base = lost;
+      t.eq(lost, base - (w ? 1 : 0), (w ? 'the wolf' : 'the man') + ': a 6-damage skill hit costs ' + lost);
+      t.eq(est, lost, (w ? 'the wolf' : 'the man') + ': DD.AI.estimate predicts it (' + est + ')');
+    });
+    // not a skill hit: Bleed / burn ticks, falls: no hide
+    fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
+    form(B(), true);
+    let h0 = B().hp;
+    A().damage(foes()[0], B(), 4, { cause: 'status', tags: ['burn'] });
+    t.eq(h0 - B().hp, 4, 'the wolf: a burn tick is not reduced');
+    // an attack of opportunity on the wolf: 1 less
+    function aoo(w) {
+      fight({ heroes: [{ x: 4, y: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 5 }] });
+      const u = B();
+      form(u, w);
+      const hp = u.hp;
+      A().moveAlong(u, [{ x: 3, y: 4 }], { provoke: true });
+      return hp - u.hp;
+    }
+    const man = aoo(false), beast = aoo(true);
+    t.ok(man > 0, 'premise: the grunt makes an attack of opportunity (' + man + ')');
+    t.eq(man - beast, 1, 'the wolf takes 1 less from an attack of opportunity (' + man + ' -> ' + beast + ')');
+    // the enemy's own preview of a hit on him (the threat number the HUD shows) follows the form
+    fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
+    const g = foes()[0];
+    const asMan = DD.AI.estimate(g, B(), 5, null);
+    form(B(), true);
+    t.eq(asMan - DD.AI.estimate(g, B(), 5, null), 1, 'the AI expects 1 less against the wolf (' + asMan + ')');
+    // Hair Trigger lets the wolf out: the very next hit already meets the hide
+    fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
+    const u = B();
+    A().damage(foes()[0], u, 16, { cause: 'other' });
+    t.ok(wolf(u), 'below half: the wolf is out');
+    h0 = u.hp;
+    A().damage(foes()[0], u, 3, { cause: 'skill' });
+    t.eq(h0 - u.hp, 2, 'the next skill hit (3) costs 2');
+    const errs = DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); });
+    t.eq(errs.length, 0, 'no swallowed errors' + (errs.length ? ' — ' + errs[0].slice(0, 160) : ''));
   });
 })();

@@ -171,7 +171,7 @@
       rap_hook: 'Deal ' + N.hook + ' damage to an adjacent foe and knock it back ' + N.hookKb + ' tiles.',
       rap_gruff: 'Deal ' + N.gruff + ' psychic damage to a foe within 5 he can see. ' + rider,
       rap_kid_stuff: 'Deal ' + N.kidStuff + ' damage to an adjacent foe.',
-      rap_what: 'Yell at a foe within ' + N.whatRange + ', no line of sight needed: ' + N.what + ' psychic damage. ' + rider,
+      rap_what: 'Yell at a foe within ' + N.whatRange + ' he can see: ' + N.what + ' psychic damage. ' + rider,
       rap_scratch: 'Deal ' + N.scratch + ' psychic damage to a foe within 5 he can see. ' + rider,
       rap_bass: 'Wind-up: next turn the bass drops on the marked squares (one colour of the dance floor): ' + N.bass + ' damage to each hero and hero summon there.',
       rap_block: 'Deal ' + N.block + ' damage to an adjacent foe and Root it through its next turn.',
@@ -183,16 +183,17 @@
       t.eq(d.desc(DD.skillLevel(d, 1)), descs[id], id + ': exact desc');
     });
     const bn = sk('rap_bar_none');
-    t.ok(bn && bn.windupOnly && bn.target.los === false && JSON.stringify(bn.target.range) === '[1,30]' && bn.anchor === 'unit', 'Bar None: wind-up only, range 1-30, no line of sight, tracks a unit');
+    t.ok(bn && bn.windupOnly && bn.target.los === false && JSON.stringify(bn.target.range) === '[1,30]' && bn.anchor === 'ground', 'Bar None: wind-up only, range 1-30, no line of sight, a fixed mark (v3.7 fix: the hero\'s tile)');
     t.eq(bn.levels.map(function (L) { return L.dmg; }).join('/'), N.barNone.join('/'), 'Bar None I / II = ' + N.barNone.join(' / '));
     [1, 2].forEach(function (lv) {
-      t.eq(bn.desc(DD.skillLevel(bn, lv)), 'Wind-up: next turn the verse lands on the Called-Out hero, wherever it stands: ' + N.barNone[lv - 1] +
-        ' psychic damage, and it is Weakened through its next turn. The Verse resets.', 'Bar None ' + (lv === 1 ? 'I' : 'II') + ': exact desc');
+      t.eq(bn.desc(DD.skillLevel(bn, lv)), 'Wind-up: marks the Called-Out hero\'s tile. Next turn the verse lands there: ' + N.barNone[lv - 1] +
+        ' psychic damage to the hero or hero summon on it, and it is Weakened through its next turn. Nobody on the tile: it misses. Either way the Verse resets.',
+        'Bar None ' + (lv === 1 ? 'I' : 'II') + ': exact desc');
     });
     t.ok(sk('rap_bass').windupOnly && sk('rap_big_words').cooldown === 1, 'the bass is a wind-up; Big Words cd 1');
     t.ok(['rap_gruff', 'rap_what', 'rap_scratch', 'rap_big_words'].every(function (id) { return sk(id).tags.indexOf('diss') >= 0; }) &&
       ['rap_hook', 'rap_kid_stuff', 'rap_block', 'rap_bar_none', 'rap_bass'].every(function (id) { return sk(id).tags.indexOf('diss') < 0; }), 'the disses (and only they) are tagged diss');
-    t.ok(sk('rap_what').target.los === false && sk('rap_gruff').target.los === true && sk('rap_scratch').target.los === true, 'WHAT?! needs no sight; Gruff Talk and Scratch That do');
+    t.ok(sk('rap_what').target.los === true && sk('rap_gruff').target.los === true && sk('rap_scratch').target.los === true, 'v3.7: every diss needs sight (WHAT?!, Gruff Talk, Scratch That)');
     t.eq(JSON.stringify(DD.getEnemy(BILLY).skills) + JSON.stringify(DD.getEnemy(KID).skills) + JSON.stringify(DD.getEnemy(TURNIP).skills) + JSON.stringify(DD.getEnemy(URSA).skills),
       '["rap_hook","rap_gruff"]["rap_what","rap_kid_stuff"]["rap_scratch"]["rap_block","rap_big_words"]', 'slots (wind-ups are not slots)');
     // statuses, terrains, objects
@@ -205,7 +206,7 @@
     const mic = DD.getObject('rap_mic_stand'), spk = DD.getObject('rap_speaker'), bale = DD.getObject('rap_bale');
     t.ok(mic && mic.hp === 0 && mic.targetable === false && mic.blocksMove && !mic.blocksLos && mic.interact.ap === 1 && mic.interact.label === 'Clap Back', 'the Mic Stand: indestructible, Clap Back for 1 AP');
     t.eq(mic.desc, 'Clap Back (1 AP, next to the stand, once per round, while the goats have a verse going; not the Called-Out hero): you become the ' +
-      'Called-Out hero, the open bar hangs, a Bar None being wound up turns on you, and the crowd tips the party ' + N.clapHype + ' Hype. ' +
+      'Called-Out hero, the open bar hangs, a Bar None being wound up moves its mark to your tile, and the crowd tips the party ' + N.clapHype + ' Hype. ' +
       'Syllamin\'s clap back also deals ' + N.syllaminClap + ' psychic damage to each crew member who can see him.', 'the Mic Stand desc (addendum §9)');
     t.ok(spk && spk.hp === N.speakerHp && spk.targetable === true && spk.blocksLos && spk.yawAware && spk.desc.indexOf(N.speakerHp + ' HP') >= 0 &&
       /any single-target damage skill can break it/.test(spk.desc), 'Speaker Stack: ' + N.speakerHp + ' HP, aimable, the uniform object words');
@@ -280,7 +281,7 @@
   });
 
   // ---- skills against their descs ----------------------------------------------------------------------------------------
-  T.suite('boss_goats: skills — desc == execute (hook, Headliner, sight, WHAT?! through a post, Writer\'s Block, Big Words, the bass, Bar None I / II)', function (t) {
+  T.suite('boss_goats: skills — desc == execute (hook, Headliner, sight, WHAT?! needs sight too (v3.7), Writer\'s Block, Big Words, the bass, Bar None I / II)', function (t) {
     if (!ready(t)) return;
     const N = G().N;
     // Catchy Hook: 9 and a knockback of 2
@@ -306,8 +307,16 @@
     t.ok(!DD.Targeting.isValidTarget(who(BILLY), sk('rap_gruff'), 3, 10), 'Gruff Talk needs sight');
     t.ok(!DD.Targeting.isValidTarget(who(TURNIP), sk('rap_scratch'), 4, 10) || DD.Grid.los(who(TURNIP), m4), 'Scratch That needs sight');
     pos(who(KID), 3, 8); pos(who(BILLY), 2, 8);
-    t.ok(DD.Targeting.isValidTarget(who(KID), sk('rap_what'), 3, 10), 'WHAT?! needs none');
-    t.eq(hpLost(m4, function () { useNow(who(KID), 'rap_what', m4); }), exp(N.what), 'WHAT?! through the post: ' + exp(N.what) + ' psychic');
+    t.ok(!DD.Targeting.isValidTarget(who(KID), sk('rap_what'), 3, 10), 'v3.7: WHAT?! needs sight too (not through the post)');
+    const open = DD.Grid.emptyTilesNear(3, 10, 3).filter(function (p) {
+      const d = Math.abs(p.x - 3) + Math.abs(p.y - 10);
+      return d >= 1 && d <= N.whatRange && DD.Grid.los(p, m4);
+    })[0];
+    if (t.ok(!!open, 'a tile that sees the mage')) {
+      pos(who(KID), open.x, open.y);
+      t.ok(DD.Targeting.isValidTarget(who(KID), sk('rap_what'), 3, 10), 'in sight: a valid target');
+      t.eq(hpLost(m4, function () { useNow(who(KID), 'rap_what', m4); }), exp(N.what), 'WHAT?! in sight: ' + exp(N.what) + ' psychic');
+    }
     // Writer's Block and Big Words (the bear, brought in by his entrance)
     scene(5, { test_knight: [6, 13], test_mage: [4, 13] });
     act(function () { G().entrance(); });
@@ -356,7 +365,8 @@
       setVerse(3);
       turn(h);
       const bi = windup(h, 'rap_bar_none');
-      if (!t.ok(!!bi && bi.level === c[1] && bi.unitId === k.id, h.name + ' winds up Bar None ' + (c[1] === 1 ? 'I' : 'II') + ' on the Called-Out hero')) return;
+      if (!t.ok(!!bi && bi.level === c[1] && bi.anchor === 'ground' && bi.abs && bi.abs.x === k.x && bi.abs.y === k.y,
+        h.name + ' winds up Bar None ' + (c[1] === 1 ? 'I' : 'II') + ' on the Called-Out hero\'s tile (v3.7 fix: a fixed mark)')) return;
       const marked = DD.AI.intentDmg(h, bi);
       t.eq(marked, exp(N.barNone[c[1] - 1]), 'marked ' + marked);
       bare(k);
@@ -484,7 +494,7 @@
   });
 
   // ---- Bar None --------------------------------------------------------------------------------------------------------
-  T.suite('boss_goats: Bar None — wound up at 3 bars, never by a silenced holder, tracks, lands, a new call-out by damage (summons count for owners)', function (t) {
+  T.suite('boss_goats: Bar None — wound up at 3 bars, never by a silenced holder, marks the hero\'s tile (v3.7 fix), lands, a new call-out by damage (summons count for owners)', function (t) {
     if (!ready(t)) return;
     const N = G().N;
     const place = { test_knight: [7, 13], test_mage: [2, 13], test_cleric: [12, 13], test_rogue: [13, 13], rap_billy: [7, 9], rap_kid: [9, 12], rap_turnip: [5, 12] };
@@ -498,16 +508,21 @@
     t.ok(!windup(kid, 'rap_bar_none'), 'only the Golden Mic holder winds it up');
     turn(b);
     const it = windup(b, 'rap_bar_none');
-    t.ok(it && it.unitId === k.id && R().pending === b.id && !R().landed, 'Verse 3: Billy winds up Bar None at the end of his turn, tracking the Called-Out hero');
+    t.ok(it && it.anchor === 'ground' && it.abs.x === k.x && it.abs.y === k.y && R().pending === b.id && !R().landed,
+      'Verse 3: Billy winds up Bar None at the end of his turn, on the Called-Out hero\'s tile');
     t.ok(logHas(/Billy Bleatz winds up Bar None/), 'the engine logs the wind-up');
     const rule = S().rules.filter(function (r) { return r.id === 'rap_verse'; })[0];
     t.eq(rule.name, '📝 BAR NONE ⏳ → Sir Testsalot', 'the chip');
     t.ok(/Now: Bar None ⏳ on Sir Testsalot \(Billy Bleatz\)\.$/.test(rule.desc), 'the tooltip');
     useNow(kid, 'rap_what', k);
     t.ok(!R().open && R().verse === 3, 'no bars while Bar None is pending');
-    pos(k, 10, 13);
+    // v3.7 fix (the lead's call): the mark stays on the tile; a hero who steps off it is out of the verse
+    act(function () { DD.Act.moveAlong(k, [{ x: 8, y: 13 }], { action: false }); });
     const tp = DD.AI.intentTarget(b, it);
-    t.ok(tp && tp.x === 10 && tp.y === 13, 'it follows the hero');
+    t.ok(k.x === 8 && tp && tp.x === 7 && tp.y === 13, 'it does not follow the hero: the mark stays on his old tile');
+    t.eq(rule.name, '📝 BAR NONE ⏳ → nobody', 'the chip follows the step at once (onEnterTile): nobody on the mark');
+    act(function () { DD.Act.moveAlong(k, [{ x: 7, y: 13 }], { action: false }); });
+    t.eq(rule.name, '📝 BAR NONE ⏳ → Sir Testsalot', '…and names him again when he steps back on');
     // the new call-out: the hero who hurt the crew most since the last call-out; a summon's damage counts for its owner
     const mg = who('test_mage'), cl = who('test_cleric');
     let hound = null;
@@ -548,7 +563,7 @@
     t.ok(R().stats.bars === 1 && R().verse === 3 && windup(who(BILLY), 'rap_bar_none'), 'Billy finishes the third bar and winds up in the same turn');
   });
 
-  T.suite('boss_goats: Bar None — interrupted, fizzled (stealth, a downed hero), a Dazzled miss, the holder killed (Tribute, the mic passes)', function (t) {
+  T.suite('boss_goats: Bar None — interrupted, missed (the hero stepped off the mark: v3.7 fix), a downed hero, a Dazzled miss, the holder killed (Tribute, the mic passes)', function (t) {
     if (!ready(t)) return;
     const place = { test_knight: [7, 13], test_mage: [2, 13], test_cleric: [12, 13], test_rogue: [13, 13], rap_billy: [7, 9], rap_kid: [9, 12], rap_turnip: [5, 12] };
     const cancels = [];
@@ -568,27 +583,41 @@
         t.ok(logHas(/Bar None falls flat\. The verse is dead\./), id + ': logged');
       });
     } finally { DD.Events.off('windup:cancel', on); }
-    // the Called-Out hero stealths: it fizzles at the landing, the Verse resets at the holder's turn end
+    // v3.7 fix (the lead's call and pin): the Called-Out hero steps off the marked tile: Bar None lands on an empty tile,
+    // misses, the Verse resets at the holder's turn end, no new call-out
     scene(55, place);
     const b = who(BILLY), k = who('test_knight');
     setVerse(3);
     turn(b);
-    act(function () { DD.Act.addStatus(k, 'stealth', { turns: 3 }); });
-    t.eq(S().rules.filter(function (r) { return r.id === 'rap_verse'; })[0].name, '📝 BAR NONE ⏳ → nobody', 'the chip knows it has lost the hero');
+    const mark = windup(b, 'rap_bar_none').abs;
+    pos(k, 10, 13);
+    G().sync(S());
+    t.eq(S().rules.filter(function (r) { return r.id === 'rap_verse'; })[0].name, '📝 BAR NONE ⏳ → nobody', 'the chip knows nobody stands on the mark');
+    t.ok(!DD.Grid.unitAt(mark.x, mark.y), 'the marked tile is empty');
     const hp = k.hp;
     turn(b);
-    t.ok(k.hp === hp && R().verse === 0 && !R().pending && R().stats.fizzled === 1 && R().mark === k.id, 'stealthed: it fizzles, the Verse resets, no new call-out');
-    // [review] the chip follows the tracked hero back: stealth broken, or a Help Up, before the landing (no hook fires on a
-    // revive: the chip re-reads at every turn boundary), so it never says "nobody" about a hero it will hit
+    t.ok(k.hp === hp && R().verse === 0 && !R().pending && R().stats.fizzled === 1 && R().stats.missed === 1 && R().mark === k.id,
+      'Bar None misses a hero who left the marked tile: nobody hit, the Verse resets, no new call-out');
+    t.ok(logHas(/Bar None lands on an empty tile./), 'logged');
+    // the mark is a tile: stealth alone no longer dodges it (stepping off does)
+    scene(60, place);
+    const b7 = who(BILLY), k7 = who('test_knight');
+    setVerse(3);
+    turn(b7);
+    act(function () { DD.Act.addStatus(k7, 'stealth', { turns: 3 }); });
+    const d7 = hpLost(k7, function () { turn(b7); });
+    t.ok(d7 === exp(G().N.barNone[0]) && R().stats.barNone === 1, 'a stealthed hero still standing on the mark is hit (' + d7 + ')');
+    // [review] the chip follows who stands on the mark: a step off and back (onEnterTile), or a Help Up before the landing (no
+    // hook fires on a revive: the chip re-reads at every turn boundary), so it never says "nobody" about a hero it will hit
     scene(61, place);
     const b6 = who(BILLY), k6 = who('test_knight');
     const chip6 = function () { return S().rules.filter(function (r) { return r.id === 'rap_verse'; })[0].name; };
     setVerse(3);
     turn(b6);
-    act(function () { DD.Act.addStatus(k6, 'stealth', { turns: 3 }); });
-    t.eq(chip6(), '📝 BAR NONE ⏳ → nobody', 'stealthed: → nobody');
-    act(function () { DD.Act.removeStatus(k6, 'stealth'); });
-    t.eq(chip6(), '📝 BAR NONE ⏳ → Sir Testsalot', 'stealth broken before the landing: the chip names him again');
+    act(function () { DD.Act.moveAlong(k6, [{ x: 8, y: 13 }], { action: false }); });
+    t.eq(chip6(), '📝 BAR NONE ⏳ → nobody', 'stepped off the mark: → nobody');
+    act(function () { DD.Act.moveAlong(k6, [{ x: 7, y: 13 }], { action: false }); });
+    t.eq(chip6(), '📝 BAR NONE ⏳ → Sir Testsalot', 'back on the mark before the landing: the chip names him again');
     k6.hp = 1;
     hit(who(KID), k6, 20);
     t.ok(k6.downed && chip6() === '📝 BAR NONE ⏳ → nobody', 'downed: → nobody');
@@ -597,7 +626,7 @@
     t.eq(chip6(), '📝 BAR NONE ⏳ → Sir Testsalot', 'helped up: by the next turn boundary the chip names him again');
     const hp6 = k6.hp;
     turn(b6);
-    t.ok(k6.hp < hp6 && R().stats.barNone === 1, 'and Bar None lands on him (the engine tracks a revived hero)');
+    t.ok(k6.hp < hp6 && R().stats.barNone === 1, 'and Bar None lands on him (he was helped up on the mark)');
     // the Called-Out hero goes down: reset, a new call-out, the pending wind-up fizzles
     scene(56, place);
     const b2 = who(BILLY), k2 = who('test_knight');
@@ -702,10 +731,10 @@
     setVerse(3);
     turn(b);
     const it = windup(b, 'rap_bar_none');
-    t.eq(it && it.unitId, k2.id, 'Bar None on the knight');
+    t.ok(!!it && it.abs.x === k2.x && it.abs.y === k2.y, 'Bar None on the knight\'s tile');
     turn(m2);
     DD.Combat.interact(m2, 7, 6);
-    t.ok(it.unitId === m2.id && R().mark === m2.id, 'the clap re-points it at the clapper');
+    t.ok(it.abs.x === m2.x && it.abs.y === m2.y && R().mark === m2.id, 'the clap moves its mark to the clapper\'s tile');
     const marked = DD.AI.intentDmg(b, it);
     t.eq(marked, exp(N.barNone[0], N.micGuard), 'its number: ' + N.barNone[0] + ' + Headliner ' + N.micGuard + ' (the clapper is next to the stand)');
     const kh = k2.hp, d = hpLost(m2, function () { turn(b); });
@@ -977,6 +1006,7 @@
     act(function () { DD.Act.destroyObject(4, 1, k); DD.Act.destroyObject(10, 1, k); });
     t.ok(G().speakers(S()) === 0 && R().stats.speakers === 2, 'both Speaker Stacks broken');
     t.ok(logHas(/The last Speaker Stack goes down\. The beat stops\./), 'logged');
+    k.hp = k.maxHp;     // v3.7: the bass (24) can outweigh what the knight has left
     const hp = k.hp;
     turn(tn);
     t.eq(hp - k.hp, exp(N.bass), 'the pending bass still lands (' + exp(N.bass) + ')');
@@ -1282,6 +1312,22 @@
   });
 
   // ---- robustness ---------------------------------------------------------------------------------------------------------------
+  T.suite('boss_goats: v3.7 — Lil\' Kid\'s WHAT?! needs sight: from behind a post he steps to a spot that sees his mark, then yells', function (t) {
+    if (!ready(t)) return;
+    const N = G().N;
+    scene(4, { test_mage: [3, 10], rap_kid: [3, 8] });
+    const kid = who(KID), m = who('test_mage');
+    t.ok(!DD.Grid.los(kid, m), 'the post at (3,9) hides the mage from him');
+    const struck = [];
+    DD.Act.addRule({ id: 'test_rap_what', name: 'what', silent: true, hooks: { onTakeDamage: function (d) {
+      if (!DD.Act.simulating && d.skill && d.skill.id === 'rap_what') struck.push({ v: d.target, from: { x: kid.x, y: kid.y } });
+    } } });
+    try { S().aiOff = false; plan(kid); } finally { DD.Act.removeRule('test_rap_what'); S().aiOff = true; }
+    t.ok(struck.length >= 1, 'he yells WHAT?! this turn (' + struck.length + ')');
+    t.ok(struck.every(function (s) { return DD.Grid.los(s.from, s.v) && Math.abs(s.from.x - s.v.x) + Math.abs(s.from.y - s.v.y) <= N.whatRange; }),
+      'every WHAT?! comes from a tile that sees its target within ' + N.whatRange);
+  });
+
   T.suite('boss_goats: robustness — each member alone in a bare sandbox acts, every wind-up honest under the area watch', function (t) {
     if (!ready(t)) return;
     CREW.forEach(function (id) {

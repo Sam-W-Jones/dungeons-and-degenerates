@@ -1756,7 +1756,7 @@
         t.ok(C.current() === mg && mg.block === 0 && mg.ap === 3 && !(mg.apBank > 0), 'her next turn: Block gone, 3 AP, nothing banked from the leftovers');
       });
       section('monsters act without warning', function () {
-        tip(/^Monsters act the moment their turn comes up, without warning\. Only bosses and a few elites wind up their big moves first/);
+        tip(/^Monsters act the moment their turn comes up, without warning\. Only bosses and a few others wind up their big moves first/);
         sb({ enemyAi: true, heroes: [H(3, 3, 'test_mage')], enemies: [E(4, 3)] });
         const mg = hero(), gr = foe();
         t.eq(gr.intents.length, 0, 'nothing announced ahead');
@@ -2652,7 +2652,7 @@
     t.ok(!!order && !/\b(?:one|two|three|four|five|six|\d+)\b/i.test(order), 'the order tip is count-free: "' + order + '"');
     ['A bar takes two goats: one starts it, another finishes it. Shut one up in between and the bar hangs.',
       'Clap back at the Rapping Goats\' mic stand: their verse turns on you. Send your sturdiest hero.',
-      'The goats need to see who they diss. Hay bales and barn posts hide you. Lil\' Kid just yells, though.',
+      'The goats need to see who they diss. Hay bales and barn posts hide you, even from Lil\' Kid.',
       'At half health the Rapping Goats wake whatever is snoring in the hay. It is a bear. It writes poetry.'].forEach(function (x) {
       t.ok(tips.indexOf(x) >= 0, 'the goats\' tip: "' + x + '"');
     });
@@ -2784,7 +2784,7 @@
     section('the Rapping Goats', function () {
       tip(/^A bar takes two goats: one starts it, another finishes it\./);
       tip(/^Clap back at the Rapping Goats' mic stand: their verse turns on you\./);
-      tip(/^The goats need to see who they diss\. Hay bales and barn posts hide you\. Lil' Kid just yells, though\./);
+      tip(/^The goats need to see who they diss\. Hay bales and barn posts hide you, even from Lil' Kid\./);
       tip(/^At half health the Rapping Goats wake whatever is snoring in the hay\. It is a bear\. It writes poetry\./);
       const enc = DD.getEncounter('boss_goats');
       if (!need('the Rapping Goats (goats.js)', enc)) return;
@@ -2793,7 +2793,7 @@
       t.ok(!!mic && !!mic.interact, 'the Mic Stand: Clap Back (an interact)');
       const bale = DD.getObject('rap_bale'), what = DD.getSkill('rap_what'), gruff = DD.getSkill('rap_gruff');
       t.ok(!!bale && bale.blocksLos === true, 'Hay Bales block line of sight');
-      t.ok(!!what && what.target && what.target.los === false && !!gruff && (gruff.target || {}).los !== false, 'Lil\' Kid\'s WHAT?! needs no sight; Billy\'s Gruff Talk does');
+      t.ok(!!what && what.target && what.target.los === true && !!gruff && (gruff.target || {}).los !== false, 'v3.7: Lil\' Kid\'s WHAT?! needs sight, like Billy\'s Gruff Talk');
       t.ok(!!DD.getEnemy('rap_ursa'), 'the bear lyricist (Ursa Verse)');
     });
     tips.forEach(function (x) { t.ok(checked[x] || A4_SOURCE_ONLY.some(function (re) { return re.test(x); }), 'act-4 tip checked: "' + x + '"'); });

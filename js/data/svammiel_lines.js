@@ -13,6 +13,7 @@
  *   svam_phase_goats           the bear's entrance at the goats (goats.js says it); svam_sulk_<lane> his quip when a door falls
  *   svam_bribe                 a Bribe bought his rule off; svam_reason the "Reason: …" of every cheat line
  *   svam_quip_<cheat>          his bubble with a cheat card; svam_counter_<cheat> the demoted DM's whispered counter
+ *   svam_honest_<band>         v3.7: his bubble when he rolls the honest d20 out loud (1 / low / high / 20)
  * Rules: bubbles ≤ 70 characters (the DM's counters are log lines, ≤ 160). A line about a hero names that hero in exact
  * case and no other hero (the party filter is case-sensitive); every other line names no hero at all ("Mayor" and
  * "Professor" included), and a hero named through a token gets no pronoun. No count of doors or heroes is ever written:
@@ -414,6 +415,9 @@
       counter: 'DM (whispering): "He shrugs off one stun, sleep, freeze or root a round. Bait it with something cheap, then do it for real."' },
     svam_nat1: { quips: ['That roll? It was a 1. I saw it. Nobody else did.', 'Natural 1! Trust me. I\'m a professional.'],
       counter: 'DM (whispering): "One big hit a round turns into a 1. Poke first, then swing."' },
+    // v3.7: Natural Twenty (Allegedly) is a snap cheat now (it costs a token; svam_nat20 below is the initiative cheat)
+    svam_snap20: { quips: ['Rolled it behind my back. Twenty. You\'re welcome.', 'Twenty! Under my wing, where dice belong.'],
+      counter: 'DM (whispering): "Every Twenty he claims burns a Fudge token. Break his Rigged Dice and he runs out of lies."' },
     // phase cheats
     svam_nat20: { quips: ['Natural 20! Take my word for it. My word is law.', 'Twenty! Again! The odds? One. The odds are one.'],
       counter: 'DM (whispering): "He goes first. Put the sturdy one in front and keep the squishy ones off the edge."' },
@@ -428,6 +432,18 @@
       counter: 'DM (whispering): "Every die of his you break leaves him less to rub out."' },
     svam_real_dice: { quips: ['Fine. My REAL dice. Don\'t touch them.', 'These dice are honest. Honestly mine.'],
       counter: 'DM (whispering): "Shooters on the dice, fighters on him. Break every one and I can finally call it."' },
+  };
+
+  // ---- v3.7: the honest d20, rolled out loud (svammiel.js honestBark): his bubble by how the roll went --------------
+  // 1: nothing (the log line has him asking the floor to swallow him); low 2-9; high 10-19; 20: a real one. No numbers:
+  // the band picks the pool, the roll itself is in the log and over his head.
+  const HONEST = {
+    1: ['Everyone saw that. Nobody saw that. Agreed? AGREED?', 'This is why I never roll where people can see.'],
+    low: ['Low. Honest. Ugh. Honesty is so overrated.', 'That roll stays between me, the die and all of you.',
+      'I meant to roll low. It\'s called mercy. Look it up.'],
+    high: ['See? I don\'t NEED to cheat. I just prefer it.', 'Honest AND good. Somebody write that down.',
+      'A fair roll, a fine roll. Don\'t get used to it.'],
+    20: ['A REAL twenty! Everybody saw it! Somebody film this!', 'No fudge, all twenty. I feel so clean. Gross.'],
   };
 
   // ---- registration ---------------------------------------------------------------------------------------------------
@@ -450,6 +466,7 @@
     R('svam_quip_' + id, CHEATS[id].quips);
     R('svam_counter_' + id, [CHEATS[id].counter]);
   });
+  Object.keys(HONEST).forEach(function (k) { R('svam_honest_' + k, HONEST[k]); });
 
   /**
    * Read-only catalogue for the suites (tests/content/svammiel_lines.js) and other owners: which keys exist and how DD.Cameo
@@ -462,13 +479,13 @@
     roast: keysOf('svam_hero_', HEROES), back: keysOf('svam_back_', HEROES), react: keysOf('svam_twist_react_', HEROES),
     cameo: keysOf('svam_cameo_', CAMEO), situation: keysOf('svam_sit_', SITUATIONS), generic: ['svam_generic'],
     interjection: Object.keys(INTERJECTIONS), sulk: keysOf('svam_sulk_', SULK), bribe: ['svam_bribe'], reason: ['svam_reason'],
-    quip: keysOf('svam_quip_', CHEATS), counter: keysOf('svam_counter_', CHEATS),
+    quip: keysOf('svam_quip_', CHEATS), counter: keysOf('svam_counter_', CHEATS), honest: keysOf('svam_honest_', HONEST),
   };
   const TRIGGER = {};
   KEYS.cameo.concat(KEYS.roast, KEYS.situation, KEYS.generic, KEYS.bribe).forEach(function (k) { TRIGGER[k] = 'start'; });
   KEYS.back.forEach(function (k) { TRIGGER[k] = 'comeback'; });
   KEYS.twist.concat(KEYS.sulk).forEach(function (k) { TRIGGER[k] = 'victory'; });
-  KEYS.react.concat(KEYS.panel, KEYS.reason, KEYS.quip, KEYS.counter, ['svam_phase', 'svam_phase_goats']).forEach(function (k) { TRIGGER[k] = 'none'; });
+  KEYS.react.concat(KEYS.panel, KEYS.reason, KEYS.quip, KEYS.counter, KEYS.honest, ['svam_phase', 'svam_phase_goats']).forEach(function (k) { TRIGGER[k] = 'none'; });
   TRIGGER.svam_down = 'heroDowned';
   TRIGGER.svam_env_kill = 'kill';
   TRIGGER.svam_member_down = 'kill';

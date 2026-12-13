@@ -2,8 +2,8 @@
  * Deckard the Trustworthy, Human Fey Warlock (he/him; h23, the 23rd hero; available from the start). A beguiler: charm,
  * swap-and-confuse, dazzle and mark from range, and a Dread form he chooses to enter. Spec: .tmp/h23/addendum-deckard.md.
  * - THE DREAD FORM (the user's correction, plan D17: it BUFFS HIM and ENEMIES FEAR HIM): Drop the Smile (1 AP) puts dec_dread
- *   on him for 2 turns, the one he casts it on counting (the cane adds one): +2 damage with every skill hit, 1 less damage
- *   from every skill hit he takes, and every damaging skill hit of his (the basic included, Dec 2) Frightens the foe. He is never
+ *   on him for 2 turns, the one he casts it on counting (the cane adds one): +2 damage with every skill hit, 2 less damage
+ *   from every skill hit he takes (1 before the v3.7 lift), and every damaging skill hit of his (the basic included, Dec 2) Frightens the foe. He is never
  *   afraid, never weakened, and nothing about the form costs him anything near foes.
  * - dec_fear (Frightened) sits on FOES (the user, Dec 2: "Flee"): on its next turn the foe FLEES, its full move away from him
  *   over safe ground (never onto a hazard, a ledge or a trigger tile, never through a wall), and that turn it never attacks
@@ -29,7 +29,8 @@
   const DREAD = 'dec_dread', FEAR = 'dec_fear';
   const CANE = 'dec_cane', COAT = 'dec_waistcoat', RING = 'dec_ring';
   const FORM_DMG = 2;            // +damage with every skill hit while in the form
-  const TAKEN = -1;              // damage taken per skill hit while in the form
+  const TAKEN = -2;              // damage taken per skill hit while in the form (v3.7 lift: -1 -> -2)
+  const LESS = -TAKEN;           // the same, as the texts say it ("2 less")
   const FEAR_MULT = 0.5;         // a Frightened foe's hits on him (0 on the turn it flees: it never attacks him then)
   const FLEE_PROVOKE = 15;       // how much farther (x10 per tile) a fleeing foe must get to risk an attack of opportunity
   const DIV = 5, DIV_COAT = 7;   // Dread Dividend (tune Dec 2, D4: was 4 / 6)
@@ -103,7 +104,7 @@
     id: DREAD, name: 'Dread Form', icon: '🌑', color: VELVET, type: 'buff', stacking: 'refresh', maxStacks: 1,
     decay: 'turnEnd', skipFresh: false, showTurns: true, defaultTurns: 2,
     desc: function () {
-      return 'Dread form: +' + FORM_DMG + ' damage with every skill hit, 1 less damage from every skill hit he takes, and every foe his ' +
+      return 'Dread form: +' + FORM_DMG + ' damage with every skill hit, ' + LESS + ' less damage from every skill hit he takes, and every foe his ' +
         'skills damage (Courtesy Bolt included) is Frightened.';
     },
     telegraphFlat: function () { return FORM_DMG; },
@@ -226,7 +227,7 @@
   // ---- the passive: Form of Dread and Dread Dividend -------------------------------------------------------
   function passiveDesc(user) {
     const turns = user ? ' for ' + plural(formTurns(user, DD.skillLevel(DD.getSkill('dec_drop_smile'), levelOf(user, 'dec_drop_smile'))), 'turn') : '';
-    return 'Drop the Smile puts him in Dread form' + turns + ': +' + FORM_DMG + ' damage per skill hit, 1 less damage taken per skill hit, and every ' +
+    return 'Drop the Smile puts him in Dread form' + turns + ': +' + FORM_DMG + ' damage per skill hit, ' + LESS + ' less damage taken per skill hit, and every ' +
       'foe his skills damage (Courtesy Bolt included) is Frightened. On its turn a Frightened foe flees its full move away from him and never attacks him; ' +
       'its hits on him deal half damage (bosses stand their ground). Dread Dividend: once a round, when a foe he Frightened is defeated, he heals ' + (user ? divN(user) : DIV) + ' HP.';
   }
@@ -336,14 +337,14 @@
     target: { type: 'self' },
     canUse: function (ctx) { return ctx && ctx.user && inForm(ctx.user) ? 'Already frightening.' : true; },
     desc: function (L, user) {
-      return 'Slips into Dread form for ' + plural(formTurns(user, L), 'turn') + ', this one counting: +' + FORM_DMG + ' damage per skill hit, 1 less taken per skill hit, ' +
+      return 'Slips into Dread form for ' + plural(formTurns(user, L), 'turn') + ', this one counting: +' + FORM_DMG + ' damage per skill hit, ' + LESS + ' less taken per skill hit, ' +
         'and every foe his skills damage (Courtesy Bolt included) is Frightened: it flees from him. Sweet Nothings and Fair Trade deal no damage.';
     },
     flavor: 'Nobody has ever seen what is under it. Nobody has asked twice.',
     forgetWarning: FORGET,
     preview: function (ctx) {
       const o = {};
-      if (ctx && ctx.user) o[ctx.user.id] = { text: '🌑 Dread form: +' + FORM_DMG + ' damage, 1 less taken, every foe he damages is Frightened' };
+      if (ctx && ctx.user) o[ctx.user.id] = { text: '🌑 Dread form: +' + FORM_DMG + ' damage, ' + LESS + ' less taken, every foe he damages is Frightened' };
       return o;
     },
     aiScore: function (ctx) { return smileScore(ctx); },

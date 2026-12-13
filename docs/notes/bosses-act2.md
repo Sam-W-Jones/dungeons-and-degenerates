@@ -13,6 +13,88 @@ Scratch (v2): `.tmp/bosses-act2-v2/` — `scene.html` + `scene.js` + `shot.sh` (
 (`scene=lich|lich_p2|lich_bones|iris|iris_reflect|iris_p2`; use ~16000 ms so the playback settles). Shots: `lich.png`,
 `lich_p2.png`, `iris.png`. The v1 scratch dirs (`.tmp/bosses-act2*`) use removed APIs.
 
+## v3.7 "Fair Fights" (Dec 7-8; B3 `v37:bosses-12`, plan §2.2 / W4)
+
+The user (Nov 29): bosses deal "generic multi-attack, undodgeable AoE damage instead of their mechanics". The rules
+for every boss (plan §2.2, answer 5): at-once untelegraphed damage <= 30% of party max per fight, no single at-once
+skill above 15%, at least half of the boss's damage from wind-ups / the puzzle / positional rules, each with a counter.
+This section supersedes the v2 numbers and rules below where they differ. Every phase, bark and joke stays.
+
+**Lich-tenstein** (`js/data/bosses/lich.js`; the Overdue Notice was 80% of his damage, 94% of party max a fight)
+- *Overdue Notice* (`:255`, numbers `N` `:35`) 12 → **4**, **cooldown 1** (every other turn), and **no Late Fees**. It
+  stays mail (nearest foe, no line of sight, any range): it is just small. Desc: "Late Fees don't apply"; his passive
+  (`:915`) says "(every other turn)".
+- *Late Fees* (`lich_late_fees` `:138`) ride on his **wind-ups only** (`WINDUPS` `:46`: Bookfall, SHHHH!, QUIET!!!, Final
+  Notice), through their hook and each wind-up's `telegraphFlat` (`feeFlat` `:120`, `:281`, `:303`, `:325`; the status no
+  longer has a `telegraphFlat`, so his at-once reach carries none). Same clock (+6 / +7 a turn, +1 per skeleton, cap
+  12), shredding a phylactery still waives them all. A wind-up shows the fees he holds; they only grow at the end of his
+  own turn, so the number the heroes see is the number that lands (a shred in between lowers it).
+- Wind-ups: Bookfall 11 → **22**, SHHHH! 9 → **17**, QUIET!!! 12 → **22**, Final Notice 20 → **35**, all + Late Fees.
+- HP 320 → **380** (494 in a campaign with his ×1.3 HP row).
+- Rotation, phases, the phylacteries, mimics, the bone pile, skeletons, Speed-Reading: unchanged.
+
+**Dr. Iris** (`js/data/bosses/beholder.js`; light touch, her generic damage was 9% already)
+- *Clinical Gaze* 6 / 7 → **5 / 6** (`N.gaze` / `N.gaze2` `:28`). It counts as a positional rule with counters: pillars and
+  mirrors (cover; only mirrors in phase 2), hugging her (she spares the tiles next to her) and a stun (a stunned Iris
+  doesn't stare). Rays, mirrors, the Eye Exam and Disintegrate work as before.
+- Review (`v37:bosses-12:review`): her wind-ups carry the requested row cut like the other three bosses' (below): Optic
+  Rays 12 → **14**, Eye Exam 12 → **14**, Disintegrate 26 → **32** (`N` `:27`). The anti-magic cone (9, at once) and the
+  floaters (5, adds) keep their numbers, so they ease with the row.
+
+**The rows.** The Lich's ×1.5 and Iris's ×1.45 encounter damage rows (`balance.js`, the tuner's) multiply every hit of
+their side, wind-ups included (contract code check (c)); G16 wants ×1.2 or under. The Lich's wind-up numbers above
+already carry that cut (contract: "the boss lanes raise wind-up numbers in their files"): at ×1.2 they hit what +50% hit
+at ×1.5 (Bookfall 26 in a fight, SHHHH! 20, QUIET!!! 26, Final Notice 42); until the tuner sets the row they hit 25%
+harder. Iris's wind-ups carry it too (review): at ×1.2 they hit 17 / 17 / 38 in a fight, exactly what 12 / 12 / 26 hit
+at ×1.45; until the tuner sets her row they hit 21% harder. Her mirror reflection is the hero's hit and her gaze a status
+hit: neither scales with the row.
+
+**Numbers** (`tools/sim.sh` acts 1-2, normal, `fair=1&tgmiss=0.33`, the requested rows set with
+`bal=act.1.boss.dmg:1.2,encounters.boss_lichtenstein.dmg:1.2,encounters.boss_dr_iris.dmg:1.2`; seeds 416600-416699 and
+416700-416779, pooled with `tools/fair_pool.sh`; `.tmp/bal-v37/bosses-12/m1.txt`, `m2.txt`, `pooled_m.txt`). Shares of
+party max per fight; gates G13-G15 in `docs/notes/v37-contract.md`:
+
+| boss | n | win | at once (G13 <= 30) | biggest at once (G14 <= 15) | wind-up | positional | adds | mechanic share (G15 >= 50) | landings that hit a hero |
+|---|---|---|---|---|---|---|---|---|---|
+| Lich-tenstein | 72 | 70 = 97.2% (90.4-99.2) | 11.2% | Overdue Notice 11.2% | 60.7% | 0.0% | 7.0% | 83.9% | 46.9% |
+| Dr. Iris | 103 | 90 = 87.4% (79.6-92.5) | 7.7% | anti-magic cone 7.7% | 32.1% | 36.5% (gaze) | 10.2% | 89.7% | 23.2% |
+
+v3.6 (m1, `.tmp/bal-fairness/m1/enemies/boss_ranked.txt`): the Lich lost 41.4% (n 29), 94% of party max a fight
+mechanic-less (80% of his damage); Iris lost 23.1% (n 39), 7% (9%). Earlier pages of this role at today's rows (Dec 7, 2
+x 50 seeds, other seeds, before the Dec 8 hero fixes; the Lich's in-fight wind-ups the same): at once Lich 11.3 / 10.9%,
+Iris 7.7 / 10.4%; wins Lich 50/50, Iris 34/49 (69%) at her ×1.45 against 87% at ×1.2 here. Act 2 cleared 89-93% in these
+pages (v3.6: 71.6%). `tgmiss=0` was not measured (G17's side numbers are the auditor's). Iris's row in these pages came
+before the review's wind-up change: at ×1.2 her rays, Exam and Disintegrate hit 14-19% softer there than they do now, so
+her 87% runs high (the Dec 7 pages at ×1.45, 69%, had today's in-fight wind-up numbers, and a harder cone and floaters).
+
+### Deviations (v3.7)
+- The Lich's wind-ups carry the requested ×1.2 row already (above): until the tuner sets it they hit 25% harder.
+- Iris's wind-ups carry it too (review, Dec 8): the build first left them at 12 / 12 / 26 ("light touch") and asked
+  "whoever owns `beholder.js` then" to raise them, an edit no later role's grant holds, so the tuner (who owns only
+  `balance.js`) could have cut her row with nothing to move the weight into. The light touch is her generic damage
+  (only the gaze changed); moving a row's weight into the wind-ups is contract code check (c) for every boss lane.
+  Until the tuner sets her row they hit 21% harder.
+- The notice is 4 (plan: "about 5"): at 4 it is 11% of party max a fight, under G14's 15% with room for the noise.
+- Not in plan §2.2's table, added to meet the rules: the Lich's HP 320 → 380 (the notice's weight moved into HP and
+  wind-ups).
+- Test guard (`checkBand`, `tests/content/bosses_act2.js`): the fixture party's "not a walk" is act 1's rule now (lost now
+  and then, or the winners lose 30%+ of their HP).
+
+### Requests (v3.7)
+- **The tuner** (`js/data/balance.js`): `encounters.boss_lichtenstein.dmg` 1.5 → **1.2** (G16; his wind-ups carry it);
+  `encounters.boss_dr_iris.dmg` 1.45 → **1.2** (G16; her wind-ups carry it since the review: beam 14, exam 14,
+  Disintegrate 32). Her at-once cone and her floaters ease with the row; her HP row (`encounters.boss_dr_iris.hp` 1.1)
+  is the lever if she needs one. The Lich won 97% at ×1.2: his HP row (1.3) is the lever. Not measured here.
+
+### Review (v3.7, `v37:bosses-12:review`, Dec 8)
+Adversarial review, by running the code (seeds 416000-416999 block; no new sim pages).
+- Checked and held: the notice every other turn with no fees; fees on the four wind-ups only (shown = landed, a shred in
+  between lowers it); his at-once reach carries no fees; Iris's gaze 5 / 6 and its counters.
+- Fixed: Iris's wind-ups did not carry the requested row cut (above, Deviations). Pinned in "iris clinical gaze" (at ×1.2
+  they hit what v3.6 hit at ×1.45; skipped under `tune=`).
+- Fixed (test): the AutoPlay honesty check in "lich previews and wind-up honesty" checked 0 wind-up hits (AutoPlay
+  dodged them all), so it passed with nothing checked. It now runs at `tgMiss` 0.33 and asserts some were checked.
+
 ## v2 summary (initiative, boss wind-ups, no telegraphs)
 
 Both bosses take ONE initiative turn a round (boss init +2, no `turnsPerRound`). On it: their due wind-ups land first
@@ -367,3 +449,10 @@ Requests:
   `maxStacks` 99 is only the knob's headroom); the status text reads the live `N.feeRate` / `feeRate2` / `feeCap` ("+6 …
   (7 below half HP) … up to 12"); phase 2 starts at half HP, as the text says. FF-4: every Iris text reads `N.closing`
   (10). review-open-15: the Mimic's Root skips heroes under the Lich's pending tiles (suite passes).
+
+### v3.7 integrate (`v37:integrate`, Dec 9; the full list: `docs/notes/v37-digest.md`)
+- Every Lich-tenstein and Dr. Iris wind-up lands its shown number from high ground too: `noHighGround` on Bookfall,
+  SHHHH! / QUIET!!!, Final Notice (`lich.js` :285, :308, :332), Eye Beam, Eye Exam and Disintegrate (`beholder.js` :387,
+  :404, :421). From a higher tile they dealt +25% over their marks (Final Notice 35 → 44, Disintegrate 32 → 40 at the
+  campaign rows). Pinned by the registry sweep in `tests/engine_tests.js` (planner-only wind-ups listed there).
+- Lich-tenstein `pronoun: 'he'`, Dr. Iris `pronoun: 'she'` (Slate's Grappled tooltip read "it").

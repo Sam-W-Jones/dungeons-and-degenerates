@@ -1,7 +1,9 @@
 /* Dungeons and Degenerates — js/data/heroes/slate.js
  * Slate, the Unamused: Lich-tenstein's grumpy pale-blue library golem. Grappler / thrower / bruiser (v2, simple kit).
  * Passive Short Fuse: +1 Rage (sla_rage, max 5) whenever someone else hits him, heals him or gives him a buff status
- * (Block from an ally is no buff status: playtest heroes-6); at 3+ Rage his runes flare and his skills deal +2 damage. Rage never drains; Blow a Gasket spends it, the signature maxes it.
+ * (Block from an ally is no buff status: playtest heroes-6); at 3+ Rage his runes flare and his skills deal +2 damage
+ * (v3.7 lift: and every skill hit on him deals 1 less, the Rage status's takenFlat). Rage never drains; Blow a Gasket
+ * spends it, the signature maxes it.
  * Grappled (sla_grappled, on the victim, noMove): it can't move, and when Slate walks it is dragged into the tile he
  * left (it gets no attack of opportunity on him); it ends when they are apart, when he can't hold on (stunned, sheep,
  * downed) or when he lets go. Sustain (D9, Nov 12): the hold counts SLATE's turns (decay 'never'; Short Fuse's
@@ -10,11 +12,19 @@
  * its own turns as before. Only Hold Still grabs: another caller of DD.Slate.grab whose holder has no Short Fuse must
  * call DD.Slate.tickHold(holder) at that holder's turn ends itself.
  * Conditional heal (Nov 18, "It Is Not a Hug"): at the end of each of his turns while he holds a foe (the grab turn
- * too), he heals Hold Still's `hug` (4/5/5, stored on the Grappled instance; 4 for a direct grab), via 'lift:slate';
+ * too), he heals Hold Still's `hug` (5/6/6 since the v3.7 lift, was 4/5/5; stored on the Grappled instance; 5 for a
+ * direct grab), via 'lift:slate';
  * a turn he squeezed with Stress Ball skips it (one grapple heal per turn). tickHold runs it before the countdown.
- * Throws lift an adjacent unit or object and land it up to N tiles away in a line, over units and low clutter: it and
- * the foe it hits take the damage, pits / lava / water do the rest, thrown objects shatter (barrels explode). Throws,
- * slams, drags and pulls are forced movement: they never provoke attacks of opportunity (Air Mail is an escape hatch).
+ * [v3.7] The lock: a held foe that is not a boss can't attack. It aims nothing at its foes (the status `shuns` them),
+ * its hits and its attacks of opportunity land for nothing, its pushes move none of its foes, a wind-up of its due on a
+ * held turn fizzles (at the grab already, when the hold lasts through that turn); an elite still hits Slate himself at
+ * full damage. The AI's estimates, the threat shading and AutoPlay read the same numbers. [lead, Dec 8] Bosses (boss
+ * tier, or named by the fight's boss objective: a squad) are exempt: held as in v3.6 (no walking, dragged along).
+ * [v3.7] Free aim: Personal Space and Air Mail land on any tile in range in sight (over units and low clutter); the held
+ * foe flies first, else the liftable thing next to him nearest the landing. On a foe: both take the damage and the thrown
+ * one drops on the nearest free tile; on a barrel / crate: it takes the hit (barrels explode); pits, lava and fire do the
+ * rest; thrown objects shatter. Rock Bottom slams (a held foe first) onto any tile next to him (aimed at a foe: the tile
+ * behind him). Throws, slams, drags and pulls are forced movement: they never provoke attacks of opportunity (Air Mail is an escape hatch).
  * Registers the hero, 12 skills, 2 statuses, the Boulder object, 3 items and loading tips. All state lives on units /
  * statuses (previews are dry runs of the same code).
  */
@@ -25,18 +35,26 @@
   const RAGE = 'sla_rage', HELD = 'sla_grappled', BOULDER = 'sla_boulder';
   const MITTS = 'sla_mitts', CARDIGAN = 'sla_cardigan', LEDGER = 'sla_ledger';
   const MAX_RAGE = 5, FLARE = 3, FLARE_DMG = 2, CARDIGAN_BLOCK = 2;
+  // v3.7 lift: at FLARE+ Rage every skill hit on him deals FLARE_GUARD less (the Rage status's takenFlat: the engine rule
+  // Deckard's Dread form uses, so DD.AI.estimate, the threat shading and AutoPlay read it)
+  const FLARE_GUARD = 1;
   // AutoPlay: pinning a foe through its next turn, on top of the generic Grappled debuff term (sustain refit: 1.5 -> 2.5,
   // the spec's fallback: he grabbed 0.9 times an act 1 regular fight, target 1.2; docs/notes/balance.md)
   const HOLD_AI = 2.5;
   // Nov 18 conditional heal: Hold Still's turn-end hold heal per level (`hug`, never `heal`: AutoPlay's quick pass credits L.heal).
   // The conditional-healing balance pass raised the plan's 3/4/4 one step (T8: 0.98 hold heals a fight against 1.0;
   // holdValue prices the hug, so a bigger one buys grabs; docs/notes/balance.md)
-  const HUG = [4, 5, 5];
+  const HUG = [5, 6, 6];   // v3.7 lift: 4 / 5 / 5 -> 5 / 6 / 6
   const RUNE = '#7af0ff';
   // canonical loose objects Slate can pick up (plus any object def / instance flagged `throwable: true`)
   const THROWABLE = { crate: 1, barrel: 1, barrel_explosive: 1, keg: 1, mushroom: 1, coffin: 1, candles: 1, brazier: 1, sla_boulder: 1 };
   // skills whose max range is a throw distance (the Mitts add 1)
   const THROW_RANGE = { sla_personal_space: 1, sla_air_mail: 1 };
+  // [v3.7] the lock's flat on a held foe's estimates (telegraphFlat / estimateDealt): enough to read 0 whatever it carries
+  const LOCK_FLAT = 999;
+  // [v3.7] a thrown unit that comes down on something drops on the nearest free tile within this many steps (else it
+  // stays where it was lifted from)
+  const DROP_R = 3;
 
   // ---- small helpers ---------------------------------------------------------------------------------
   function G() { return DD.Grid; }
@@ -87,7 +105,7 @@
     if (before < FLARE && rage(u) >= FLARE) {
       DD.FX.particles(u, { kind: 'runes', count: 14, color: RUNE });
       DD.FX.text(u, 'RUNES FLARE!', { color: RUNE, size: 17 });
-      DD.Act.log(u.name + '\'s runes flare (Rage ' + rage(u) + '): +' + FLARE_DMG + ' damage.', 'hero');
+      DD.Act.log(u.name + '\'s runes flare (Rage ' + rage(u) + '): +' + FLARE_DMG + ' damage, ' + FLARE_GUARD + ' less from every skill hit.', 'hero');
     }
     return gained;
   }
@@ -128,6 +146,13 @@
     }
     return null;
   }
+  /** [v3.7] The unit wearing this Grappled instance (null off the board: the codex). */
+  function victimOf(st) {
+    const s = S();
+    if (!s || !st) return null;
+    for (let i = 0; i < s.units.length; i++) if (s.units[i].statuses && getSt(s.units[i], HELD) === st) return s.units[i];
+    return null;
+  }
   function canHold(slate) { return active(slate) && !DD.Act.isStunned(slate) && !has(slate, 'sheep'); }
   function holdOk(slate, v) { return canHold(slate) && active(v) && G().dist(slate, v) === 1; }
 
@@ -155,6 +180,9 @@
     st.data.hug = HUG[0];   // Hold Still writes its level's `hug` over this after a successful grab
     DD.FX.text(v, 'Grappled!', { color: RUNE, size: 15 });
     DD.Act.log(slate.name + ' grabs ' + v.name + '. It is not a hug.', 'hero');
+    // [v3.7 fix] a wind-up the lock would fizzle at its turn start fizzles now, its marked tiles with it: AI.intentDmg
+    // can't tell an elite's wind-up that misses him (fizzles) from one that lands on him (goes off)
+    if (lockedNext(st, v)) dropWindups(v, st);
     return true;
   }
 
@@ -168,7 +196,7 @@
     const s = S(), d = u && u.data && u.data.sla;
     return !!s && !!d && d.squeeze === s.turn;
   }
-  /** The hold heal the Grappled instance carries (Hold Still's level; 3 for a direct grab). */
+  /** The hold heal the Grappled instance carries (Hold Still's level; HUG[0] for a direct grab). */
   function hugOf(st) { const n = st && st.data && +st.data.hug; return n > 0 ? n : HUG[0]; }
 
   /**
@@ -209,6 +237,68 @@
     if (own) return n === 1 ? 'this turn' : 'his next ' + (n - 1 === 1 ? 'turn' : (n - 1) + ' turns');
     return 'his next ' + (n === 1 ? 'turn' : n + ' turns');
   }
+  /**
+   * [finish review, audit-7] Predictions (DD.Act.cantMoveNext: threat shading, AutoPlay's danger): still held when the
+   * victim's next turn starts? Each of Slate's turn ends before then takes one (the grab turn's own end doesn't count).
+   */
+  function heldThrough(st, v) {
+    const h = byId(st && st.source);
+    if (!holdOk(h, v)) return false;
+    const ends = (DD.Act.isOwnTurn(h) ? 1 : 0) + (DD.AI && DD.AI.turnsBefore ? DD.AI.turnsBefore(h, v) : 1);
+    return ends < (st.turns > 0 ? st.turns : 1) + (st.data && st.data.slaFresh ? 1 : 0);
+  }
+
+  // ---- [v3.7] the lock: a held foe that is not a boss can't attack (an elite can still hit its holder) ---------------
+  /**
+   * [lead decision, Dec 8] Bosses are exempt from the lock: a boss-tier unit, or one the fight's boss objective names (a
+   * squad's bossIds / bossId: the League, the Coven, the goats). Held, it is held as in v3.6: it can't walk and is
+   * dragged along, but its skills, attacks, attacks of opportunity, pushes and wind-ups work as before. Pure.
+   */
+  function lockFree(v) {
+    if (!v) return false;
+    if (DD.Act.isBoss(v)) return true;
+    const s = S(), ob = s && s.objective;
+    if (!ob || ob.type !== 'boss') return false;
+    const ids = (Array.isArray(ob.bossIds) ? ob.bossIds : []).concat(ob.bossId ? [ob.bossId] : []);
+    return ids.indexOf(v.defId) >= 0 || ids.indexOf(v.id) >= 0;
+  }
+  /** Elites (not bosses: those are lock-free) keep their swing at the golem holding them. */
+  function strongFoe(v) { return !!v && v.tier === 'elite' && !lockFree(v); }
+  /** The hold this Grappled instance records binds v right now (he can hold on, they are adjacent). Pure. */
+  function holdsNow(st, v) { return !!st && getSt(v, HELD) === st && holdOk(byId(st.source), v); }
+  /** The lock binds v right now: held, and not a boss. Pure. */
+  function locks(st, v) { return holdsNow(st, v) && !lockFree(v); }
+  /** For estimates: v is locked when it next acts (on its own turn: now; else still held when its next turn starts). */
+  function lockedNext(st, v) { return locks(st, v) && (DD.Act.isOwnTurn(v) || heldThrough(st, v)); }
+  /** The one thing a held foe may still hurt: its holder, when it is an elite. */
+  function mayHit(st, v, o) { return strongFoe(v) && !!o && o.id === st.source; }
+  /** Does a wind-up of v land on tile p? (AI.intentTiles: where it really lands.) */
+  function windupHits(v, it, p) {
+    const tiles = DD.AI && DD.AI.intentTiles ? DD.AI.intentTiles(v, it) : [];
+    return tiles.some(function (q) { return q.x === p.x && q.y === p.y; });
+  }
+  /**
+   * At the start of a held turn (before its wind-ups resolve) and [v3.7 fix] at a grab that holds through that turn: a
+   * wind-up due then fizzles, like a stunned one's; an elite keeps one that lands on its holder. Unstoppable ones
+   * (content that must fire) go off anyway. A boss's go off as in v3.6 (lockFree).
+   */
+  function dropWindups(v, st) {
+    const list = v && v.intents, s = S();
+    if (!list || !list.length || !s || lockFree(v)) return;
+    const h = byId(st.source);
+    for (let i = list.length - 1; i >= 0; i--) {
+      const it = list[i];
+      if (!it || (it.data && it.data.unstoppable)) continue;
+      const left = it.turnsLeft !== undefined && it.turnsLeft !== null ? it.turnsLeft : (it.delay || 1);
+      if (left > 1 || (typeof it.window === 'number' && (s.heroTurns || 0) < it.window)) continue;   // not due this turn
+      if (mayHit(st, v, h) && windupHits(v, it, h)) continue;
+      list.splice(i, 1);
+      DD.Act.touch();
+      DD.FX.text(v, (it.label || 'Wind-up') + ': held!', { color: RUNE, size: 14 });
+      DD.Act.log(v.name + ' can\'t pull off ' + (it.label || 'its wind-up') + ' with ' + (h ? h.name : 'a golem') + ' holding it.', 'status');
+      DD.Act.emit('windup:cancel', { unit: v, unitId: v.id, reason: 'Grappled' });
+    }
+  }
 
   /** Slate entered a tile: when he walks, the held foe is dragged into the tile he just left. */
   function dragStep(slate, cause) {
@@ -244,67 +334,193 @@
     if (def && def.throwable === false) return false;
     return !!THROWABLE[o.id] || !!(def && def.throwable === true);
   }
-  /** What Slate would throw from the tile next to him in direction d: { unit } | { obj, x, y } | null. */
-  function throwThing(user, d) {
-    if (!user || !d || (!d.x && !d.y)) return null;
-    const x = user.x + d.x, y = user.y + d.y;
-    const v = G().unitAt(x, y);
-    if (v) return G().hostile(user, v) && liftable(user, v) ? { unit: v } : null;
-    const t = G().tile(x, y);
-    return t && t.obj && objThrowable(t.obj) ? { obj: t.obj, x: x, y: y } : null;
-  }
   function tossable(user, a) {
     return liftable(user, a) && !G().hostile(user, a) && (a.kind === 'hero' || a.kind === 'summon');
   }
 
-  /** Thrown things fly over units and low objects; walls, tall objects and the map edge stop them. */
-  function stopsFlight(x, y) {
-    const t = G().tile(x, y);
-    if (!t) return true;
-    const td = G().terrain(t);
-    if (td.walkable === false && !td.pit && !td.liquid) return true;
-    return !!(t.obj && G().objBlocksMove(t.obj) && G().objBlocksLos(t.obj));
-  }
-
+  // ---- [v3.7] free aim: what flies, where it comes down (pure queries; execute, area, canTarget and AutoPlay share them)
   /**
-   * Where something at `from` thrown along dir for up to n tiles comes down (pure query; mover = the thrown unit,
-   * null for an object): { end, land, shatter, k, wall, crash, crashObj, drop }. end = the tile it comes down on
-   * (short of a wall), land = where a thrown unit ends up (it bounces back short of a crash), shatter = where a thrown
-   * object breaks (on the foe it hits, else short of anything in the way), drop = a pit / deep water at end.
+   * What Slate can lift next to him, in DIRS order: [{ unit, x, y } | { obj, x, y }]. who: 'foe' (Personal Space: foes and
+   * loose objects), 'ally' (Air Mail: allies), 'slam' (Rock Bottom: foes).
    */
-  function flight(from, dir, n, mover) {
-    let k = 0, wall = false;
-    for (let i = 1; i <= n; i++) {
-      const p = step(from, dir, i);
-      if (stopsFlight(p.x, p.y)) { wall = true; break; }
-      k = i;
-    }
-    const end = step(from, dir, k);
-    const res = { end: end, land: end, shatter: end, k: k, wall: wall, crash: null, crashObj: false, drop: false };
-    if (k === 0) { res.land = res.shatter = { x: from.x, y: from.y }; return res; }
-    const occ = G().unitAt(end.x, end.y);
-    const tl = G().tile(end.x, end.y);
-    const objBlocks = !!(tl.obj && G().objBlocksMove(tl.obj));
-    // a thrown object can't come down on another object, not even a flat one (spikes, a rune): it lands short
-    const blocked = !!(occ && occ !== mover) || objBlocks || (!mover && !!tl.obj);
-    const drop = G().isDrop(end.x, end.y) && !(mover && G().isFlying(mover));
-    // odd unwalkable ground that is neither a wall nor a drop: it bounces off like a wall
-    const unwalkable = !blocked && !drop && !!mover && !G().isWalkable(end.x, end.y, mover);
-    if (blocked || unwalkable) {
-      res.wall = res.wall || unwalkable;
-      res.crash = occ && occ !== mover ? occ : null;
-      res.crashObj = !res.crash && objBlocks;
-      res.land = { x: from.x, y: from.y };
-      for (let i = k - 1; i >= 1; i--) {
-        const p = step(from, dir, i);
-        const ok = mover ? G().isFree(p.x, p.y, mover) : !G().tile(p.x, p.y).obj && !G().isDrop(p.x, p.y);
-        if (ok) { res.land = p; break; }
+  function liftables(user, who) {
+    const out = [];
+    DD.util.DIRS.forEach(function (d) {
+      const x = user.x + d.x, y = user.y + d.y;
+      const v = G().unitAt(x, y);
+      if (v) {
+        if (who === 'ally' ? tossable(user, v) : G().hostile(user, v) && liftable(user, v)) out.push({ unit: v, x: x, y: y });
+        return;
       }
-      res.shatter = res.crash && !tl.obj ? end : res.land;
-      return res;
+      const t = who === 'foe' ? G().tile(x, y) : null;
+      if (t && t.obj && objThrowable(t.obj)) out.push({ obj: t.obj, x: x, y: y });
+    });
+    return out;
+  }
+  /**
+   * The thing a throw aimed at tg lifts (one click): the held foe first, else the liftable thing next to him nearest the
+   * landing (a straight aim: the one in line, as before v3.7; then units before objects; then DIRS order). Only things
+   * within n tiles of tg (the throw distance) and not on tg itself. Null if none.
+   */
+  function pickThing(user, tg, n, who, list) {
+    const held = who === 'ally' ? null : heldBy(user);
+    const d = dirTo(user, tg);
+    let best = null, bk = null;
+    (list || liftables(user, who)).forEach(function (c) {
+      const fly = G().dist(c, tg);
+      if (fly < 1 || fly > n) return;
+      const k = [c.unit && c.unit === held ? 0 : 1, fly, c.x - user.x === d.x && c.y - user.y === d.y ? 0 : 1, c.unit ? 0 : 1];
+      let less = !bk;
+      for (let i = 0; !less && i < k.length; i++) { if (k[i] !== bk[i]) { less = k[i] < bk[i]; break; } }
+      if (less) { best = c; bk = k; }
+    });
+    return best;
+  }
+  /** A thrown unit may come down on q: in bounds, walkable for it, nobody else there, no drop under a walker. */
+  function standable(q, mover) {
+    if (!G().inBounds(q.x, q.y) || !G().isWalkable(q.x, q.y, mover)) return false;
+    const o = G().unitAt(q.x, q.y);
+    return (!o || o === mover) && !(G().isDrop(q.x, q.y) && !G().isFlying(mover));
+  }
+  /**
+   * Where a thrown unit that came down on something (a foe, an object, odd ground at p) drops: the nearest tile it can
+   * stand on (p itself is taken), the one nearer to where it was lifted from first, then the first in scan order; its
+   * own tile when there is none within DROP_R.
+   */
+  function dropNear(p, mover, from) {
+    for (let r = 1; r <= DROP_R; r++) {
+      let best = null, bo = 0;
+      for (let dy = -r; dy <= r; dy++) {
+        const rem = r - Math.abs(dy);
+        const xs = rem ? [-rem, rem] : [0];
+        for (let k = 0; k < xs.length; k++) {
+          const q = { x: p.x + xs[k], y: p.y + dy };
+          if (!standable(q, mover)) continue;
+          const od = G().dist(q, from);
+          if (!best || od < bo) { best = q; bo = od; }
+        }
+      }
+      if (best) return best;
     }
-    res.drop = drop;
+    return { x: from.x, y: from.y };
+  }
+  /** A thrown object can break on q: on the map, no wall, nothing lying there, no drop (a unit may stand there). */
+  function clearTile(q) {
+    const t = G().tile(q.x, q.y);
+    if (!t || t.obj || G().isDrop(q.x, q.y)) return false;
+    const td = G().terrain(t);
+    return !(td.walkable === false && !td.liquid);
+  }
+  /** Where a thrown object breaks: p, else (something lies there) the nearest clear tile, nearer to `from` first; or null. */
+  function shatterNear(p, from) {
+    if (clearTile(p)) return { x: p.x, y: p.y };
+    for (let r = 1; r <= 2; r++) {
+      let best = null, bo = 0;
+      for (let dy = -r; dy <= r; dy++) {
+        const rem = r - Math.abs(dy);
+        const xs = rem ? [-rem, rem] : [0];
+        for (let k = 0; k < xs.length; k++) {
+          const q = { x: p.x + xs[k], y: p.y + dy };
+          if (!clearTile(q)) continue;
+          const od = G().dist(q, from);
+          if (!best || od < bo) { best = q; bo = od; }
+        }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+  /** An object a throw can come down on: it takes the hit (it has HP left, or it goes off). */
+  function smashable(o) { return !!o && ((o.maxHp > 0 && o.hp > 0) || DD.Act.isVolatile(o)); }
+  /**
+   * How a throw of `mover` (null: an object) lifted from `from` comes down on tg (pure): { why } when it can't, else
+   * { hit (the foe it lands on: both take the damage), obj (the object there takes the hit), drop (a pit / deep water:
+   * it falls in), land (where a thrown unit ends up), shatter (where a thrown object breaks; null: it is gone) }.
+   * who 'ally' (Air Mail): only a safe empty tile.
+   */
+  function landing(user, tg, mover, from, who) {
+    const t = G().tile(tg.x, tg.y);
+    if (!t) return { why: 'Off the map.' };
+    const td = G().terrain(t);
+    if (td.walkable === false && !td.pit && !td.liquid) return { why: 'That is a wall. He checked.' };
+    if (who === 'ally') {
+      if (!G().isFree(tg.x, tg.y, mover) || G().isDrop(tg.x, tg.y)) return { why: 'Pick an empty tile.' };
+      if (G().hazardAt(tg.x, tg.y, mover)) return { why: 'Not into THAT.' };
+      return { land: { x: tg.x, y: tg.y } };
+    }
+    const res = { hit: null, obj: false, drop: false, land: null, shatter: null };
+    const o = G().unitAt(tg.x, tg.y);
+    if (o && o !== mover) {
+      if (o === user || !G().hostile(user, o)) return { why: 'Not on a friend. Probably.' };
+      res.hit = o;
+    } else if (t.obj && G().objBlocksMove(t.obj)) {
+      const Tg = DD.Targeting;
+      if (Tg && Tg.objectTargetable && !Tg.objectTargetable(t.obj)) return { why: 'He has been asked not to throw things at that.' };
+      if (!smashable(t.obj)) return { why: 'No room there.' };
+      res.obj = true;
+    } else res.drop = G().isDrop(tg.x, tg.y) && !(mover && G().isFlying(mover));
+    if (mover) {
+      res.land = res.hit || res.obj || (!res.drop && !G().isWalkable(tg.x, tg.y, mover)) ? dropNear(tg, mover, from) : { x: tg.x, y: tg.y };
+    } else if (!res.drop) res.shatter = shatterNear(tg, from);
     return res;
+  }
+  /**
+   * Personal Space / Air Mail aimed at tg with throw distance n (pure): the plan { thing, from, to, hit, obj, drop, land,
+   * shatter } (see landing), or the reason it can't be aimed there (a string).
+   */
+  function planThrow(user, tg, n, who) {
+    if (!user || !tg) return who === 'ally' ? 'Pick where they land.' : 'Pick where it lands.';
+    const all = liftables(user, who);
+    if (!all.length) return who === 'ally' ? 'No ally next to you to throw.' : 'Nothing next to you to throw.';
+    const c = pickThing(user, tg, n, who, all);
+    if (!c) return 'Too far to throw from here.';
+    const p = landing(user, tg, c.unit || null, c, who);
+    if (p.why) return p.why;
+    p.thing = c;
+    p.from = { x: c.x, y: c.y };
+    p.to = { x: tg.x, y: tg.y };
+    return p;
+  }
+  /**
+   * Rock Bottom aimed at tg, a tile next to him (pure): { victim, from, to, hit, obj, drop, land, behind } or a reason.
+   * Aimed at a foe he can lift (the held one, or any when he holds none): that foe goes over his shoulder onto the tile
+   * behind him (no room there: slammed in place). Aimed anywhere else: the held foe, else the liftable foe next to him
+   * nearest that tile, is slammed onto it.
+   */
+  function planSlam(user, tg) {
+    if (!user || !tg || G().dist(user, tg) !== 1) return 'Pick a tile next to you.';
+    const held = heldBy(user);
+    const h = held && holdOk(user, held) && liftable(user, held) ? held : null;
+    const on = G().unitAt(tg.x, tg.y);
+    if (on && G().hostile(user, on) && liftable(user, on) && (!h || on === h)) {
+      const d = dirTo(user, on);
+      const back = { x: user.x - d.x, y: user.y - d.y };
+      const from = { x: on.x, y: on.y };
+      let p = landing(user, back, on, from, 'slam');
+      if (p.why) p = { hit: null, obj: false, drop: false, land: from, inPlace: true };
+      p.victim = on; p.from = from; p.to = p.inPlace ? from : back; p.behind = true;
+      return p;
+    }
+    let v = h;
+    if (!v) {
+      const c = pickThing(user, tg, 2, 'slam');
+      v = c && c.unit;
+    }
+    if (!v) return on && G().hostile(user, on) ? 'Too heavy to lift! (Immovable.)' : 'No foe next to you to slam.';
+    const from = { x: v.x, y: v.y };
+    const p = landing(user, tg, v, from, 'slam');
+    if (p.why) return p.why;
+    p.victim = v; p.from = from; p.to = { x: tg.x, y: tg.y };
+    return p;
+  }
+  /** The tiles a plan touches, for the aim preview: where it is lifted from, where it comes down, where it ends up. */
+  function planTiles(p, tg) {
+    if (!p || typeof p === 'string') return tg ? [tg] : [];
+    const out = [];
+    [p.from, p.to, p.land, p.shatter].forEach(function (q) {
+      if (q && !out.some(function (r) { return r.x === q.x && r.y === q.y; })) out.push({ x: q.x, y: q.y });
+    });
+    return out;
   }
 
   /**
@@ -318,32 +534,45 @@
     DD.FX.shake(5, 200);
   }
 
-  /** Lift unit u and throw it along dir for up to n tiles: it and the foe it hits take dmg. Returns { land, crash, fell }. */
-  function throwUnit(user, u, dir, n, dmg) {
-    const res = { land: null, crash: null, fell: false };
-    if (!active(u)) return res;
-    release(u, null);
-    const from = { x: u.x, y: u.y };
-    const f = flight(from, dir, n, u);
-    res.crash = f.crash;
+  /** A throw comes down on the object at `at`: it takes the hit (a barrel at 0 HP explodes; a volatile one without HP just goes off). */
+  function smashObj(user, at, dmg) {
+    const t = G().tile(at.x, at.y), o = t && t.obj;
+    if (!o) return;
+    if (o.maxHp > 0 && o.hp > 0) DD.Act.damageObject(user, at.x, at.y, dmg);
+    else if (DD.Act.isVolatile(o)) DD.Act.destroyObject(at.x, at.y, user);
+  }
+
+  /**
+   * Lift unit v and bring it down as plan p says (planThrow / planSlam): it flies point to point (an arc), falls into a
+   * drop, or lands (tile effects: lava, fire...); the foe it came down on takes crash damage, an object there takes the
+   * hit, then v takes dmg. opts: { tag ('throw' | 'slam'), keepHold (a slam keeps the hold when v stays next to him), arc,
+   * ms }. Returns { land, hit, fell }.
+   */
+  function throwUnit(user, v, p, dmg, opts) {
+    opts = opts || {};
+    const tag = opts.tag || 'throw';
+    const res = { land: null, hit: p.hit || null, fell: false };
+    if (!active(v)) return res;
+    if (!opts.keepHold) release(v, null);
+    const from = { x: v.x, y: v.y };
     DD.Act.withCredit(user, function () {
-      const dest = f.drop ? f.end : f.land;
-      const far = G().dist(from, dest);
-      if (far > 0) DD.FX.jump(u, from, dest, { arc: 26 + far * 8, ms: 250 + far * 55 });
-      if (f.drop) {
+      const dest = p.drop ? p.to : (p.land || from);
+      const far = G().dist(from, p.to);
+      if (dest.x !== from.x || dest.y !== from.y) DD.FX.jump(v, from, dest, { arc: (opts.arc || 26) + far * 8, ms: (opts.ms || 250) + far * 55 });
+      if (p.drop) {
         // pits / deep water: the engine's fall rules (enemies are YEETed, heroes and bosses climb out hurt)
-        u.x = dest.x; u.y = dest.y;
+        v.x = dest.x; v.y = dest.y;
         DD.Act.touch();
         res.fell = true;
-        DD.Act.fall(u, user);
-      } else if (far > 0) {
-        DD.Act.teleport(u, dest.x, dest.y, { fx: false });
+        DD.Act.fall(v, user);
+      } else if (dest.x !== from.x || dest.y !== from.y) {
+        DD.Act.teleport(v, dest.x, dest.y, { fx: false });
       }
-      res.land = { x: u.x, y: u.y };
-      if (f.crash || f.crashObj || f.wall) crashFx(f.crash || f.crashObj ? f.end : res.land, !f.crash && !f.crashObj);
-      if (f.crash && active(f.crash) && G().hostile(user, f.crash)) DD.Act.damage(user, f.crash, crashDmg(user, dmg), { cause: 'bump', tags: ['throw', 'crash'] });
-      if (f.crashObj) DD.Act.damageObject(user, f.end.x, f.end.y, dmg);
-      if (active(u)) DD.Act.damage(user, u, dmg, { tags: ['throw'] });
+      res.land = { x: v.x, y: v.y };
+      if (p.hit || p.obj) crashFx(p.to, false);
+      if (p.hit && active(p.hit) && G().hostile(user, p.hit)) DD.Act.damage(user, p.hit, crashDmg(user, dmg), { cause: 'bump', tags: [tag, 'crash'] });
+      if (p.obj) smashObj(user, p.to, dmg);
+      if (active(v)) DD.Act.damage(user, v, dmg, { tags: [tag] });
     });
     return res;
   }
@@ -366,39 +595,36 @@
 
   /**
    * The object breaks where it lands: placed (non-blocking, so it may share a unit's tile) and destroyed at once. If
-   * something left an object there mid-throw (a foe that drops bones), it breaks on the nearest clear tile back toward
-   * Slate (its own tile is clear: it was just picked up).
+   * something lies there by then (a foe that dropped bones, a crate that did not break), it breaks on the nearest clear
+   * tile (shatterNear); with none, it just crumbles.
    */
-  function shatter(user, inst, at, dir, from) {
-    let p = at;
-    for (let i = 0; i < 8; i++) {
-      const t = G().tile(p.x, p.y);
-      if (t && !t.obj && !G().isDrop(p.x, p.y)) break;
-      if (p.x === from.x && p.y === from.y) return false;
-      p = { x: p.x - dir.x, y: p.y - dir.y };
-    }
+  function shatter(user, inst, at, from) {
+    const p = at && shatterNear(at, from);
+    if (!p) return false;
     DD.FX.particles(p, { kind: 'dust', count: 14 });
     const o = DD.Act.placeObject(p.x, p.y, inst.id, Object.assign({}, inst, { blocksMove: false }));
     return o ? DD.Act.destroyObject(p.x, p.y, user) : false;
   }
 
-  /** Throw the object at `at` along dir for up to n tiles: the foe it hits takes dmg, then it shatters. */
-  function throwObject(user, at, dir, n, dmg) {
+  /** Throw the object at p.from as plan p says: the foe it comes down on takes dmg, an object there takes the hit, then it shatters. */
+  function throwObject(user, p, dmg) {
+    const at = p.from;
     const t = G().tile(at.x, at.y);
     const inst = t && t.obj;
     if (!inst) return false;
     DD.Act.removeObject(at.x, at.y);
-    const f = flight(at, dir, n, null);
-    DD.FX.projectile(at, f.drop ? f.end : f.shatter, { kind: 'custom', arc: 22 + f.k * 8, ms: 260 + f.k * 50, sound: 'push', draw: objDrawer(inst.id) });
+    const far = G().dist(at, p.to);
+    DD.FX.projectile(at, p.to, { kind: 'custom', arc: 22 + far * 8, ms: 260 + far * 50, sound: 'push', draw: objDrawer(inst.id) });
     DD.Act.withCredit(user, function () {
-      if (f.drop) {
-        DD.FX.particles(f.end, { kind: 'dust', count: 10 });
+      if (p.drop) {
+        DD.FX.particles(p.to, { kind: 'dust', count: 10 });
         DD.Act.log('The ' + objName(inst) + ' tumbles into the abyss.', 'system');
         return;
       }
-      if (f.crash && active(f.crash) && G().hostile(user, f.crash)) DD.Act.damage(user, f.crash, crashDmg(user, dmg), { cause: 'bump', tags: ['throw', 'crash'] });
-      if (f.crashObj) DD.Act.damageObject(user, f.end.x, f.end.y, dmg);
-      shatter(user, inst, f.shatter, dir, at);
+      if (p.hit || p.obj) crashFx(p.to, false);
+      if (p.hit && active(p.hit) && G().hostile(user, p.hit)) DD.Act.damage(user, p.hit, crashDmg(user, dmg), { cause: 'bump', tags: ['throw', 'crash'] });
+      if (p.obj) smashObj(user, p.to, dmg);
+      shatter(user, inst, p.shatter || p.to, at);
     });
     return true;
   }
@@ -408,38 +634,80 @@
     id: RAGE, name: 'Rage', icon: '💢', color: RUNE, type: 'buff', stacking: 'stack', maxStacks: MAX_RAGE,
     decay: 'never', defaultTurns: -1,
     desc: function (st) {
-      return 'Rage ' + st.stacks + '/' + MAX_RAGE + '. At ' + FLARE + '+ his runes flare: his skills deal +' + FLARE_DMG + ' damage. ' +
+      return 'Rage ' + st.stacks + '/' + MAX_RAGE + '. At ' + FLARE + '+ his runes flare: his skills deal +' + FLARE_DMG + ' damage and he ' +
+        'takes ' + FLARE_GUARD + ' less damage from every skill hit. ' +
         '+1 whenever someone else hits him, heals him or gives him a buff status (Block doesn\'t count).';
     },
+    // v3.7 lift: flared runes harden him (attacks of opportunity and wind-ups are skill hits too; burns, bleeds and falls are not)
+    takenFlat: function (st, unit, d) { return st && st.stacks >= FLARE && d && d.cause === 'skill' ? -FLARE_GUARD : 0; },
   });
 
   DD.registerStatus({
     id: HELD, name: 'Grappled', icon: '🤼', color: RUNE, type: 'debuff', stacking: 'refresh', maxStacks: 1,
     // turns = the holder's turns: Short Fuse's onTurnEnd ticks it (tickHold), never the victim's own turn ends
     decay: 'never', defaultTurns: 1, noMove: true,
-    // [finish review, audit-7] predictions (DD.Act.cantMoveNext: threat shading, AutoPlay's danger): still held when the
-    // victim's next turn starts? Each of Slate's turn ends before then takes one (the grab turn's own end doesn't count)
-    heldThrough: function (st, v) {
-      const h = byId(st && st.source);
-      if (!holdOk(h, v)) return false;
-      const ends = (DD.Act.isOwnTurn(h) ? 1 : 0) + (DD.AI && DD.AI.turnsBefore ? DD.AI.turnsBefore(h, v) : 1);
-      return ends < (st.turns > 0 ? st.turns : 1) + (st.data && st.data.slaFresh ? 1 : 0);
-    },
+    // [finish review, audit-7] predictions (DD.Act.cantMoveNext): still held when the victim's next turn starts?
+    heldThrough: heldThrough,
+    // [v3.7] the lock: it aims nothing at its foes but (an elite) its holder — no attack, no area centred on them, no
+    // wind-up tracking them (DD.Targeting.shuns: the targeting rules and every AI planner's foes); a boss: nothing. Pure
+    shuns: function (st, unit, other) { return !!other && G().hostile(unit, other) && locks(st, unit) && !mayHit(st, unit, other); },
+    // [v3.7] wind-up numbers and the threat shading (AI.intentDmg / reachOf): a foe locked when it next acts threatens
+    // nothing (an elite: its full numbers, it may still hit Slate; a boss isn't locked)
+    telegraphFlat: function (st, unit) { return lockedNext(st, unit) && !strongFoe(unit) ? -LOCK_FLAT : 0; },
+    // the tooltip names the rule for the unit it is on (a boss isn't locked; its own pronouns); off a unit (codex), both
     desc: function (st) {
-      const h = byId(st && st.source), name = h ? h.name : 'Slate';
-      return 'Held by ' + name + ': can\'t move, and is dragged along when he walks (no attack of opportunity on him: they ' +
-        'move together). Free once they are apart, or when ' + name + ' lets go at the end of ' + holdEnds(h, st) + '. ' +
-        name + ' heals ' + hugOf(st) + ' HP at the end of each of his turns while he holds it.';
+      const h = byId(st && st.source), name = h ? h.name : 'Slate', v = victimOf(st);
+      const p = v ? DD.Act.pronouns(v) : { sub: 'it', obj: 'it', pos: 'its' };
+      const lock = !v ? 'can\'t move or attack (a boss can still attack; an elite can still hit ' + name + '), and is dragged along when he walks. ' +
+          'A wind-up it would land while held fizzles (a boss\'s goes off, and an elite\'s that lands on ' + name + '). '
+        : lockFree(v) ? 'can\'t move, and is dragged along when he walks. A boss: ' + p.sub + ' can still attack, and ' + p.pos + ' wind-ups go off. '
+        : strongFoe(v) ? 'can\'t move or attack (an elite: ' + p.sub + ' can still hit ' + name + '), and is dragged along when he walks. ' +
+          'A wind-up ' + p.sub + ' would land while held fizzles (one that lands on ' + name + ' goes off). '
+        : 'can\'t move or attack, and is dragged along when he walks. A wind-up ' + p.sub + ' would land while held fizzles. ';
+      return 'Held by ' + name + ': ' + lock + 'Free once they are apart, or when ' + name + ' lets go at the end of ' +
+        holdEnds(h, st) + '. ' + name + ' heals ' + hugOf(st) + ' HP at the end of each of his turns while he holds ' + p.obj + '.';
     },
     hooks: {
-      // a hold that went stale (he was stunned, sheeped or downed, or they were moved apart) lets go
-      onTurnStart: function (unit, st) { if (!holdOk(byId(st.source), unit)) release(unit, 'Breaks free!'); },
+      // a hold that went stale (he was stunned, sheeped or downed, or they were moved apart) lets go; [v3.7] a held foe's
+      // wind-up due now fizzles (this runs before the turn's wind-ups resolve)
+      onTurnStart: function (unit, st) {
+        if (!holdOk(byId(st.source), unit)) { release(unit, 'Breaks free!'); return; }
+        dropWindups(unit, st);
+      },
       onEnterTile: function (unit, tile, cause, st) {
         const h = byId(st.source);
         if (!h || !active(h) || G().dist(h, unit) !== 1) release(unit, 'Slips free!');
       },
-      // fired for the held unit as attacker or mover (pure): it never swings at the golem walking off with it
-      modifyOpportunity: function (o, st) { if (o && o.mover && st && o.mover.id === st.source && o.attacker !== o.mover) o.cancel = true; },
+      // fired for the held unit as attacker or mover (pure): it never swings at the golem walking off with it, and
+      // [v3.7] a held foe that is not a boss makes no attack of opportunity at all (it can't attack)
+      modifyOpportunity: function (o, st) {
+        if (!o || !st) return;
+        if (o.mover && o.mover.id === st.source && o.attacker !== o.mover) o.cancel = true;
+        if (o.attacker && locks(st, o.attacker)) o.cancel = true;
+      },
+      // [v3.7] its hits land for nothing (offensive causes: skills, attacks of opportunity), but an elite's on its holder;
+      // slaLock marks the packets the lock nulled (the tests read it)
+      modifyOutgoingDamage: function (d, st) {
+        const v = d && d.source;
+        if (!v || !locks(st, v) || mayHit(st, v, d.target)) return;
+        d.mult = 0;
+        d.nullified = true;
+        d.slaLock = true;
+      },
+      // [v3.7] nor does it shove its foes around: a bump is environmental damage the hook above never sees (measured: an
+      // elite's sweep aimed at Slate knocked the hero beside him into a wall). The golem himself doesn't budge anyway
+      modifyOutgoingPush: function (p, st) {
+        const v = p && p.src;
+        if (!v || !p.unit || !G().hostile(v, p.unit) || !locks(st, v)) return;
+        p.cancel = true;
+      },
+      // pure: DD.AI.estimate (its own planning, AutoPlay's danger model, the HUD) reads the same lock
+      estimateDealt: function (e, st) {
+        const v = e && e.attacker;
+        if (!v || !lockedNext(st, v) || mayHit(st, v, e.target)) return;
+        e.mult = 0;
+        e.flat -= LOCK_FLAT;
+      },
     },
   });
 
@@ -485,10 +753,43 @@
     const forfeit = forfeitValue(u);
     return ctx.autoplay ? -forfeit : healWorth(u, ctx.L.heal) - forfeit;
   }
+  // [v3.7] AutoPlay's own forecast of every foe's damage before his next turn (DD.AutoPlay.threats), once per decision:
+  // the quick pass asks for each tile x target, and the board does not change while it looks (positions are virtual)
+  const threatMemo = { s: null, m: -1, turn: -1, id: null, by: null };
+  function threatsNow(u) {
+    const s = S();
+    if (!s || !DD.AutoPlay || typeof DD.AutoPlay.threats !== 'function') return null;
+    const m = s.mutations || 0;
+    if (threatMemo.s !== s || threatMemo.m !== m || threatMemo.turn !== s.turn || threatMemo.id !== u.id) {
+      const by = {};
+      const list = DD.safe('AutoPlay.threats', DD.AutoPlay.threats, DD.AutoPlay, [u]);
+      (Array.isArray(list) ? list : []).forEach(function (e) { if (e) by[e.id] = e; });
+      threatMemo.s = s; threatMemo.m = m; threatMemo.turn = s.turn; threatMemo.id = u.id; threatMemo.by = by;
+    }
+    return threatMemo.by;
+  }
   /**
-   * Hold Still: the hold itself, the squeeze it sets up (usable now, or next turn: the hold lasts through it), and
-   * (Nov 18) the turn-end hold heals no dry run sees: the grab turn's for sure, each later one at 0.8. None when the
-   * grab's damage likely kills (nothing left to hold).
+   * [v3.7] What the lock is worth to AutoPlay's quick pass: the damage AutoPlay expects that foe to deal before Slate's
+   * next turn (an elite: half of what it would deal to others, it can still hit him), each later held turn at 0.8. The
+   * exact pass's dry run already sees it (the held foe's estimates read 0), so it adds nothing there. A boss isn't locked: 0.
+   */
+  function lockValue(ctx) {
+    const u = ctx.user, v = ctx.targetUnit, H = ctx.L;
+    if (ctx.autoplay || !H || !active(u) || !active(v) || lockFree(v)) return 0;
+    const by = threatsNow(u);
+    const e = by && by[v.id];
+    if (!e || !(e.threat > 0)) return 0;
+    let w = e.threat;
+    if (strongFoe(v)) {
+      const me = e.victims && e.victims[u.id];
+      w *= 0.5 * (1 - (me ? Math.min(1, Math.max(0, +me.p || 0)) : 0));
+    }
+    return w * (1 + 0.8 * Math.max(0, (H.turns || 1) - 1));
+  }
+  /**
+   * Hold Still: the hold itself, the squeeze it sets up (usable now, or next turn: the hold lasts through it), (Nov 18)
+   * the turn-end hold heals no dry run sees (the grab turn's for sure, each later one at 0.8) and [v3.7] the lock
+   * (lockValue, quick pass). Neither of the last two when the grab's damage likely kills (nothing left to hold).
    */
   function holdValue(ctx) {
     const u = ctx.user, v = ctx.targetUnit;
@@ -501,8 +802,9 @@
       val += healWorth(u, L.heal) + 0.5 * L.dmg;
     }
     const H = ctx.L;
-    if (H && H.hug > 0 && !(DD.AI && DD.AI.estimate && DD.AI.estimate(u, v, H.dmg) >= v.hp)) {
-      val += healWorth(u, H.hug) * (1 + 0.8 * (H.turns || 1));
+    if (H && !(DD.AI && DD.AI.estimate && DD.AI.estimate(u, v, H.dmg) >= v.hp)) {
+      if (H.hug > 0) val += healWorth(u, H.hug) * (1 + 0.8 * (H.turns || 1));
+      val += lockValue(ctx);
     }
     return val;
   }
@@ -536,12 +838,13 @@
     target: { type: 'unit', range: [1, 1], filter: 'enemy', canTarget: liftTarget, objects: false },
     // Nov 18: it heals (the turn-end hold heal), so Svammiel's Radio Edit never bleeps it (healsWith)
     heals: true,
-    // [Nov 18, Deviation: hero-slate.md] grab + Grappled + the hold heal, the heal printed as a second sentence
+    // [Nov 18, Deviation: hero-slate.md] grab + Grappled + the hold heal, the heal printed as a third sentence;
+    // [v3.7] the lock: it can't move or attack (a boss can still attack, lead Dec 8; an elite can still hit him)
     desc: function (L, user) {
-      return 'Grab an adjacent foe: ' + L.dmg + ' damage, and it is Grappled until the end of your next ' +
-        (L.turns === 1 ? 'turn' : L.turns + ' turns') + ' (can\'t move; dragged along when you walk). You heal ' + L.hug +
-        ' HP at the end of each of your turns while you hold it' +
-        (hasSkill(user, 'sla_stress_ball') ? ' (not on a turn you squeeze it with Stress Ball)' : '') + '.';
+      return 'Grab an adjacent foe: ' + L.dmg + ' damage. It is Grappled until the end of your next ' +
+        (L.turns === 1 ? 'turn' : L.turns + ' turns') + ': it can\'t move or attack (a boss can still attack; an elite can still hit you) and is dragged along. ' +
+        'You heal ' + L.hug + ' HP at each of your turn ends while you hold it' +
+        (hasSkill(user, 'sla_stress_ball') ? ' (not on a turn you squeeze it)' : '') + '.';
     },
     flavor: 'He hates being touched. He has no problem touching YOU.',
     autoplayValue: holdValue,
@@ -557,48 +860,101 @@
     },
   });
 
-  function throwArea(ctx) {
-    const u = ctx.user, tg = ctx.target;
-    if (!u || !tg) return tg ? [tg] : [];
-    const d = dirTo(u, tg);
-    const thing = throwThing(u, d);
-    if (!thing) return [tg];
-    const at = step(u, d, 1);
-    const f = flight(at, d, Math.max(0, G().dist(u, tg) - 1), thing.unit || null);
-    const out = [at];
-    [f.end, f.drop ? null : thing.unit ? f.land : f.shatter].forEach(function (p) {
-      if (p && !out.some(function (q) { return q.x === p.x && q.y === p.y; })) out.push(p);
+  // ---- [v3.7] free aim: the throws' aim, area, AutoPlay values -------------------------------------------
+  /** Personal Space / Air Mail at ctx.target: the plan, or why not (planThrow, with his throw distance). */
+  function throwPlan(ctx, who) {
+    const u = ctx.user;
+    if (!u || !ctx.L || !ctx.skill) return planThrow(null, ctx.target, 0, who);
+    return planThrow(u, ctx.target, throwDist(ctx.L, u, ctx.skill.id), who);
+  }
+  // the throw distance for one board and tile (DD.Targeting.reach runs his range hooks: the aim asks it once per tile, and
+  // AutoPlay asks for every tile it weighs)
+  const distMemo = { s: null, m: -1, turn: -1, k: '', n: 0 };
+  function throwDist(L, u, id) {
+    const s = S();
+    if (!s || !u.side) return throwRange(L, u, id);
+    const def = DD.getSkill(id);
+    const k = u.id + '@' + u.x + ',' + u.y + ':' + id + ':' + (def && Array.isArray(def.levels) ? def.levels.indexOf(L) : -1) + ':' + L.range;
+    if (distMemo.s !== s || distMemo.m !== (s.mutations || 0) || distMemo.turn !== s.turn || distMemo.k !== k) {
+      distMemo.s = s; distMemo.m = s.mutations || 0; distMemo.turn = s.turn; distMemo.k = k;
+      distMemo.n = throwRange(L, u, id);
+    }
+    return distMemo.n;
+  }
+  function throwArea(ctx) { return planTiles(throwPlan(ctx, 'foe'), ctx.target); }
+  function slamArea(ctx) { return planTiles(planSlam(ctx.user, ctx.target), ctx.target); }
+  /** An explosive barrel's blast (8 fire, radius 1: terrain.js) as AutoPlay's quick pass guesses it: foes hurt minus allies hurt × 1.5. */
+  const BLAST = 8;
+  function blastGuess(u, at) {
+    let g = 0;
+    DD.Combat.active().forEach(function (o) {
+      if (G().dist(o, at) > 1) return;
+      const est = DD.AI && DD.AI.estimate ? DD.AI.estimate(u, o, BLAST) : BLAST;
+      if (G().hostile(u, o)) g += est + (est >= o.hp + (o.block || 0) ? 15 + threatOf(u, o) : 0);
+      else g -= est * 1.5 + (o === u ? 0 : est >= o.hp ? 40 : 0);
     });
-    return out;
+    return g;
+  }
+  function threatOf(u, o) { const by = threatsNow(u); const e = by && by[o.id]; return e && e.threat > 0 ? e.threat : 0; }
+  /**
+   * [v3.7] What a throw / slam's landing is worth to AutoPlay's quick pass on top of the damage it already counts on the
+   * units in the area (the exact pass's dry run sees all of it): a foe dropped into a pit (gone: its HP after the hit,
+   * + 15 and its threat), a foe landing on a hazard (the hazard's hit), a barrel it comes down on or that shatters there
+   * going off (blastGuess).
+   */
+  function landingValue(u, p, dmg) {
+    if (!p || typeof p === 'string') return 0;
+    const v = p.victim || (p.thing && p.thing.unit) || null;
+    let val = 0;
+    if (v && active(v) && G().hostile(u, v)) {
+      const at = p.drop ? null : (p.land || p.to);
+      const hz = at ? G().hazardDamage(at.x, at.y, v) : null;
+      const left = p.drop || (hz && hz.enter > 0) ? v.hp + (v.block || 0) - (DD.AI && DD.AI.estimate ? DD.AI.estimate(u, v, dmg) : dmg) : 0;
+      if (left > 0 && p.drop && v.kind !== 'hero' && !v.isBoss) val += left + 15 + threatOf(u, v);
+      else if (left > 0 && hz) val += Math.min(left, hz.enter) + (hz.enter >= left ? 15 + threatOf(u, v) : 0);
+    }
+    if (p.obj) {
+      const tl = G().tile(p.to.x, p.to.y), o = tl && tl.obj;
+      if (o && DD.Act.isVolatile(o) && (!(o.hp > 0) || dmg >= o.hp)) val += blastGuess(u, p.to);
+    }
+    if (p.thing && p.thing.obj && DD.Act.isVolatile(p.thing.obj) && !p.drop) val += blastGuess(u, p.shatter || p.to);
+    return val;
+  }
+  function throwValue(ctx) {
+    if (ctx.autoplay || !active(ctx.user) || !ctx.L) return 0;
+    return landingValue(ctx.user, throwPlan(ctx, 'foe'), ctx.L.dmg);
+  }
+  function slamValue(ctx) {
+    if (ctx.autoplay || !active(ctx.user) || !ctx.L) return 0;
+    return landingValue(ctx.user, planSlam(ctx.user, ctx.target), ctx.L.dmg);
   }
 
   skill({
     id: 'sla_personal_space', name: 'Personal Space', icon: '✋', kind: 'attack', tags: ['melee', 'throw', 'push', 'combo'], ap: 2, cooldown: 1,
     levels: [{ dmg: 7, range: 3 }, { dmg: 9, range: 3 }, { dmg: 11, range: 4 }],
+    // [v3.7] free aim: any tile in range and sight (units and low clutter don't block); AutoPlay weighs its landings
+    // (DD.AutoPlay targetsFrom's free-aim block)
+    freeAim: function (u) { return liftables(u, 'foe').length > 0; },
     target: {
-      type: 'tile', los: false, straight: true,
+      type: 'tile', los: true,
       range: function (L) { return [2, L.range + 1]; },
-      canTarget: function (ctx) {
-        if (!ctx.user || !ctx.target) return 'Pick where it lands.';
-        return throwThing(ctx.user, dirTo(ctx.user, ctx.target)) ? true : 'Nothing to throw that way.';
-      },
+      canTarget: function (ctx) { const p = throwPlan(ctx, 'foe'); return typeof p === 'string' ? p : true; },
     },
     area: { shape: 'custom', fn: throwArea },
     desc: function (L, user) {
-      return 'Throw an adjacent foe or object up to ' + plural(throwRange(L, user, 'sla_personal_space'), 'tile') + ': it and the foe it hits take ' + L.dmg +
-        ' damage. Objects shatter.';
+      return 'Throw an adjacent foe or object (a held foe first) onto a tile in sight up to ' + plural(throwRange(L, user, 'sla_personal_space'), 'tile') +
+        ' away: it and what it lands on take ' + L.dmg + ' damage. Objects shatter.';
     },
     flavor: 'He does not do hugs. He does trajectories.',
+    autoplayValue: throwValue,
     execute: function (ctx) {
-      const u = ctx.user, tg = ctx.target;
-      if (!active(u) || !tg || (tg.x !== u.x && tg.y !== u.y)) return;
-      const d = dirTo(u, tg);
-      const thing = throwThing(u, d);
-      if (!thing) return;
-      const n = Math.max(0, G().dist(u, tg) - 1);
-      DD.FX.lunge(u, step(u, d, 1));
-      if (thing.unit) throwUnit(u, thing.unit, d, n, ctx.L.dmg);
-      else throwObject(u, { x: thing.x, y: thing.y }, d, n, ctx.L.dmg);
+      const u = ctx.user;
+      if (!active(u) || !ctx.target) return;
+      const p = throwPlan(ctx, 'foe');
+      if (typeof p === 'string') return;
+      DD.FX.lunge(u, p.from);
+      if (p.thing.unit) throwUnit(u, p.thing.unit, p, ctx.L.dmg);
+      else throwObject(u, p, ctx.L.dmg);
     },
   });
 
@@ -651,40 +1007,32 @@
     id: 'sla_air_mail', name: 'Air Mail', icon: '📦', kind: 'move', tags: ['throw', 'ally', 'combo'], ap: 1,
     cooldown: function (L) { return L.cd; },
     levels: [{ range: 3, thud: 3, cd: 2 }, { range: 4, thud: 4, cd: 2 }, { range: 4, thud: 5, cd: 1 }],
+    // [v3.7] free aim: any safe empty tile in range and sight; the ally next to him nearest it flies
+    freeAim: function (u) { return liftables(u, 'ally').length > 0; },
     target: {
-      type: 'tile', los: false, straight: true, filter: 'empty',
+      type: 'tile', los: true, filter: 'empty',
       range: function (L) { return [2, L.range + 1]; },
-      canTarget: function (ctx) {
-        const u = ctx.user, tg = ctx.target;
-        if (!u || !tg) return 'Pick where they land.';
-        const d = dirTo(u, tg);
-        const ally = G().unitAt(u.x + d.x, u.y + d.y);
-        if (!tossable(u, ally)) return 'No ally to throw that way.';
-        const f = flight(ally, d, G().dist(u, tg) - 1, ally);
-        if (f.wall || f.crash || f.crashObj || f.drop || f.end.x !== tg.x || f.end.y !== tg.y) return 'Something is in the way.';
-        if (G().hazardAt(tg.x, tg.y, ally)) return 'Not into THAT.';
-        return true;
-      },
+      canTarget: function (ctx) { const p = throwPlan(ctx, 'ally'); return typeof p === 'string' ? p : true; },
     },
     area: { shape: 'custom', fn: function (ctx) {
-      const u = ctx.user, tg = ctx.target;
-      if (!u || !tg) return tg ? [tg] : [];
-      const out = [step(u, dirTo(u, tg), 1), tg];
-      DD.util.DIRS.forEach(function (d) { out.push(step(tg, d, 1)); });
+      const tg = ctx.target;
+      const p = throwPlan(ctx, 'ally');
+      if (typeof p === 'string') return tg ? [tg] : [];
+      const out = [p.from, p.to];
+      DD.util.DIRS.forEach(function (d) { out.push(step(p.to, d, 1)); });
       return out;
     } },
     desc: function (L, user) {
-      return 'Throw an adjacent ally up to ' + plural(throwRange(L, user, 'sla_air_mail'), 'tile') + ' onto a safe empty tile. Foes next to the landing take ' +
-        L.thud + ' damage.';
+      return 'Throw an adjacent ally onto a safe empty tile in sight up to ' + plural(throwRange(L, user, 'sla_air_mail'), 'tile') +
+        ' away. Foes next to the landing take ' + L.thud + ' damage.';
     },
     flavor: 'The party\'s fastest travel option. Also the most complained about.',
     execute: function (ctx) {
       const u = ctx.user, tg = ctx.target;
-      if (!active(u) || !tg || (tg.x !== u.x && tg.y !== u.y)) return;
-      const d = dirTo(u, tg);
-      const ally = G().unitAt(u.x + d.x, u.y + d.y);
-      if (!tossable(u, ally) || !G().isFree(tg.x, tg.y, ally)) return;
-      const from = { x: ally.x, y: ally.y };
+      if (!active(u) || !tg) return;
+      const p = throwPlan(ctx, 'ally');
+      if (typeof p === 'string') return;
+      const ally = p.thing.unit, from = p.from;
       const far = G().dist(from, tg);
       DD.FX.lunge(u, from);
       DD.FX.jump(ally, from, tg, { arc: 34 + far * 8, ms: 280 + far * 55 });
@@ -747,44 +1095,35 @@
   skill({
     id: 'sla_rock_bottom', name: 'Rock Bottom', icon: '🙃', kind: 'attack', tags: ['melee', 'throw', 'stun'], ap: 2, cooldown: 2,
     levels: [{ dmg: 10 }, { dmg: 12 }, { dmg: 12, stun: 1 }],
-    // objects: false — a slam over the shoulder is for foes (a barrel or a crate goes through Personal Space)
-    target: { type: 'unit', range: [1, 1], filter: 'enemy', canTarget: liftTarget, objects: false },
-    area: { shape: 'custom', fn: function (ctx) {
-      const u = ctx.user, tg = ctx.target;
-      if (!u || !tg) return tg ? [tg] : [];
-      const d = dirTo(u, tg);
-      return [tg, { x: u.x - d.x, y: u.y - d.y }];
-    } },
+    // [v3.7] aimed at any tile next to him (planSlam): at a foe he can lift (the held one; any, when he holds none), over
+    // the shoulder onto the tile behind him; anywhere else (another foe's tile included), the held foe (else the one
+    // nearest that tile) comes down there. objects: false — a slam is for foes (a barrel or a crate goes through
+    // Personal Space)
+    target: {
+      type: 'tile', range: [1, 1], los: false, filter: 'any', objects: false,
+      canTarget: function (ctx) { const p = planSlam(ctx.user, ctx.target); return typeof p === 'string' ? p : true; },
+    },
+    area: { shape: 'custom', fn: slamArea },
+    // [v3.7 review] "(a held one first)": holding a foe, he slams that one wherever he aims (onto another foe: both take it)
     desc: function (L) {
-      return 'Slam an adjacent foe onto the tile behind you (if there\'s room): ' + L.dmg + ' damage' +
-        (L.stun ? ', and it is Stunned for its next turn' : '') + '.';
+      return 'Slam an adjacent foe (a held one first) beside you (aim at it: behind you, if there\'s room): it and what it lands on take ' + L.dmg + ' damage' +
+        (L.stun ? '; it is Stunned for its next turn' : '') + '.';
     },
     flavor: 'Where every foe ends up eventually. Usually face first.',
+    autoplayValue: slamValue,
     execute: function (ctx) {
-      const u = ctx.user, v = ctx.targetUnit;
-      if (!active(u) || !active(v) || G().dist(u, v) !== 1 || !liftable(u, v)) return;
-      const d = dirTo(u, v);
-      const behind = { x: u.x - d.x, y: u.y - d.y };
-      const from = { x: v.x, y: v.y };
+      const u = ctx.user;
+      if (!active(u) || !ctx.target) return;
+      const p = planSlam(u, ctx.target);
+      if (typeof p === 'string') return;
+      const v = p.victim;
+      DD.FX.lunge(u, p.from);
       DD.Act.withCredit(u, function () {
-        let at = from;
-        const tb = G().tile(behind.x, behind.y);
-        const drop = !!tb && G().isDrop(behind.x, behind.y) && !G().isFlying(v) && !G().unitAt(behind.x, behind.y) && !(tb.obj && G().objBlocksMove(tb.obj));
-        if (drop) {
-          DD.FX.jump(v, from, behind, { arc: 46, ms: 380 });
-          v.x = behind.x; v.y = behind.y;
-          DD.Act.touch();
-          DD.Act.fall(v, u);
-          at = behind;
-        } else if (tb && G().isFree(behind.x, behind.y, v)) {
-          DD.FX.jump(v, from, behind, { arc: 46, ms: 380 });
-          DD.Act.teleport(v, behind.x, behind.y, { fx: false });
-          at = behind;
-        }
+        const r = throwUnit(u, v, p, ctx.L.dmg, { tag: 'slam', keepHold: true, arc: 30, ms: 270 });
+        const at = r.land || p.to;
         DD.FX.shake(10, 360);
         DD.FX.particles(at, { kind: 'dust', count: 16 });
         DD.FX.text(at, 'ROCK BOTTOM!', { color: RUNE, size: 16 });
-        if (active(v)) DD.Act.damage(u, v, ctx.L.dmg, { tags: ['slam'] });
         if (active(v) && ctx.L.stun) DD.Act.addStatus(v, 'stun', { turns: 1 }, u);
       });
     },
@@ -1104,7 +1443,7 @@
       name: 'Short Fuse',
       desc: 'Gains 1 Rage (max ' + MAX_RAGE + ') whenever someone else hits him, heals him or gives him a buff status ' +
         '(Block doesn\'t count). At ' + FLARE + '+ Rage his runes ' +
-        'flare: his skills deal +' + FLARE_DMG + ' damage.',
+        'flare: his skills deal +' + FLARE_DMG + ' damage and he takes ' + FLARE_GUARD + ' less damage from every skill hit.',
       hooks: {
         onTakeDamage: function (d) {
           const u = d && d.target;
@@ -1195,7 +1534,8 @@
   DD.registerNarration('tips', [
     'Slate gains Rage whenever someone else hits him, heals him or gives him a buff status (Block doesn\'t count). At 3 Rage his runes flare: +2 damage on his skills.',
     'Heal Slate anyway. He hates it, and it makes him angrier. Everybody wins.',
-    'A foe Slate is holding can\'t move, and it comes along when he walks. Drag it somewhere unpleasant, then throw it.',
+    'A foe Slate is holding can\'t move or attack (a boss can still attack; an elite can still hit him), and it comes along when he walks. Drag it somewhere unpleasant, then throw it.',
+    'Slate throws onto any tile he can see: onto a goblin, into a pit, onto a barrel. Whatever he is holding flies first.',
     'Throw goblins at goblins. Throw them into pits. Throw them into water, then call someone with lightning.',
     'Air Mail throws an ally out of a brawl without provoking a single attack of opportunity. The landing is their problem.',
     'A foe Taunted by Get Off My Lawn only swings at Slate, so the wizard next to it can walk away without getting stabbed.',
@@ -1205,7 +1545,8 @@
 
   // a tiny public surface for other content (bosses / items / events that want to poke Slate)
   DD.Slate = { rage: rage, flared: flared, gainRage: gainRage, spendRage: spendRage, heldBy: heldBy, holderOf: holderOf,
-    grab: grab, release: release, tickHold: tickHold, releasesThisTurn: releasesThisTurn, flight: flight, throwUnit: throwUnit,
+    grab: grab, release: release, tickHold: tickHold, releasesThisTurn: releasesThisTurn, planThrow: planThrow, planSlam: planSlam, landing: landing, throwUnit: throwUnit,
     throwObject: throwObject, objThrowable: objThrowable, HOLD_AI: HOLD_AI, holdValue: holdValue,
-    HUG: HUG, squeezed: squeezed, stressScore: stressScore };
+    HUG: HUG, squeezed: squeezed, stressScore: stressScore, lockValue: lockValue, landingValue: landingValue, strongFoe: strongFoe,
+    holdsNow: holdsNow, locks: locks, lockFree: lockFree, LOCK_FLAT: LOCK_FLAT, FLARE: FLARE, FLARE_DMG: FLARE_DMG, FLARE_GUARD: FLARE_GUARD };
 })();

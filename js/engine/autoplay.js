@@ -637,6 +637,29 @@
     return Math.max(SIGMA_MIN, sg);
   }
 
+  // ---- v3.7 telegraph-miss knob (v37:tooling, plan W1 / §2.2 / §5.5; sims only) ---------------------------------------
+  // AP.tgMiss (0..1, default 0): on that share of AutoPlay's unit-turns the unit plans as if the wind-ups' marked tiles
+  // were blank (a person walks into about a third of the telegraphs: bosses are tuned at 0.33). Only tests/sim/sim.js
+  // sets it (tgmiss=). A unit-turn draws once from an RNG instance of its own, DD.RNG('tgmiss:<fight seed>:<round>:<unit
+  // slot>') (the fight seed comes from the run's stream), so every dry run of that turn gets the same answer and neither
+  // Math.random nor state.rng is touched. 0 or unset: no draw at all, today's decisions bit for bit. Only the marked tiles
+  // (addWindups) are skipped; a landing wind-up's price and the stun / focus bonus on a winder stay.
+  // [v3.7 integrate] The slot is the unit's place in the fight's unit list (units are never removed; copies keep the
+  // order), not unit.id: ids come from a page-wide counter, so the draws, and a seed's whole fight, depended on how many
+  // units the page had made before (a test suite's history, a sim page's earlier runs).
+  AP.tgMiss = 0;
+  function tgMissed(unit) {
+    const p = +AP.tgMiss;
+    if (!(p > 0) || !unit) return false;
+    if (p >= 1) return true;
+    const s = S();
+    let slot = -1;
+    if (s) for (let i = 0; i < s.units.length; i++) if (s.units[i] === unit || s.units[i].id === unit.id) { slot = i; break; }
+    return DD.RNG('tgmiss:' + (s ? s.seed : '') + ':' + (s ? s.round : 0) + ':' + (slot >= 0 ? slot : unit.defId)).next() < p;
+  }
+  /** Does unit (default: the current one) plan this turn as if the marked tiles were blank? (AP.tgMiss; tests, sims) */
+  AP.tgMissed = function (unit) { return tgMissed(unit || DD.Combat.current()); };
+
   /**
    * Danger in the current state (the real one, or a dry run's copy): { plan, srcs (AI enemies with their turns, ready
    * skills, victims and target weights), wind (wind-up hits per tile), tracked (tracked wind-ups), auras, ... }.
@@ -645,6 +668,7 @@
   function threatModel(ctx, actorUnit) {
     const s = S();
     const actor = ctx ? ctx.unit : actorUnit || DD.Combat.current();
+    const blind = tgMissed(actor);   // v3.7 knob (above): this unit-turn misses the telegraphs
     const tm = {
       plan: (ctx && ctx.plan) || turnPlan(), actorId: actor ? actor.id : null, srcs: [], bySrc: {}, wind: {}, tracked: [],
       auras: [], caution: caution(), los: new Map(), posCache: ctx ? ctx.posCache : null, ar: ctx ? ctx.ar : {}, party: [], objs: [],
@@ -664,7 +688,7 @@
       if (e.side === 'enemy' && DD.Hooks.has('threatAt', e)) tm.auras.push(e);
       if (DD.Combat.isPlayerControlled(e) || G().effectiveSide(e) !== 'enemy') continue;
       const seqs = seqsOf(tm.plan, e);
-      if (e.intents && e.intents.length) addWindups(tm, e, seqs);
+      if (e.intents && e.intents.length && !blind) addWindups(tm, e, seqs);
       const lost = incapacitated(e);   // it loses its next turn
       const entries = [];
       for (let k = lost ? 1 : 0; k < seqs.length; k++) entries.push({ q: seqs[k], sig: sigmaFor(tm, e, seqs[k]) });
@@ -1162,16 +1186,39 @@
   }
 
   function targetsFrom(unit, slot) {
+    const def = DD.getSkill(slot.id);
+    // [v3.7 free aim] a free-aim def may say up front that nothing can be thrown from where the unit stands
+    if (def && typeof def.freeAim === 'function' && !DD.safe('freeAim of ' + def.id, def.freeAim, def, [unit])) return [];
     let list = DD.Targeting.validTargets(unit, slot);
     if (list.length > 14) {
       const units = DD.Combat.active();
-      list = list.map(function (p) {
+      const ranked = list.map(function (p) {
         let near = 99;
         units.forEach(function (o) { near = Math.min(near, Math.abs(o.x - p.x) + Math.abs(o.y - p.y)); });
         return { p: p, near: near };
-      }).sort(function (a, b) { return a.near - b.near; }).slice(0, 14).map(function (e) { return e.p; });
+      }).sort(function (a, b) { return a.near - b.near; });
+      // [v3.7 free aim review] an ally toss (kind 'move': safe empty tiles only, no landing to weigh) keeps the generic 14
+      list = def && def.freeAim && def.kind !== 'move' ? freeAimPick(ranked) : ranked.slice(0, 14).map(function (e) { return e.p; });
     }
     return list;
+  }
+
+  // ---- [v3.7 free aim] (hero-slate.md "v3.7") ------------------------------------------------------------
+  // A free-aim throw (skill flag `freeAim`: true, or (unit) => false when nothing can be thrown from where it stands; it
+  // lands on any tile in range and sight) weighs the landings that do something: a unit there, a drop (pit, deep water),
+  // an object it can come down on (it has HP, or it goes off), a hazard (at most FREE_AIM_SPECIAL, nearest a unit
+  // first), and the FREE_AIM_PLAIN plain tiles nearest a unit: planning time stays near the straight throws'. Not for
+  // Air Mail (kind 'move'): with only the 4 plain tiles it would barely see where to drop an ally; it keeps the 14.
+  const FREE_AIM_SPECIAL = 12, FREE_AIM_PLAIN = 4;
+  function freeAimPick(ranked) {
+    const special = [], plain = [];
+    for (let i = 0; i < ranked.length; i++) {
+      const p = ranked[i].p, tl = G().tile(p.x, p.y), o = tl && tl.obj;
+      if (ranked[i].near === 0 || G().isDrop(p.x, p.y) || (o && (o.hp > 0 || DD.Act.isVolatile(o))) || G().hazardAt(p.x, p.y, null)) {
+        if (special.length < FREE_AIM_SPECIAL) special.push(p);
+      } else if (plain.length < FREE_AIM_PLAIN) plain.push(p);
+    }
+    return special.concat(plain);
   }
 
   /**

@@ -2,7 +2,7 @@
  * Biz the Subcontractor, Lizardfolk Artificer (he/him, the 19th hero, h19; available from the start). The user, Nov 18:
  * "a lizard-man artificer who relies on his mechanical summons, Hjalmarino (a monkey) and Spooder (a spider) to fight
  * for him". Spec: .tmp/h19/addendum-biz.md (plan .tmp/h19/plan.md D1-D14).
- * Three bodies: Biz himself (22 HP, the weakest basic in the game) and his two constructs, ordinary hero-side summons
+ * Three bodies: Biz himself (24 HP since the v3.7 lift, the weakest basic in the game) and his two constructs, ordinary hero-side summons
  * that act on his turn with their own 2 AP: Hjalmarino, a tin cymbal monkey (melee: Monkey Wrench is its attack of
  * opportunity, Cymbal Crash Confuses), and Spooder, a googly-eyed spider-bot (ranged Pew Pew, Thwip! Roots). Their
  * model (Mk I / II / III) follows his level (Mk II from 4, Mk III from 7: MK_AT). The constructs take "it" or no
@@ -1598,7 +1598,7 @@
       'while Biz overclocks them, tapes them up and reboots them from the scrap. When they run hot, he basks on their engines ' +
       'like the cold-blooded professional he is.',
     color: BLUE, unlock: null, pronoun: 'he',
-    stats: { hp: 22, ap: 3, mov: 4, armor: 0, init: -1 }, growth: { hp: 3 }, flags: {},
+    stats: { hp: 24, ap: 3, mov: 4, armor: 0, init: -1 }, growth: { hp: 3 }, flags: {},   // v3.7 lift: hp 22 -> 24
     sprite: BIZ_SPRITE,
     basic: 'biz_rivet_gun', signature: 'biz_spoodmarino',
     passive: PASSIVE,

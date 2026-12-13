@@ -12,7 +12,7 @@
  *   one on or next to her (each tile she enters, her turn start, the moment one lands in reach), her own qualifying kill
  *   bags on the spot, and Mage Hand-Me-Down fetches at range.
  *   Done: the Gold Star (pri_gold_star, quest: 'reward'; +1 AP now or banked, +1 AP at each later turn start; dispellable,
- *   wiped by a down) and the biscuit, her ONE conditional heal (D9): DD.Act.heal(u, u, 4 + level (+3 with the Robe With
+ *   wiped by a down) and the biscuit, her ONE conditional heal (D9): DD.Act.heal(u, u, 6 + level (+3 with the Robe With
  *   a Biscuit Pocket), { via: 'lift:priscilla' }) behind an active() check, once, only on completion. Never a button, an
  *   HP threshold, a revive or a combat-start shield; never another unit; never on a death (Betty's leftovers stay his).
  *   The three text rules: "master" is always lower case (the one capital "Master" is her idle line naming Master
@@ -26,7 +26,7 @@
   const U = DD.util;
 
   const HERO = 'priscilla', STAR = 'pri_gold_star', LABELLED = 'pri_labelled', SPEC = 'pri_specimen', BLANK = 'pri_q_blank';
-  const HEAL_BASE = 4, ROBE_HEAL = 3, REACH = 1, LAP = 2, AP_WORTH = 3, WAND_WORTH = 2, MAX_CHUNKS = 3;   // h21:balance it1 tried AP_WORTH 4: no uptime gain, back to 3 at it2
+  const HEAL_BASE = 6, ROBE_HEAL = 3, REACH = 1, LAP = 2, AP_WORTH = 3, WAND_WORTH = 2, MAX_CHUNKS = 3;   // h21:balance it1 tried AP_WORTH 4: no uptime gain, back to 3 at it2
   const WAND = 'pri_extra_credit', CURVE = 'pri_curve', ROBE = 'pri_biscuit_robe';
   const INDIGO = '#4f5bd5', GOLD = '#ffd34d', PAPER = '#f7f1e1', INK = '#e0453a', BRISK = '#bfe8ff', GOO = '#7fbf4a';
   const NUM_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five'];
@@ -139,7 +139,7 @@
   }
   function log(text) { A().log(text, 'hero'); }
 
-  /** What the biscuit heals her: 4 + her level, +3 with the Robe With a Biscuit Pocket. */
+  /** What the biscuit heals her: 6 + her level (4 before the v3.7 lift), +3 with the Robe With a Biscuit Pocket. */
   function healOf(u) { return HEAL_BASE + (u ? levelOf(u) : 1) + (hasItem(u, ROBE) ? ROBE_HEAL : 0); }
   /** Graded on a Curve: every need one fewer (at least 1). */
   function needOf(u, n) { return hasItem(u, CURVE) ? Math.max(1, n - 1) : n; }

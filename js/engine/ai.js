@@ -114,12 +114,43 @@
   AI.windupOnly = windupOnly;
   AI.fromStand = fromStand;
 
+  // ---- [v3.7 move or shoot] fromStand after a walk (plan §2.0, ARCHITECTURE §5.6) -------------------------------------
+  /**
+   * Move or shoot: a fromStand skill is refused once the unit has walked this turn, whichever planner asks for it
+   * (bestAttack, reachableTargets, api.canUse, api.act / useNow, the default turn). The record lives for one AI turn body
+   * (AI.act): the acting unit's turn-start tile, and every unit an AI walk (moveTo / approach / squeeze) moved during it.
+   * A walk = the unit stands off its turn-start tile (a move action, a blink or teleport, a forced move all count) or an
+   * AI walk moved it this turn (out and back counts). A fromStand skill that moves its user itself (a charge, a tunnel)
+   * is checked before it goes off. Outside AI.act (scripted content, reactions on other turns, tests calling useNow
+   * directly) nothing is refused. Wind-ups are not touched (their marked tiles are the closing cost).
+   */
+  let standRec = null;   // during AI.act: { state, start: { unitId: {x, y} }, walked: { unitId: true } }
+  function standBegin(unit) {
+    const prev = standRec;
+    standRec = { state: S(), start: {}, walked: {} };
+    standRec.start[unit.id] = { x: unit.x, y: unit.y };
+    return prev;
+  }
+  function standEnd(prev) { standRec = prev; }
+  function noteWalk(unit) { if (standRec && unit && standRec.state === S()) standRec.walked[unit.id] = true; }
+  /** Has the unit walked during the AI turn being played now (see above)? False outside AI.act. Pure. */
+  function walkedThisTurn(unit) {
+    if (!standRec || !unit || standRec.state !== S()) return false;
+    if (standRec.walked[unit.id]) return true;
+    const p = standRec.start[unit.id];
+    return !!p && (unit.x !== p.x || unit.y !== p.y);
+  }
+  AI.walkedThisTurn = walkedThisTurn;
+  function standRefuses(unit, def) { return fromStand(def) && walkedThisTurn(unit); }
+  // ---- [/v3.7 move or shoot] --------------------------------------------------------------------------------------------
+
   function usableSlots(unit, onlyIds) {
     return DD.Combat.slotsOf(unit).filter(function (sl) {
       const d = skillOf(sl.id);
       if (!d) return false;
       if (onlyIds && onlyIds.indexOf(sl.id) < 0) return false;
       if (!onlyIds && windupOnly(d)) return false;
+      if (standRefuses(unit, d)) return false;   // [v3.7 move or shoot]
       if (sl.cd > 0) return false;
       if (d.charges > 0 && (sl.uses || 0) >= d.charges) return false;
       if (d.kind === 'spell' && has(unit, 'silenced')) return false;
@@ -755,6 +786,7 @@
     const p = path && path.length ? path : G().path(unit, x, y, { maxCost: DD.Combat.effectiveMov(unit), aoo: true, passDowned: pass });
     if (!p || !p.length) return false;
     const walked = DD.Act.moveAlong(unit, p, { provoke: true, passDowned: pass });
+    if (walked.length > 0) noteWalk(unit);   // [v3.7 move or shoot]
     return walked.length > 0 && unit.x === x && unit.y === y;
   }
 
@@ -993,6 +1025,7 @@
    */
   AI.useNow = function (unit, skillId, target, opts) {
     if (!active(unit)) return null;
+    if (standRefuses(unit, skillOf(skillId))) return null;   // [v3.7 move or shoot] no fromStand skill after a walk
     const it = buildIntent(unit, skillId, target, opts || {}, false);
     if (!it) return null;
     it.resolved = AI.executeIntent(unit, it);
@@ -1423,17 +1456,20 @@
     }
     if (has(unit, 'sheep')) { wander(unit); return true; }
     const def = defOf(unit);
-    if (def && typeof def.ai === 'function') {
-      const m0 = s.mutations || 0, x0 = unit.x, y0 = unit.y;
-      const api = makeApi(unit);
-      // [review] the boxed-in fallback (squeeze) also covers a custom planner that looked for something to do (asked the
-      // api for foes, an attack, a walk...) and found nothing at all. One that returns at once on purpose is left alone: a
-      // gargoyle in Stone Form "does nothing" that turn, and used to squeeze 3 tiles past a downed hero.
-      let looked = false;
-      LOOKS.forEach(function (k) { const f = api[k]; api[k] = function () { looked = true; return f.apply(this, arguments); }; });
-      DD.safe('AI planner of ' + def.id, def.ai, def, [unit, api]);
-      if (looked && !s.result && active(unit) && (s.mutations || 0) === m0 && unit.x === x0 && unit.y === y0) squeeze(unit, styleOf(unit));
-    } else defaultTurn(unit, styleOf(unit));
+    const prevStand = standBegin(unit);   // [v3.7 move or shoot] its turn-start tile
+    try {
+      if (def && typeof def.ai === 'function') {
+        const m0 = s.mutations || 0, x0 = unit.x, y0 = unit.y;
+        const api = makeApi(unit);
+        // [review] the boxed-in fallback (squeeze) also covers a custom planner that looked for something to do (asked the
+        // api for foes, an attack, a walk...) and found nothing at all. One that returns at once on purpose is left alone: a
+        // gargoyle in Stone Form "does nothing" that turn, and used to squeeze 3 tiles past a downed hero.
+        let looked = false;
+        LOOKS.forEach(function (k) { const f = api[k]; api[k] = function () { looked = true; return f.apply(this, arguments); }; });
+        DD.safe('AI planner of ' + def.id, def.ai, def, [unit, api]);
+        if (looked && !s.result && active(unit) && (s.mutations || 0) === m0 && unit.x === x0 && unit.y === y0) squeeze(unit, styleOf(unit));
+      } else defaultTurn(unit, styleOf(unit));
+    } finally { standEnd(prevStand); }
     return true;
   };
 

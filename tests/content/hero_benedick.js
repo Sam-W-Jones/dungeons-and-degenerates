@@ -164,7 +164,7 @@
     t.eq(h.complexity, 3, 'complexity ★★★');
     t.eq(h.color, '#5fcf9b', 'slime mint');
     t.eq(h.unlock, null, 'available from the start (unlock: null)');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 28, ap: 3, mov: 2, armor: 2, init: -2 }), 'stats 28 HP / 3 AP / move 2 / armor 2 / init −2');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 30, ap: 3, mov: 2, armor: 2, init: -2 }), 'stats 30 HP (v3.7 lift, was 28) / 3 AP / move 2 / armor 2 / init −2');
     t.eq(h.growth.hp, 4, '+4 HP a level');
     t.eq(JSON.stringify(h.flags), '{}', 'no flags: he flies only as the Dragonsnail (a status)');
     t.ok(/\bhe\b/.test(h.blurb) && /\bhe\b/.test(h.passive.desc), 'blurb and passive say "he"');
@@ -192,8 +192,9 @@
       }
       if (DRAGON_ONLY.indexOf(id) >= 0) t.ok(desc(id, 1).indexOf('Dragonsnail only:') === 0, id + ': its desc names its form');
     });
-    // Nov 18 (conditional healing): the stop heals him too ("and each one that does heals him 5 HP"): ≤ 43, was ≤ 34
-    t.ok(words(h.passive.desc) <= 43, 'passive ≤ 43 words (' + words(h.passive.desc) + ')');
+    // Nov 18 (conditional healing): the stop heals him too ("and each one that does heals him 5 HP"): ≤ 43, was ≤ 34;
+    // v3.7 lift: every foe that enters it heals him ("Each grounded foe that enters it, bosses and spiders too, ..."): ≤ 53
+    t.ok(words(h.passive.desc) <= 53, 'passive ≤ 53 words (' + words(h.passive.desc) + ')');
     t.eq(h.passive.name, 'A Sticky Situation', 'passive: A Sticky Situation');
     // barks: 13 standard keys ≥ 3 lines, the custom keys, every bubble ≤ 70; the dragon's caps lines name nobody
     BARK_KEYS.forEach(function (k) { t.ok((h.barks[k] || []).length >= 3, 'barks.' + k + ': 3+ lines'); });
@@ -906,7 +907,7 @@
   // ---- 11. items ------------------------------------------------------------------------------------------------------
   T.suite('hero_benedick: items — Snail Mucin Serum (the bonus on his slime heal, Nov 18), Racing Stripes, Do Not Disturb Sign', function (t) {
     if (!ready(t)) return;
-    t.eq(DD.getItem('ben_mucin_serum').desc, 'Whenever a foe gets stuck in Benedick\'s Snail Slime, he heals 3 HP more (8 in all).', 'Serum desc (Nov 18: the bonus over A Sticky Situation\'s 5; the balance pass raised it from 3)');
+    t.eq(DD.getItem('ben_mucin_serum').desc, 'Whenever a foe in Benedick\'s Snail Slime heals him, he heals 3 HP more (8 in all).', 'Serum desc (Nov 18: the bonus over A Sticky Situation\'s 5; the balance pass raised it from 3; v3.7: any foe that enters it)');
     t.eq(DD.getItem('ben_racing_stripes').desc, '+3 max HP and +1 move.', 'Stripes desc');
     t.eq(DD.getItem('ben_dnd_sign').desc, '+10% damage. Once per fight, a hit that would down you leaves you at 1 HP, hiding in your shell (as Coming Out of My Shell, without its cooldown).', 'Sign desc');
     // Nov 18: each stuck foe heals him 5 (A Sticky Situation; the balance pass raised 3 -> 5), 8 with the Serum; never while he is down
@@ -927,7 +928,7 @@
     // Racing Stripes: move 3 (6 as the Dragonsnail), +3 HP
     fight({ heroes: [{ x: 1, y: 4, items: ['ben_racing_stripes'], skills: ['ben_shell'] }], enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
     u = B();
-    t.ok(u.mov === 3 && u.maxHp === 31, 'Racing Stripes: move 3, 31 HP');
+    t.ok(u.mov === 3 && u.maxHp === 33, 'Racing Stripes: move 3, 33 HP (30 + 3; v3.7 lift)');
     Bn().enterForm(u, 'dragon');
     t.eq(u.mov, 6, 'and 6 as the Dragonsnail');
     // the Sign: once a fight, 1 HP in his shell at once; the AP goes; no cooldown used; the second down is real
@@ -1487,7 +1488,7 @@
     t.ok(proof.every(function (e) { return (e.tags || []).indexOf('spider') >= 0; }), 'every root-proof foe is a spider: ' + proof.map(function (e) { return e.name; }).join(', '));
     t.ok(spiders.every(function (e) { return proof.indexOf(e) >= 0; }), 'every spider is root-proof: ' + spiders.map(function (e) { return e.name; }).join(', '));
     const h = DD.getHero(HERO);
-    t.ok(/bosses and spiders aside/.test(h.passive.desc) && words(h.passive.desc) <= 43, 'the passive names them (' + words(h.passive.desc) + ' words)');
+    t.ok(/bosses and spiders aside/.test(h.passive.desc) && words(h.passive.desc) <= 53, 'the passive names them (' + words(h.passive.desc) + ' words)');
     t.ok(/not bosses or spiders/.test(DD.getSurface('ben_slime').desc), 'the surface names them');
     t.ok((DD.defs.narration.tips || []).some(function (l) { return /Benedick's slime stops any grounded foe \(not a boss or a spider\)/.test(l); }), 'the loading tip names them');
     if (DD.getEnemy('a1_spider')) {
@@ -1624,9 +1625,11 @@
     // stops a fight, so the HP a fight sat under T8's band); SERUM_HEAL stays 3 (its old value, now the bonus)
     const M = Bn().MUCIN_HEAL, SB = Bn().SERUM_HEAL;
     t.ok(M === 5 && SB === 3, 'DD.Benedick.MUCIN_HEAL = 5, SERUM_HEAL = 3 (the Serum\'s old value, now its bonus)');
+    // v3.7 lift: every grounded foe that enters it heals him, once per foe per round (the stop rule unchanged)
     t.eq(h.passive.desc, 'At the end of his turn, Benedick leaves Snail Slime on the bare floor of every tile he crawled off (3 rounds). Grounded foes, ' +
-      'bosses and spiders aside, that walk onto it stop there, and each one that does heals him 5 HP.', 'passive desc, word for word');
-    t.eq(serum.desc, 'Whenever a foe gets stuck in Benedick\'s Snail Slime, he heals 3 HP more (8 in all).', 'Serum desc, word for word');
+      'bosses and spiders aside, that walk onto it stop there. Each grounded foe that enters it, bosses and spiders too, heals him 5 HP (once per foe per round).',
+    'passive desc, word for word (v3.7 lift)');
+    t.eq(serum.desc, 'Whenever a foe in Benedick\'s Snail Slime heals him, he heals 3 HP more (8 in all).', 'Serum desc, word for word (v3.7 lift)');
     t.ok(serum.desc.indexOf('heals ' + Bn().SERUM_HEAL + ' HP') >= 0 && serum.desc.length <= 150, 'the Serum still says "heals 3 HP" (tests/balance_tests.js pins it)');
     // [heal QA-4] the plan's three lines claim the heal: their own key ('moisturised'), played only on a stop that healed
     // him; barks.stuck keeps its three old lines for every stop
@@ -1684,17 +1687,19 @@
     keys = barkKeys(function () { walkIn(foes()[0]); });
     t.ok(u.hp === 10 + M && keys.indexOf('moisturised') >= 0, 'a stop that healed him may use the moisturised lines: ' + keys.join(','));
 
-    // doesn't fire: flyers, bosses, spiders (root-proof) and heroes walk on; slime of nobody / of another owner; downed
+    // flyers, bosses and spiders (root-proof) walk on; v3.7 lift: the boss and the spider still heal him on the way
+    // through (a flyer never touches it); slime of nobody / of another owner; downed
     fight({ heroes: [{ x: 1, y: 1 }], enemies: [{ id: 'test_grunt', x: 6, y: 2 }, { id: 'test_boss', x: 6, y: 4 }, { id: 'test_grunt', x: 6, y: 6 }] });
     u = B();
     u.hp = 10;
     const fl = at(6, 2), boss = at(6, 4), spider = at(6, 6);
     fl.flags = Object.assign({}, fl.flags, { flying: true });
     spider.flags = Object.assign({}, spider.flags, { immune: ['root'] });
-    [[fl, 2, 'a flyer'], [boss, 4, 'a boss'], [spider, 6, 'a root-proof foe (the spiders)']].forEach(function (c) {
+    [[fl, 2, 'a flyer', 0], [boss, 4, 'a boss', M], [spider, 6, 'a root-proof foe (the spiders)', M]].forEach(function (c) {
+      const hp0 = u.hp;
       Bn().laySlime(5, c[1], 3, u);
       calls = healCalls(function () { A().moveAlong(c[0], [{ x: 5, y: c[1] }, { x: 4, y: c[1] }], { provoke: true }); });
-      t.ok(c[0].x === 4 && lifts(calls).length === 0 && u.hp === 10, c[2] + ' walks across: no stop, no heal');
+      t.ok(c[0].x === 4 && lifts(calls).length === (c[3] ? 1 : 0) && u.hp === hp0 + c[3], c[2] + ' walks across: no stop, ' + (c[3] ? '+' + c[3] + ' (v3.7 lift)' : 'no heal'));
     });
     fight({ heroes: [{ x: 1, y: 4 }, { id: 'test_knight', x: 1, y: 2 }], enemies: [{ id: 'test_grunt', x: 6, y: 4 }, { id: 'test_grunt', x: 6, y: 6 }] });
     u = B();
@@ -1789,5 +1794,125 @@
     const north = foes().filter(function (f) { return f.y < 4; })[0] || foes()[0], south = foes().filter(function (f) { return f.y > 4; })[0];
     const tn = st(north, 'taunt'), ts = south && st(south, 'taunt');
     t.ok(!!tn && tn.source === u.id && !ts, 'AutoPlay taunts the grunt with his slime in its way (north ' + !!tn + ', south ' + !!ts + ')');
+  });
+
+  // ---- v3.7 lift (Fair Fights, "the healers": lift the others, never lower anyone) ------------------------------------
+  T.suite('hero_benedick: v3.7 lift — every grounded foe that enters his slime heals him (pulled, pushed, swapped, walking; bosses and spiders too), once per foe per round; 30 max HP', function (t) {
+    if (!ready(t)) return;
+    const p0 = DD.problems.length, M = Bn().MUCIN_HEAL, SB = Bn().SERUM_HEAL, W = { x: -1, y: 0 }, SOUTH = { x: 0, y: 1 };
+    // max HP 30 (+4 a level): above v3.6's 28 at every level
+    [1, 2, 3, 4, 5].forEach(function (lv) {
+      t.eq(DD.Combat.heroStats(DD.Combat.makeRunHero({ id: HERO, level: lv })).maxHp, 30 + 4 * (lv - 1),
+        'level ' + lv + ': ' + (30 + 4 * (lv - 1)) + ' max HP (v3.6: ' + (28 + 4 * (lv - 1)) + ')');
+    });
+    const EN = Bn().ENTERS;
+    t.ok(EN.move && EN.push && EN.teleport && !EN.spawn, 'the ways in: walked, pushed or pulled, swapped or teleported (never a spawn)');
+
+    // 1. Slime Line pulls a grunt across two of his slime tiles: one heal (once per foe per round), no stop; the HUD
+    // preview (which AutoPlay's exact pass reads too) shows it
+    fight({ heroes: [{ x: 1, y: 4 }], enemies: [{ id: 'test_grunt', x: 4, y: 4 }, { id: 'test_grunt', x: 8, y: 7 }] });
+    let u = B();
+    const g = at(4, 4), g2 = at(8, 7);
+    u.hp = 10;
+    Bn().laySlime(3, 4, 3, u);
+    Bn().laySlime(2, 4, 3, u);
+    const sl = give(u, 'ben_slime_line', 1);
+    const pv = DD.Combat.preview(u, sl, 4, 4);
+    t.eq(pv && pv.perUnit[u.id] && pv.perUnit[u.id].heal, M, 'the Slime Line preview shows +' + M + ' on him');
+    t.ok(u.hp === 10 && g.x === 4, 'the preview changed nothing');
+    let calls = healCalls(function () { use(t, u, sl, 4, 4, 'Slime Line across his slime'); });
+    t.ok(g.x === 2 && g.y === 4, 'pulled 2 tiles, onto the second slime tile (a pull is never stopped)');
+    t.ok(u.hp === 10 + M && lifts(calls).length === 1 && lifts(calls)[0].n === M && lifts(calls)[0].src === u && lifts(calls)[0].target === u,
+      'two slime tiles, one foe, one round: one DD.Act.heal(Benedick, Benedick, ' + M + ', { via: \'lift:benedick\' }) (' + u.hp + ')');
+    // the same round, the same grunt shoved onto more of his slime: nothing more (not even a call)
+    Bn().laySlime(2, 5, 3, u);
+    calls = healCalls(function () { A().push(null, g, SOUTH, 1); });
+    t.ok(g.y === 5 && lifts(calls).length === 0 && u.hp === 10 + M, 'the same grunt again this round: no second heal');
+    // another foe the same round heals him too (teleported in: a swap counts)
+    Bn().laySlime(7, 7, 3, u);
+    calls = healCalls(function () { A().teleport(g2, 7, 7); });
+    t.ok(g2.x === 7 && lifts(calls).length === 1 && u.hp === 10 + 2 * M, 'a second foe teleported onto it: +' + M + ' (' + u.hp + ')');
+    // the next round the first grunt walks onto his slime: it sticks (as before the lift) and heals him again
+    const r0 = DD.Combat.state.round;
+    t.ok(toHisTurn(u) && DD.Combat.state.round > r0, 'the next round');
+    Bn().laySlime(2, 6, 3, u);
+    calls = healCalls(function () { A().moveAlong(g, [{ x: 2, y: 6 }, { x: 2, y: 7 }], { provoke: true }); });
+    t.ok(g.x === 2 && g.y === 6 && lifts(calls).length === 1 && u.hp === 10 + 3 * M, 'next round: it walks onto his slime, sticks there and heals him ' + M + ' again (' + u.hp + ')');
+
+    // 2. a boss and a spider walk his trail without stopping, and each heals him once for the whole walk
+    fight({ heroes: [{ x: 1, y: 1 }], enemies: [{ id: 'test_boss', x: 7, y: 4 }, { id: 'test_grunt', x: 7, y: 7 }] });
+    u = B();
+    u.hp = 10;
+    const boss = at(7, 4), spider = at(7, 7);
+    spider.flags = Object.assign({}, spider.flags, { immune: ['root'] });
+    [[boss, 4, 'the boss'], [spider, 7, 'a root-proof foe (the spiders)']].forEach(function (c) {
+      [6, 5, 4].forEach(function (x) { Bn().laySlime(x, c[1], 3, u); });
+      const hp0 = u.hp;
+      const cl = healCalls(function () { A().moveAlong(c[0], [{ x: 6, y: c[1] }, { x: 5, y: c[1] }, { x: 4, y: c[1] }], { provoke: true }); });
+      t.ok(c[0].x === 4 && lifts(cl).length === 1 && u.hp === hp0 + M, c[2] + ' walks the whole trail: no stop, one heal of ' + M + ' (x ' + c[0].x + ', ' + u.hp + ' HP)');
+    });
+
+    // 3. a heal of 0 (full HP) does not use up that foe's round; the Serum makes it 8; a push is never stopped
+    fight({ heroes: [{ x: 1, y: 1, items: ['ben_mucin_serum'] }], enemies: [{ id: 'test_grunt', x: 6, y: 4 }] });
+    u = B();
+    const gs = at(6, 4);
+    Bn().laySlime(5, 4, 3, u);
+    Bn().laySlime(3, 4, 3, u);
+    calls = healCalls(function () { A().push(null, gs, W, 1); });
+    t.ok(gs.x === 5 && lifts(calls).length === 1 && lifts(calls)[0].healed === 0 && lifts(calls)[0].n === M + SB, 'full HP: one call of ' + (M + SB) + ' that heals 0');
+    u.hp = 10;
+    calls = healCalls(function () { A().push(null, gs, W, 2); });
+    t.ok(gs.x === 3 && lifts(calls).length === 1 && u.hp === 10 + M + SB, 'hurt, the same grunt the same round (the 0 spent nothing): +' + (M + SB) + ' with the Serum (' + u.hp + ')');
+
+    // 4. no heal: slime of nobody, a charmed foe, an ally, a downed Benedick
+    fight({ heroes: [{ x: 1, y: 1 }, { id: 'test_knight', x: 8, y: 8 }], enemies: [{ id: 'test_grunt', x: 6, y: 4 }, { id: 'test_grunt', x: 6, y: 6 }] });
+    u = B();
+    u.hp = 10;
+    const kn = hero('test_knight'), ga = at(6, 4), gc = at(6, 6);
+    Bn().laySlime(5, 4, 3, null);
+    A().addStatus(gc, 'charmed', { turns: 2 }, u);
+    Bn().laySlime(5, 6, 3, u);
+    Bn().laySlime(7, 8, 3, u);
+    t.eq(DD.Grid.effectiveSide(gc), 'hero', 'the charmed grunt fights for the party');
+    calls = healCalls(function () {
+      A().push(null, ga, W, 1);
+      A().push(null, gc, W, 1);
+      A().moveAlong(kn, [{ x: 7, y: 8 }], {});
+    });
+    t.ok(ga.x === 5 && gc.x === 5 && kn.x === 7 && lifts(calls).length === 0 && u.hp === 10, 'slime of nobody, a charmed foe, an ally: no heal');
+    A().damage(ga, u, 200, { cause: 'other' });
+    Bn().laySlime(4, 4, 3, u);
+    calls = healCalls(function () { A().push(null, ga, W, 1); });
+    t.ok(u.downed && u.hp === 0 && ga.x === 4 && lifts(calls).length === 0, 'Benedick downed: no heal call, still down');
+
+    // 5. AutoPlay: I'll Wait on a boss across his slime is worth the heal (no stop worth: it walks on); Spit Shine prices a
+    // boss's heal; his end tile prices a boss that comes to hit him across the fresh trail
+    fight({ heroes: [{ x: 1, y: 4, skills: ['ben_wait', 'ben_spit_shine'] }], enemies: [{ id: 'test_boss', x: 5, y: 4 }] });
+    u = B();
+    u.hp = 10;
+    const bctx = function (i, target) { return DD.Targeting.buildCtx(u, u.skills[i], target); };
+    t.eq(Bn().waitScore(bctx(0, { x: 5, y: 4 })), 0, 'I\'ll Wait on the boss, no slime between: 0');
+    Bn().laySlime(3, 4, 3, u);
+    const wb = DD.AutoPlay.healWorth(u, M) * 0.6;
+    t.ok(wb > 0 && Math.abs(Bn().waitScore(bctx(0, { x: 5, y: 4 })) - wb) < 1e-9, 'I\'ll Wait on the boss across his slime: healWorth × 0.6 = ' + wb.toFixed(2) + ' (no +1: a boss never stops)');
+    const spWant = DD.AutoPlay.healWorth(u, M) * 0.5, spHurt = Bn().spitScore(bctx(1, { x: 4, y: 4 }));
+    u.hp = u.maxHp;
+    const spFull = Bn().spitScore(bctx(1, { x: 4, y: 4 }));
+    t.ok(Math.abs(spHurt - spFull - spWant) < 1e-9, 'Spit Shine by the boss: + healWorth × 0.5 = ' + spWant.toFixed(2) + ' (' + (spHurt - spFull).toFixed(2) + ')');
+    // [v37:lifts-a:review] a boss that cannot walk (movement 0, as the Dungeon Master) never crosses it: no heal priced
+    u.hp = 10;
+    const bs = at(5, 4);
+    bs.mov = 0;
+    t.ok(!Bn().walker(bs) && Bn().walker(foes().filter(function (f) { return f !== bs; })[0] || { mov: 3 }), 'walker: movement 0 cannot walk in');
+    t.eq(Bn().waitScore(bctx(0, { x: 5, y: 4 })), 0, 'I\'ll Wait on a boss with movement 0 across his slime: 0 (review fix)');
+    const spStill = Bn().spitScore(bctx(1, { x: 4, y: 4 }));
+    u.hp = u.maxHp;
+    t.ok(Math.abs(spStill - Bn().spitScore(bctx(1, { x: 4, y: 4 }))) < 1e-9, 'Spit Shine by a boss with movement 0: no heal term (review fix)');
+    fight({ heroes: [{ x: 4, y: 4 }, { id: 'test_knight', x: 0, y: 0 }], enemies: [{ id: 'test_boss', x: 7, y: 4 }] });
+    u = B();
+    u.hp = 10;
+    const wEnd = DD.AutoPlay.healWorth(u, M), end = DD.getHero(HERO).passive.autoplayEnd(u, 3, 4);
+    t.ok(wEnd > 0 && Math.abs(end - 0.5 * wEnd) < 1e-9, 'a step back from the boss: it comes to hit him across the fresh slime: 0.5 × healWorth = ' + end.toFixed(2) + ' (v3.6: 0)');
+    t.eq(DD.problems.slice(p0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
   });
 })();

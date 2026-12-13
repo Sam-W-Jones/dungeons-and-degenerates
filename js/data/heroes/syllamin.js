@@ -641,7 +641,7 @@
     blurb: 'Four inches of glitter, spite and lute. He flies over pits, roasts monsters until they cry, and heckles them into ' +
       'punching their own friends. His mother would be proud, if they were still speaking.',
     color: PINK, unlock: null,
-    stats: { hp: 20, ap: 3, mov: 5, armor: 0, init: 4 }, growth: { hp: 3 },
+    stats: { hp: 22, ap: 3, mov: 5, armor: 0, init: 4 }, growth: { hp: 3 },   // v3.7 lift: hp 20 -> 22
     flags: { flying: true },
     sprite: SPRITE,
     basic: 'syl_basic', signature: 'syl_signature',

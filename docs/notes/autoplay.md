@@ -887,3 +887,126 @@ No AutoPlay code changed in phase 2; the record is in `docs/notes/rules.md` unde
   skipping tiles past a stop). It prices hero positions only: it would not make foes walk into his slime (enemy paths
   take an equal-cost detour around snags, `Grid`), which is what bounds his fires; and the plan keeps the engine as
   phase 1 left it. See rules.md "Requests".
+
+## v3.7 — "Fair Fights" tooling: the fairness report (fair=1) and the telegraph-miss knob (tgmiss=) (v37:tooling, plan W1, Dec 7)
+
+Grant: `docs/notes/v37-contract.md` (A1 TOOLING, seeds 410000-410999). Plan: `.tmp/bal-fairness/plan.md` W1, §2.2, §5.5.
+Scratch: `.tmp/bal-v37/tooling/` (pages, the probe copy).
+
+### What changed
+- **`js/engine/autoplay.js:640-656`** (block "---- v3.7 telegraph-miss knob"): `AP.tgMiss` (0..1, default 0) and
+  `AP.tgMissed(unit?)`. On that share of AutoPlay's unit-turns the unit plans as if the wind-ups' marked tiles were blank.
+  One draw a unit-turn from an RNG instance of its own, `DD.RNG('tgmiss:<fight seed>:<round>:<unit id>')`, so every dry
+  run of that turn agrees, and neither `Math.random` nor `state.rng` is touched; `p <= 0`: no draw at all (today's play bit
+  for bit); `p >= 1`: always blind. Used at `:666` (`const blind = tgMissed(actor)`) and `:686` (`addWindups` skipped
+  when blind). Only the marked tiles go: a landing wind-up's price and the stun / focus bonus on a winder stay. No game
+  file sets it; autoplay.js reads no `DD.params`.
+- **`tests/sim/sim.js`**:
+  - header `:29-35` (`fair=1`, `tgmiss=P`); params `:92-94` (`fairOn`, `TGMISS` clamped to 0..1);
+  - the fair block `:806-1130` ("---- v3.7 Fair Fights"): `fairRow` / `fairBoss` tallies, `fairBegin` / `fairEnd` (one
+    fight), `fairClass` / `fairDamage` (an `onTakeDamage` wrapper: a hit = dealt + Block > 0; attacker distance buckets
+    d1 / d2-3 / d4-5 / d6+ / dX (attacker gone) / env (no enemy source); boss classes friendly / adds / windup / atonce /
+    dot / positional), `fairGroups` / `fairRun` (the gate's healer groups from the starting lineup), `fairInstall`
+    (wraps `DD.Hooks.fire`, `DD.AI.executeIntent`, `DD.Combat.resolveSkill`, listens to `windup:start`; returns the
+    uninstall), `fairMap` (the additive R map, 6 decimals) and `fairText` (prints from the map alone, so a pool prints
+    the same section);
+  - wiring: `fight()` `:1156` / `:1160`, `finishRun` `:1380`, the report header `:1557` (tgmiss), `reportLines` `:1639`
+    ("== fairness" right before "== errors"), `DD_SIM` `:1984-1988` (`fair(on?)`, `fairInstall`, `fairBegin`, `fairEnd`,
+    `fairRun`, `fairGroups`, `fairMap`, `fairText`; `reset()` clears the fight frame), `start()` `:2007-2009`
+    (`DD.AutoPlay.tgMiss = TGMISS`; `fairInstall()` with fair=1 only).
+  - Off (the default): nothing is installed, counted or printed; the report is unchanged.
+- **`tools/fair_pool.sh`** (new): `tools/fair_pool.sh page1.txt page2.txt ... > pooled.txt` sums the `R<TAB>fair.*`
+  lines of several sim pages (awk, `LC_ALL=C`, no Chrome) and prints the same "== fairness" section and raw lines. The
+  formatting helpers mirror `fairText` (Math.round, Wilson, the per-fight means with their CIs, the sort orders); the
+  fixed legend lines are copied from the first page. One page pooled = the page's own section, byte for byte; a page
+  pooled with itself = every count doubled.
+- **`tests/autoplay_tests.js:1744-1972`** (last block, header line `:14`), two suites:
+  - `autoplay: v3.7 — the telegraph-miss knob (AutoPlay.tgMiss): 0 plans as today, 1 plans as if the marked tiles were
+    blank` (17 assertions): a mage under a 14-damage lob's marks steps out of red with 0 (and with the knob absent: same
+    moves, same `state.rng`), while 1 plans exactly as on a board with no marks (the marks do change the plan); 0.5 is
+    deterministic per unit-turn, misses 160-240 of 400, and leaves `state.rng` and `Math.random` alone.
+  - `autoplay: v3.7 — the sim's fairness tallies (fair=1) on fixture fights, worked out by hand` (36 assertions): an act-2
+    fight (knight 32 + mage 22 = party max 54: before the first hit 8/54, rounds 1-2 13/54, distance buckets, melee r1 /
+    ranged per-hero, wind-up landings including a tracked shot that fizzled), a boss fight (`test_boss_fight`: every
+    class, the biggest skill, the wind-up counts), five runs through `finishRun` (group and hero lines, R lines), the
+    section's place before "== errors", fair off = no section, the uninstall restoring all three wrapped functions.
+- **`docs/ARCHITECTURE.md`**: §10.1 "v3.7 sim page params" (`fair=1`, `tgmiss=<0..1>`), §10.3 "Sim (v3.7, plan W1)".
+- Not touched: `tests/sim/sim.html` (not needed), `tests/docs_tests.js` (no sim-tools pin exists or is needed).
+
+### Deviations
+1. **Wind-up landing = every `executeIntent` of a wind-up** (m1's count), not only those that reach `resolveSkill`: a
+   tracked shot that loses its target ("Lost track of them!") counts as a landing that hit no hero. My first count (only
+   `resolveSkill`) gave Dr. Iris 20.64 landings a fight against m1's 21.78 with the same 43 hits; it now matches m1.
+2. **Ranged unit = a damaging skill reaching 3+ tiles, reach = range + area** (m1's definition); spawned units and
+   reinforcements count.
+3. **Melee hero = basic attack range 1-2**; the r1 measure (range 1 alone, v3.6's) is printed beside it.
+4. **Per-fight mean CIs are clamped at 0** (m1 printed e.g. a2 elite -0.1; fair prints 0.0).
+5. **Boss rows count the boss's own wind-ups only** (`DD.Combat.bossUnits`); the act x kind rows count every unit's.
+6. **Healer groups come from the starting lineup whatever `healers=` says**; Valdris counts as a non-healer and also
+   gets his own lines.
+7. **The tgmiss draw is hashed from the fight seed** (`cs.seed`, which comes from the run's stream), the round and the
+   unit id, so it differs between fights without drawing from `state.rng`.
+8. **`fair_pool.sh` copies the legend lines from the first page** instead of rebuilding them (they are fixed text).
+
+### Requests
+None. (Note for whoever compares R lines between pages: `kit.rael.pebExchanges` and its `k.*` lines come from
+Rai'el's banter exchanges (`rael.js` `PEB`, a `DD.rng.next()` chance), and the cosmetic `DD.rng` is seeded from
+`Math.random`, so they differ between two runs of the same page. That is by design for cosmetic banter, not a tgmiss
+leak; leave them out of identity checks.)
+
+### Numbers
+- **Validation** (one normal page, `seeds=100&from=410000`, with fair=1 and the m1 probe `watch.js` loaded,
+  `.tmp/bal-v37/tooling/val_410000.txt`, 9 min 22 s): every shared measure matches m1 within rounding (before-first-hit
+  and rounds 1-2 shares and CIs, the r1 per-hero measures, distance shares, HP a fight, units and ranged %, the boss
+  totals, rounds and party max for all 11 bosses). The healer groups and hero shares match the sim's own "== healer
+  groups" and "== heroes".
+- That page (the tree was moving: lane B was editing act 1-2 enemies): all 28.0% (28/100); healer 50.0% (15/30, 33.2-66.8);
+  no healer 18.6% (13/70, 11.2-29.2) = 0.37x; Ellaria 55.6% (10/18); Josiah 46.2% (6/13); Valdris 62.5% (5/8); no-healer
+  act-1 loss 34.3% (24/70). Normal-fight ranged unit share: a1 25.4%, a2 60.6%, a3 75.0%. Median hero 25.0%; non-healer
+  melee 25.0% (53/212) vs ranged 27.4% (43/157), gap 2.4 points.
+- **tgmiss=0 = absent** (`seeds=20&from=410100`, `tg_absent.txt` / `tg_zero.txt`): 2,826 R lines each, all identical but
+  `kit.rael.pebExchanges` and its four `k.*` lines (the cosmetic `DD.rng` above).
+- **Wind-up hit share rises with tgmiss** (`start=3&seeds=50&from=410200`, fair=1, `boss_tg0.txt` / `boss_tg33.txt`):
+  the boss's own wind-up landings that hit a hero went from 14.1% (85/601) at tgmiss=0 to 22.4% (108/483) at 0.33;
+  landing tiles with a hero 1.25% (113/9029) to 1.89% (133/7033). The DM alone: 7.9% (22/280) to 19.8% (52/262).
+  About 2 minutes a page.
+
+### Review (v37:tooling:review, Dec 7)
+Scratch: `.tmp/bal-v37/tooling-review/`. No code bug found; the changes are docs only.
+- **The validation page predates the final code.** `val_410000.txt` was printed before Deviation 1's fix and before the
+  label "marked tiles" became "landing tiles": its boss wind-up landings are the old count (Dr. Iris 20.64 a fight against
+  m1's 21.78, Galbraith 1.93 against 2.82). Re-validated on the final code with one page, `probe.html`
+  `seeds=30&from=410500&start=2&fair=1` (`val2.txt`, 2 min 18 s): every shared measure agrees with m1's `watch.js`, wind-ups
+  included. Per act x kind: n, before-first-hit and rounds 1-2 means and CIs, the r1 per-hero cells (= m1's meleeH; r2 + r3
+  = rangedH), distance shares, HP a fight, units and ranged %. Per boss: HP a fight, rounds, party max, and the boss units'
+  wind-up landings and hits (Iris 363 / 23, Lich 72 / 9, DM 133 / 19 (m1 136 / 19 with the wisp adds), Galbraith 45 / 4,
+  Gardener 67 / 15, Goats 17 / 7, League 25 / 3, Svammiel 79 / 7, Coven 3 / 3). I ran m1's `boss_class.awk` on the
+  builder's page: its at-once / mechanic split agrees with the section within a point for 10 of the 11 bosses (e.g. Lich
+  84% G, Iris 61% Mpos, DM 72% G and 16% adds). The definitions differ in two small ways. Hits with no skill of their own
+  while a boss unit's skill resolves are "at once" in fair= and "E" in m1: the Coven's at once is 56% of its damage
+  against m1's G 53%. Non-skill hits outside a skill use (falls, hazards) are "positional" in fair= and "E" in m1
+  (Svammiel 2%).
+- **fair=1 does not change play**: `seeds=10&from=410600&start=3&raw=1` with and without `fair=1` (`det_off.txt` /
+  `det_on.txt`): 1,433 R lines, identical apart from the fair.* lines; the reports differ only by the added section.
+- **The pool**: `tools/fair_pool.sh` on each of the builder's final-code pages reprints the page's section byte for byte;
+  a page pooled with itself doubles every count; boss_tg0 + boss_tg33 lists "tgmiss 0 (1 page), 0.33 (1 page)".
+- **tgmiss**: the builder's sums are confirmed from the R lines (boss units' landings that hit a hero 85/601 -> 108/483,
+  landing tiles with a hero 113/9029 -> 133/7033). No dry run moves the round, and `cloneState` copies `seed` and `round`,
+  so a unit-turn gets one answer. With tgMiss 0 no draw happens at all. A blind turn skips every intent `addWindups` reads:
+  the tiles marked on the ground and the tracked shots (marked on their target).
+- Deviation 9 (recorded by the review): **`m1/heroes/watch_heroes.js`'s hero counters are not folded in** (Slate's grabs
+  and the held foe's turns, throws by landing and line vs free aim, Rasma's AP use, Pebbles' zoom end tiles, `seat=`).
+  The step's measure list does not include them; the section's hero table (run-win share x the median, G18 / G19) is the
+  hero part of the gates. A2 (`v37:heroes`) can still load that probe beside `tests/sim/sim.js` on a scratch probe page,
+  as m1 did.
+- ARCHITECTURE §10.3 now names `DD_SIM.fairGroups(ids)` and `DD.AutoPlay.tgMissed(unit?)`, and says that a blind turn
+  skips both kinds of marks (fixed and tracked).
+
+### v3.7 integrate (`v37:integrate`, Dec 9; the full list: `docs/notes/v37-digest.md`)
+- `tgMissed` (`autoplay.js` v3.7 block) keyed its draw on `unit.id`, which comes from a page-wide counter
+  (`DD.util.uid`): the same fight seed drew different misses depending on how many units the page had made before (a
+  test page's earlier suites, a sim page's earlier runs), so a seed was not reproducible and the boss-sim guards changed
+  with suite order. The key is now the unit's slot in `state.units` (never removed; copies keep the order):
+  `DD.RNG('tgmiss:<fight seed>:<round>:<unit slot>')`. ARCHITECTURE §10.3 says so; the knob's suite pins it (a rebuilt
+  fight with new unit ids draws the same 40 answers). Statistically nothing changes; every tgmiss>0 seed's fight does.
+- ARCHITECTURE §10.1 / §10.3: a blind unit-turn also blanks the Coven's Hex Thread lines (`coven.js` reads the knob).

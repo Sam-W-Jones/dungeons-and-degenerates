@@ -16,6 +16,11 @@
  * His wind-up skills are not skill slots (only his immediate attacks are), so the HUD's threat shading and AutoPlay's
  * reach model see what he can really do on his turn; wind-ups show up as wind-ups. Every bit of boss state lives in
  * the DM unit's `data` (previews and dry runs copy it).
+ * v3.7 (fair fights): behind the screen his roll is a wind-up too (Roll Behind the Screen: the mark sits on one hero, it
+ * lands at the start of his next turn, and a screen panel falling spoils it); the slot stays (windupOnly) so the
+ * inspect panel lists it, but the threat shading and AutoPlay's reach skip it. His at-once hits shrink (Fudged Roll
+ * 20 -> 7, Plot Hook 10 -> 4, Get Off My Table 13 -> 4) and his wind-ups grow (Rocks Fall 26 -> 36, the train 24 -> 33,
+ * the doom 60 -> 75): the numbers measured in docs/notes/boss-dm.md "v3.7".
  */
 (function () {
   'use strict';
@@ -30,11 +35,12 @@
   const NOT_CAMEO = /^(test_|wm_|mg_|mgt_|dm_|grim_|rat_|lich_|iris_)/;
   const SOUTH = { x: 0, y: 1 };
   const N = {
-    hp: 400, panelHp: 10, screenDrop: 60, train: 24, lawyered: 55,
+    hp: 400, panelHp: 10, screenDrop: 60, train: 33, lawyered: 55,
     cameoAlive: 3, cameoPer: 2, cameoTotal: 6, cameoHp: 16, books: 3, doomTurns: 3,
     p2: 2 / 3, p3: 1 / 3,          // phase thresholds (fractions of max HP)
   };
-  // his immediate attacks (skill slots) by state; the wind-ups (Rocks Fall, The Railroad, the doom) are scripted
+  // his attacks (skill slots) by state; the wind-ups (Rocks Fall, The Railroad, the doom) are scripted. Behind the
+  // screen his one slot is the Roll Behind the Screen, a windupOnly skill (v3.7): nothing of his lands at once there.
   const KIT = { screen: ['dm_secret_roll'], 1: ['dm_fudged_roll', 'dm_plot_hook', 'dm_get_off'], 2: ['dm_fudged_roll', 'dm_plot_hook', 'dm_get_off'] };
 
   // ---- small helpers ----------------------------------------------------------------------------------------
@@ -74,7 +80,7 @@
       d.p1 = 0; d.p2 = 0; d.p3 = 0; d.cameos = 0; d.books = 0; d.booksNeeded = N.books; d.doom = null;
       d.guard = null; d.lostTurn = false; d.shoveAt = -9;
       d.stats = { panels: 0, screen: 0, rules: 0, cameos: 0, switches: 0, diverted: 0, books: 0, lawyered: 0, doomFired: 0, stuns: 0,
-        refused: 0, pushed: 0, turns: 0, lost: 0, rolls: 0, hooks: 0, shoves: 0, rocks: 0, trains: 0 };
+        refused: 0, pushed: 0, turns: 0, lost: 0, rolls: 0, hooks: 0, shoves: 0, rocks: 0, trains: 0, spoiled: 0 };
     }
     return d;
   }
@@ -134,7 +140,7 @@
     return out;
   }
 
-  // ---- his kit: immediate attacks only (screen up: the secret roll; then rolls with line of sight + extras) ----------
+  // ---- his kit (screen up: the secret roll, a wind-up since v3.7; then rolls with line of sight + extras) ----------
   function kitOf(dm) { const d = boss(dm); return screened(dm) ? KIT.screen : d.phase >= 2 ? KIT[2] : KIT[1]; }
   function syncKit(dm) {
     const want = kitOf(dm);
@@ -225,6 +231,7 @@
     if (!dm) return;
     const d = boss(dm);
     d.stats.panels++;
+    spoilSecret(dm);
     const left = panelsLeft();
     if (left === 0) screenDown(dm, src);
     else {
@@ -232,6 +239,21 @@
       DD.Act.bark(dm, 'screen');
       updateFlavor(dm);
     }
+  }
+  /**
+   * v3.7: a panel falls while his Roll Behind the Screen winds up: everybody saw the die, so it is spoiled (dropped
+   * with a windup:cancel, like any interrupted wind-up). Returns whether one was pending.
+   */
+  function spoilSecret(dm) {
+    const w = windupOf(dm, 'dm_secret_roll');
+    if (!w) return false;
+    dm.intents = dm.intents.filter(function (i) { return i !== w; });
+    boss(dm).stats.spoiled++;
+    DD.Act.touch();
+    DD.FX.text(dm, 'You SAW that?! Roll spoiled!', { color: '#ffe14d', size: 15 });
+    DD.Act.log('With a panel down the whole table saw the die: the Dungeon Master\'s Roll Behind the Screen is spoiled.', 'hero');
+    DD.Act.emit('windup:cancel', { unit: dm, unitId: dm.id, reason: 'Roll spoiled' });
+    return true;
   }
   /** AutoPlay hint: breaking the screen is worth a lot while it shields him (the last panel most). */
   function panelValue(o) {
@@ -652,8 +674,9 @@
   }
 
   // ---- his mercy (finish FF-5) ------------------------------------------------------------------------------------
-  // His roll lands for 32 at the boss row's ×1.6: a squishy hero at full HP went down to one roll. The DM fudges that
-  // one in the party's favour: a roll of his never takes a hero from full HP to 0 (at worst it leaves 1 HP). A rule
+  // His roll landed for 32 at the boss row's ×1.6: a squishy hero at full HP went down to one roll (v3.7: 7, and 20
+  // for the wind-up behind the screen). The DM fudges that one in the party's favour: a roll of his never takes a hero
+  // from full HP to 0 (at worst it leaves 1 HP). A rule
   // for the whole fight, so the table sees it (a rule chip) and every preview / dry run plays it (modifyFinalDamage).
   const MERCY_ID = 'dm_mercy';
   const ROLLS = { dm_fudged_roll: 1, dm_secret_roll: 1 };
@@ -820,30 +843,46 @@
     const dd = api.dist(unit, f);
     return dd >= rg[0] && dd <= rg[1] && (def.target.los === false || api.los(unit, f));
   }
+  /** Who his roll goes to: the best score (estimate + the AI's target value) among the foes it can reach, or null. */
+  function rollTarget(unit, api, sid, not) {
+    const L = DD.skillLevel(DD.getSkill(sid), 1);
+    let target = null, bestSc = -Infinity;
+    api.foes(unit).forEach(function (f) {
+      if (f === not || !inReach(unit, api, sid, f)) return;
+      const est = DD.AI.estimate(unit, f, L.dmg, null);
+      const sc = est + DD.AI.targetValue(unit, f, est, 'ranged');
+      if (sc > bestSc) { bestSc = sc; target = f; }
+    });
+    return target;
+  }
+  /**
+   * v3.7: behind the screen he rolls nothing at once. The Roll Behind the Screen is a wind-up on one hero (the mark
+   * follows them; no line of sight needed) that lands at the start of his next turn, unless a panel falls first
+   * (spoilSecret) or a stun interrupts it. Returns the unit he marked, or null.
+   */
+  function windSecret(unit, api) {
+    if (windupOf(unit, 'dm_secret_roll')) return null;
+    const target = rollTarget(unit, api, 'dm_secret_roll', null);
+    if (!target || !api.windUp(unit, 'dm_secret_roll', target, { anchor: 'unit', label: 'Roll Behind the Screen' })) return null;
+    boss(unit).stats.rolls++;
+    return target;
+  }
   /**
    * A roll at the best target he can reach (the AI's own reach-aware scoring: what the HUD and AutoPlay expect).
    * not: his second die of the turn (phase 3) goes to somebody else. Returns the unit he rolled at, or null.
    */
   function roll(unit, api, not) {
-    const sid = screened(unit) ? 'dm_secret_roll' : 'dm_fudged_roll';
+    if (screened(unit)) return windSecret(unit, api);
+    const sid = 'dm_fudged_roll';
     let target = null;
     if (!not) {
       const best = api.bestAttack(unit, { skills: [sid], noMove: true });
       const v = best ? DD.Grid.unitAt(best.target.x, best.target.y) : null;
       target = active(v) ? v : null;
-    } else {
-      const L = DD.skillLevel(DD.getSkill(sid), 1);
-      let bestSc = -Infinity;
-      api.foes(unit).forEach(function (f) {
-        if (f === not || !inReach(unit, api, sid, f)) return;
-        const est = DD.AI.estimate(unit, f, L.dmg, null);
-        const sc = est + DD.AI.targetValue(unit, f, est, 'ranged');
-        if (sc > bestSc) { bestSc = sc; target = f; }
-      });
-    }
+    } else target = rollTarget(unit, api, sid, not);
     // nobody in sight at all (everyone hiding behind his soda cans): the plot comes for them instead; his second
     // die (not) just finds nobody else to roll at
-    if (!target) return screened(unit) || not ? null : hook(unit, api, api.foes(unit), null);
+    if (!target) return not ? null : hook(unit, api, api.foes(unit), null);
     if (!api.act(unit, sid, target, { anchor: 'unit' })) return null;
     boss(unit).stats.rolls++;
     return target;
@@ -951,8 +990,9 @@
     const d = u.data;
     // what actNow really does: a roll, unless crowded (Get Off My Table) or it is encounter time (every third turn)
     const instead = 'Get Off My Table if two foes crowd him, not two turns running; a Random Encounter every third turn';
-    if (d.phase === 1 && d.hadScreen && !d.screenDown) return 'Session Zero: can\'t be hurt while a DM Screen panel stands, and his rolls need no line of sight. ' +
-      'Each turn: one roll (a Random Encounter every third turn), then he winds up Rocks Fall.' + tail;
+    if (d.phase === 1 && d.hadScreen && !d.screenDown) return 'Session Zero: can\'t be hurt while a DM Screen panel stands. ' +
+      'Each turn he winds up a Roll Behind the Screen on one hero (no line of sight needed; smash a panel before it lands and the roll is spoiled; ' +
+      'a Random Encounter every third turn instead), then Rocks Fall.' + tail;
     if (d.phase === 1) return 'Screen down: his rolls need line of sight now (soda cans and dice are cover), but if he can see nobody, his Plot Hook drags someone out. ' +
       'Each turn: one roll (' + instead + '), then he winds up Rocks Fall (on whoever hides first).' + tail;
     if (d.phase === 2) return 'The Railroad: each turn one roll (a Plot Hook if he can see nobody; ' + instead + '), then he winds up a train down the busiest lane. ' +
@@ -1060,18 +1100,23 @@
     cheetoTrail(ctx.tiles);
   }
   eskill({ id: 'dm_fudged_roll', name: 'Fudged Roll', icon: '🎲', kind: 'attack', tags: ['ranged'], anchor: 'unit',
-    levels: [{ dmg: 20 }], target: { type: 'unit', range: [1, 14], filter: 'enemy', los: true },
+    levels: [{ dmg: 4 }], target: { type: 'unit', range: [1, 14], filter: 'enemy', los: true },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to a target in line of sight. Hide behind soda cans and dice. A hero with 75%+ of their HP keeps at least 1 (he fudges it).'; },
     flavor: 'He rolled a 3. He says it was a 19. Now that the screen is gone, everyone saw it was a 3.',
     execute: rollExecute });
-  eskill({ id: 'dm_secret_roll', name: 'Roll Behind the Screen', icon: '🎲', kind: 'attack', tags: ['ranged'], anchor: 'unit',
+  // v3.7: a wind-up (windSecret), only while the screen stands; a falling panel spoils it (spoilSecret)
+  eskill({ id: 'dm_secret_roll', name: 'Roll Behind the Screen', icon: '🎲', kind: 'attack', tags: ['ranged'], anchor: 'unit', windupOnly: true,
     levels: [{ dmg: 20 }], target: { type: 'unit', range: [1, 14], filter: 'enemy', los: false },
-    desc: function (L) { return 'Deal ' + L.dmg + ' damage to a target anywhere on the table: rolled behind the DM Screen, it needs no line of sight. A hero with 75%+ of their HP keeps at least 1 (he fudges it).'; },
+    canUse: scripted,
+    desc: function (L) {
+      return 'Wind-up, only while the DM Screen stands: he rolls behind it at one hero anywhere on the table (no line of sight needed; the mark follows them) ' +
+        'and deals ' + L.dmg + ' damage when it lands. A screen panel falling before then spoils the roll. A hero with 75%+ of their HP keeps at least 1 (he fudges it).';
+    },
     flavor: '*clatter* "...Hm. Interesting." *writes something down*',
     execute: rollExecute });
 
   eskill({ id: 'dm_rocks_fall', name: 'Rocks Fall', icon: '🪨', kind: 'attack', tags: ['aoe'], anchor: 'ground', windupOnly: true,
-    levels: [{ dmg: 26 }], target: { type: 'tile', range: [0, 40], filter: 'any', los: false }, area: { shape: 'cross', size: 1 },
+    levels: [{ dmg: 36 }], target: { type: 'tile', range: [0, 40], filter: 'any', los: false }, area: { shape: 'cross', size: 1 },
     canUse: scripted,
     desc: function (L) { return 'Wind-up: deal ' + L.dmg + ' damage to every unit on the marked tiles (his own minis too) and leave rubble.'; },
     flavor: '"Rocks fall." He doesn\'t even look up from his phone.',
@@ -1125,7 +1170,7 @@
     } });
 
   eskill({ id: 'dm_plot_hook', name: 'Plot Hook', icon: '🪝', kind: 'attack', tags: ['ranged', 'pull'], anchor: 'unit',
-    levels: [{ dmg: 10, pull: 3 }], target: { type: 'unit', range: [2, 14], filter: 'enemy', los: false },
+    levels: [{ dmg: 4, pull: 3 }], target: { type: 'unit', range: [2, 14], filter: 'enemy', los: false },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to a target (no line of sight needed: the plot always finds you) and pull it ' + L.pull + ' tiles toward the DM.'; },
     flavor: 'You see a mysterious old man in a tavern. You are going to talk to him. You do not have a choice.',
     execute: function (ctx) {
@@ -1140,7 +1185,7 @@
     } });
 
   eskill({ id: 'dm_get_off', name: 'Get Off My Table', icon: '🖐️', kind: 'attack', tags: ['melee', 'aoe', 'push'], anchor: 'self',
-    levels: [{ dmg: 13, push: 2 }], target: { type: 'self' }, area: { shape: 'adjacent' },
+    levels: [{ dmg: 4, push: 2 }], target: { type: 'self' }, area: { shape: 'adjacent' },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to every foe next to the DM and knock them back ' + L.push + ' tiles.'; },
     flavor: 'Elbows. Off. The. Table.',
     execute: function (ctx) {
@@ -1155,7 +1200,7 @@
     } });
 
   eskill({ id: 'dm_tpk', name: 'Rocks Fall, Everyone Dies', icon: '☠️', kind: 'attack', tags: ['aoe'], anchor: 'ground', windupOnly: true,
-    levels: [{ dmg: 60 }], target: { type: 'tile', range: [0, 60], filter: 'any', los: false },
+    levels: [{ dmg: 75 }], target: { type: 'tile', range: [0, 60], filter: 'any', los: false },
     area: { shape: 'custom', fn: function (ctx) { return allTiles(ctx.state); } },
     canUse: scripted,
     desc: function (L) {
@@ -1406,10 +1451,10 @@
       hurt: ['You creased my card!', 'My resale value!'], death: ['Opened... worthless now...', 'Out of the box, out of time.'] },
     desc: 'A collector\'s edition imp. Opening the package halves its value, which is why it is still fighting inside it.' });
 
-  DD.registerEnemy({ id: DM_ID, name: 'The Dungeon Master', act: 3, tier: 'boss', hp: N.hp, mov: 0, armor: 0, init: 2,
+  DD.registerEnemy({ id: DM_ID, name: 'The Dungeon Master', act: 3, tier: 'boss', pronoun: 'he', hp: N.hp, mov: 0, armor: 0, init: 2,
     tags: ['boss', 'human', 'dm'], flags: { large: true, immovable: true }, resist: { poison: 0.5 },
     sprite: DM_SPRITE,
-    // immediate attacks only (the slots follow his phase: see KIT); Rocks Fall, The Railroad and the doom are wind-ups
+    // his attacks (the slots follow his phase: see KIT; the secret roll is windupOnly); Rocks Fall, The Railroad and the doom are wind-ups
     skills: ['dm_secret_roll', 'dm_fudged_roll', 'dm_plot_hook', 'dm_get_off'],
     ai: dmTurn, aiStyle: 'ranged', xp: 60, gold: [90, 110], hooks: HOOKS,
     passive: { name: 'Rules Lawyering', icon: '🎲', desc: passiveText },
@@ -1432,7 +1477,7 @@
       stunned: ['I need a snack break.', 'Hold on, I lost my page.'],
     },
     desc: 'The final boss. Has run this campaign for eleven years and three editions. Fudges every roll, owns every sourcebook ' +
-      'and is secretly very proud of you. Invulnerable behind his screen; plot armor between phases; his rocks, trains and doom are wind-ups.',
+      'and is secretly very proud of you. Invulnerable behind his screen; plot armor between phases; his roll behind the screen, rocks, trains and doom are wind-ups.',
     boss: { title: 'Master of the Table', intro: '"So. You actually made it." The Dungeon Master peers over his screen. "Give me a second. I need to prep."', music: null } });
 
   // ---- the arena: the DM's actual table -------------------------------------------------------------------------------

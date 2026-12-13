@@ -2,17 +2,20 @@
  * Act 1 boss: GRIMBLE, THE GOBLIN TAX COLLECTOR (enemy 'grimble', encounter 'boss_grimble', a tax office arena).
  * v2 (initiative, no telegraphs): Grimble takes TWO turns a round (two initiative entries; one turn gave a solo boss
  * too few actions to matter against four heroes). Each turn he walks (phase 1: never out of the striped DROP ZONE in
- * front of his vault) and does ONE thing — a Rubber Stamp shockwave if a hero is next to him, otherwise the next step
- * of his docket (Levy, Please Hold, Levy, Hire Intern) — then, if none is pending, winds up an AUDIT: a paperwork barrage
- * down a hero's row or column that lands one round later, at the start of the same turn of his (every unit, so every
- * hero, gets one turn to step out first; stun him to cancel it). Please Hold roots a hero anywhere EXCEPT in a pending
- * Audit's lane, and an Audit never aims down a lane where a hero is Rooted or stunned (playtest, Nov 12: a hero rooted
- * before his one turn could never step out; every wind-up stays dodgeable). The Levy needs line of sight (filing cabinets are cover); his picks are "the biggest spender"
- * (most damage dealt). Ill-Gotten Gains (soft timer): every 10 gold he holds adds +1 damage to his attacks but the
- * Audit (max +8).
+ * front of his vault) and does ONE thing — he raises his Rubber Stamp if a hero is on the 8 tiles around him (a
+ * wind-up, v3.7), otherwise the next step of his docket (Levy, Please Hold, Levy, Hire Intern) — then, if none is
+ * pending, winds up an AUDIT: a paperwork barrage down a hero's row or column. His wind-ups land one round later, at the
+ * start of the same turn of his (every unit, so every hero, gets one turn to step out first; stun him to cancel them).
+ * Please Hold roots a hero anywhere EXCEPT in a pending Audit's lane or on a pending Stamp's tiles, an Audit never aims
+ * down a lane where a hero is Rooted or stunned, and no Stamp is raised over one (playtest, Nov 12: a hero rooted before
+ * his one turn could never step out; every wind-up stays dodgeable). The Levy and Garnish Wages need line of sight
+ * (filing cabinets are cover); his picks are "the biggest spender" (most damage dealt). Ill-Gotten Gains (soft timer):
+ * every 10 gold he holds adds +1 damage to his Audit (max +8; v3.7: the Audit only, frozen when he winds it up).
+ * v3.7 "Fair Fights" (plan §2.2): the Stamp is a wind-up, the Levy hits softer, Garnish Wages takes gold more than HP
+ * and the Audit carries the fight.
  * Phase 2 at 50% HP, or from round 10 when the fiscal quarter ends (so a hero can't stall him from cover forever),
  * "Hostile Takeover": two Hasted interns at once, the Audit comes as a crossing row + column, the Levy becomes Garnish
- * Wages (no line of sight needed) and he leaves his desk to stamp people (walking back to it on hiring turns).
+ * Wages (no range limit, more gold) and he leaves his desk to stamp people (walking back to it on hiring turns).
  * Puzzle: three Tax Loophole levers. Exploit all three and the vault door drops on the DROP ZONE: everyone there loses
  * all Block, takes 36 damage and is Stunned (Grimble for both of his next turns, his pending Audit cancelled); Grimble
  * is also Vulnerable and every coin he holds spills back to the party. He starts with two interns; Goblin interns walk
@@ -27,7 +30,7 @@
 
   const VAULT_DMG = 36;
   const REVIEW_ROUNDS = 3;        // after the first drop; every later drop adds 2 more (the paperwork piles up)
-  const GAIN_PER = 10;            // Ill-Gotten Gains: +1 damage on all his attacks per 10 gold he holds...
+  const GAIN_PER = 10;            // Ill-Gotten Gains: +1 damage on his Audit per 10 gold he holds...
   const GAIN_MAX = 8;             // ...up to +8
   const PHASE2_AT = 0.5;
   const QUARTER_END = 10;         // ...or from this round on: the fiscal quarter ends (no stalling him from cover)
@@ -118,25 +121,33 @@
   DD.registerStatus({
     id: 'grim_takeover', name: 'Hostile Takeover', icon: '📈', color: '#7fd36b', type: 'buff', stacking: 'none', maxStacks: 1,
     decay: 'never', defaultTurns: -1,
-    desc: function () { return 'Phase 2: the Audit comes as a crossing row + column, interns arrive two at a time and Hasted, he Garnishes Wages (no line of sight needed) and leaves his desk to stamp people (+' + PHASE2_MOV + ' move).'; },
+    desc: function () { return 'Phase 2: the Audit comes as a crossing row + column, interns arrive two at a time and Hasted, he Garnishes Wages (any range, more gold) and leaves his desk to stamp people (+' + PHASE2_MOV + ' move).'; },
   });
   /**
-   * Ill-Gotten Gains: +1 damage per GAIN_PER gold he holds (max GAIN_MAX) on his at-once attacks. Stacks = gold held.
-   * Not on the Audit: a Levy on his other turn could otherwise raise a pending Audit after the heroes' last look at it.
+   * Ill-Gotten Gains: +1 damage per GAIN_PER gold he holds (max GAIN_MAX) on his Audit only. Stacks = gold held.
+   * v3.7 (plan §2.2): the bonus moved off his at-once attacks onto his wind-up. It is frozen when he winds the Audit up
+   * (intent.data.gains), so a Levy on his other turn never raises a pending Audit after the heroes' last look at it; a
+   * refund in between (the vault door) lowers it: it lands with min(frozen, now).
    */
   function gainsOf(stacks) { return Math.min(GCFG.gainMax, Math.floor((stacks || 0) / GCFG.gainPer)); }
   function gainsNow(u) { const st = u && DD.Act.getStatus(u, 'grim_ledger'); return st ? gainsOf(st.stacks) : 0; }
+  /** The Ill-Gotten Gains an Audit intent lands with (its frozen bonus, never more than he holds now). */
+  function auditGains(u, it) {
+    const frozen = it && it.data && typeof it.data.gains === 'number' ? it.data.gains : 0;
+    return Math.max(0, Math.min(frozen, gainsNow(u)));
+  }
   DD.registerStatus({
     id: 'grim_ledger', name: 'Ill-Gotten Gains', icon: '💰', color: '#ffd23f', type: 'buff', stacking: 'stack', maxStacks: 999,
     decay: 'never', defaultTurns: -1,
     desc: function (st) {
-      return 'Grimble is holding ' + st.stacks + ' of your gold: +' + gainsOf(st.stacks) + ' damage on every attack but the Audit (+1 per ' + GAIN_PER + ' gold, up to +' + GAIN_MAX +
-        '). The vault door knocks it all loose (refunded); the rest is refunded when he falls.';
+      return 'Grimble is holding ' + st.stacks + ' of your gold: +' + gainsOf(st.stacks) + ' damage on his next Audit (+1 per ' + GAIN_PER + ' gold, up to +' + GAIN_MAX +
+        '; set when he winds it up). The vault door knocks it all loose (refunded); the rest is refunded when he falls.';
     },
-    telegraphFlat: function (st) { return gainsOf(st.stacks); },
     hooks: {
       modifyOutgoingDamage: function (d, st) {
-        if (d.cause === 'skill' && d.source && d.source.defId === 'grimble' && !(d.skill && d.skill.id === 'grim_audit')) d.flat += gainsOf(st.stacks);
+        if (d.cause !== 'skill' || !d.source || d.source.defId !== 'grimble' || !(d.skill && d.skill.id === 'grim_audit')) return;
+        const sk = DD.Act.currentSkill();
+        d.flat += auditGains(d.source, sk && sk.extra && sk.extra.intent);
       },
     },
   });
@@ -151,7 +162,7 @@
     id: 'grim_appeal', name: 'Appeal Pending', icon: '📎', color: '#d9c38a', type: 'buff', stacking: 'refresh', maxStacks: 1,
     decay: 'turnEnd', defaultTurns: GUARD_TURNS,
     desc: function (st) {
-      return 'He appealed the last stun: stuns (sleep, freezes, banana peels...) and Charm don\'t land on him (a stun still cancels his Audit; the vault door still knocks him flat).' +
+      return 'He appealed the last stun: stuns (sleep, freezes, banana peels...) and Charm don\'t land on him (a stun still cancels his Audit and Stamp; the vault door still knocks him flat).' +
         (st && st.turns > 0 ? ' (' + plural(st.turns, 'turn') + ' of his left)' : '');
     },
   });
@@ -625,14 +636,16 @@
       DD.FX.text(u, '+' + took + ' gold (yours)', { color: '#ffd76a', size: 15 });
       const blk = Math.ceil(took / 2);
       A().log('Grimble levies ' + took + ' gold from the party and buys ' + blk + ' Block with it. "For the paperwork." (Ill-Gotten Gains: holding ' +
-        u.data.stolen + ' gold, +' + gainsOf(u.data.stolen) + ' damage.)', 'enemy');
+        u.data.stolen + ' gold, +' + gainsOf(u.data.stolen) + ' damage on his next Audit.)', 'enemy');
       A().addBlock(u, blk);
     } else if (ctx.foes.length) DD.FX.text(u, 'You\'re broke?!', { color: '#d0d0d0', size: 13 });
   }
 
+  // v3.7 (plan §2.2): Levy 11 → 7; Please Hold 3 → 2; Garnish Wages 13 → 4 damage but 15 → 20 gold, and it needs line of
+  // sight now. Gold feeds Ill-Gotten Gains, which only the Audit (a wind-up) carries.
   eskill({
     id: 'grim_levy', name: 'Levy', icon: '💰', kind: 'attack', tags: ['ranged', 'gold'], anchor: 'unit',
-    levels: [{ dmg: 11, gold: 10 }],
+    levels: [{ dmg: 7, gold: 10 }],
     target: { type: 'unit', range: [1, 7], los: true, filter: 'enemy' },
     desc: function (L) {
       return 'Deal ' + L.dmg + ' damage to the biggest spender in sight (the hero who has dealt the most damage, up to 7 tiles away) and steal up to ' + L.gold +
@@ -644,10 +657,10 @@
 
   eskill({
     id: 'grim_garnish', name: 'Garnish Wages', icon: '💸', kind: 'attack', tags: ['ranged', 'gold'], anchor: 'unit',
-    levels: [{ dmg: 13, gold: 15 }],
-    target: { type: 'unit', range: [1, 30], los: false, filter: 'enemy' },
+    levels: [{ dmg: 4, gold: 20 }],
+    target: { type: 'unit', range: [1, 30], los: true, filter: 'enemy' },
     desc: function (L) {
-      return 'Phase 2 Levy: deal ' + L.dmg + ' damage to the biggest spender anywhere in the office (no line of sight needed) and steal up to ' + L.gold +
+      return 'Phase 2 Levy: deal ' + L.dmg + ' damage to the biggest spender in sight (any range; filing cabinets still block it) and steal up to ' + L.gold +
         ' party gold. He gains Block equal to half the gold stolen (rounded up).';
     },
     flavor: 'Death and taxes. He handles both.',
@@ -656,7 +669,7 @@
 
   eskill({
     id: 'grim_redtape', name: 'Please Hold', icon: '🎀', kind: 'attack', tags: ['ranged', 'root'], anchor: 'unit',
-    levels: [{ dmg: 3, turns: 1 }],
+    levels: [{ dmg: 2, turns: 1 }],
     target: { type: 'unit', range: [1, 30], los: false, filter: 'enemy' },
     desc: function (L) { return 'Deal ' + L.dmg + ' damage to any hero in the office (no line of sight needed) and Root them for ' + plural(L.turns, 'turn') + '.'; },
     flavor: 'Your adventure is important to us. Estimated wait: one turn.',
@@ -670,16 +683,20 @@
     },
   });
 
-  // wind-up only (DD.AI.windUp): not in his skill list, so threat shading and AutoPlay never read it as a strike now
+  // wind-up only (DD.AI.windUp): not in his skill list, so threat shading and AutoPlay never read it as a strike now.
+  // v3.7 (plan §2.2): 18 -> 29, his main damage now (Ill-Gotten Gains ride on it alone). 29 x the requested act-1 boss row
+  // x1.2 = 35 in a fight, what 26 x today's x1.35 gives (docs/notes/bosses-act1.md "v3.7", Requests)
   eskill({
     id: 'grim_audit', name: 'Audit', icon: '📑', kind: 'attack', tags: ['aoe', 'windup'], anchor: 'ground',
-    levels: [{ dmg: 18 }],
+    levels: [{ dmg: 29 }],
     target: { type: 'tile', range: [0, 40], los: false, filter: 'any' },
     area: { shape: 'custom', fn: function (ctx) { return ctx && ctx.target ? lane('row', ctx.target.y) : []; } },
-    desc: function (L) { return 'Wind-up (lands one round later): deal ' + L.dmg + ' damage to every hero in the marked row or column.'; },
+    desc: function (L) {
+      return 'Wind-up (lands one round later): deal ' + L.dmg + ' damage (+ Ill-Gotten Gains, set when he winds it up) to every hero in the marked row or column.';
+    },
     flavor: 'Form 27-B, in triplicate, at terminal velocity.',
-    // Ill-Gotten Gains don't apply to the Audit: cancel the status flat the engine adds to wind-up numbers
-    telegraphFlat: function (unit) { return -gainsNow(unit); },
+    // its Ill-Gotten Gains (frozen at the wind-up; the ledger's hook adds the same number when it lands)
+    telegraphFlat: function (unit, intent) { return auditGains(unit, intent); },
     execute: function (ctx) {
       const u = ctx.user, L = ctx.L;
       DD.FX.sound('arrow');
@@ -689,12 +706,17 @@
     },
   });
 
-  // cooldown 1: never two of his turns in a row (melee heroes can stay on him between stamps)
+  // v3.7 (plan §2.2): 11 -> 16 (19 in a fight at the requested x1.2 row), a wind-up on his 8 surrounding tiles, anchored
+  // on him (he doesn't walk while it is raised; push him and it moves along). Wind-up only, like the Audit: not in his
+  // skill list.
   eskill({
-    id: 'grim_stamp', name: 'Rubber Stamp of Denial', icon: '🔨', kind: 'attack', tags: ['melee', 'push'], anchor: 'self', cooldown: 1,
-    levels: [{ dmg: 11, push: 2 }],
-    target: { type: 'self' }, area: { shape: 'adjacent' },
-    desc: function (L) { return 'Deal ' + L.dmg + ' damage to every hero on the 4 tiles next to him and push them ' + L.push + ' tiles away.'; },
+    id: 'grim_stamp', name: 'Rubber Stamp of Denial', icon: '🔨', kind: 'attack', tags: ['melee', 'push', 'aoe', 'windup'], anchor: 'self',
+    levels: [{ dmg: 16, push: 2 }],
+    target: { type: 'self' }, area: { shape: 'custom', fn: function (ctx) { return around8(ctx && ctx.user); } },
+    desc: function (L) {
+      return 'Wind-up (lands one round later): deal ' + L.dmg + ' damage to every hero on the 8 tiles around him (diagonals too) and push them ' + L.push +
+        ' tiles away (never into the lane of an Audit he has pending: they stop short).';
+    },
     flavor: 'Request: denied. Appeal: denied. Face: stamped.',
     execute: function (ctx) {
       const u = ctx.user, L = ctx.L;
@@ -704,7 +726,8 @@
         DD.FX.lunge(u, f, { parallel: true });
         DD.FX.text(f, 'DENIED', { color: '#ff5a4a', size: 18 });
         A().damage(u, f, L.dmg, { noHighGround: true });
-        if (active(f)) A().knockback(u, f, L.push);
+        const k = active(f) ? stampPush(u, f, L.push) : 0;
+        if (k > 0) A().knockback(u, f, k);
       });
     },
   });
@@ -897,13 +920,17 @@
   /** Turn start (before due wind-ups resolve): his one-round wind-ups ignore the hero window (see windUpRound). */
   function openWindow(unit) { (unit.intents || []).forEach(function (it) { if (it.data && it.data.oneRound) it.window = 0; }); }
 
-  /** Wind up an Audit when none is pending: one lane through the heroes (phase 2: a crossing row + column). */
+  /**
+   * Wind up an Audit when none is pending: one lane through the heroes (phase 2: a crossing row + column), carrying the
+   * Ill-Gotten Gains he holds right now (data.gains).
+   */
   function planAudits(unit, api, foes) {
     if (pendingAudits(unit).length || !foes.length) return 0;
     const per = unit.data.phase === 2 ? 2 : 1;
     const lanes = bestLanes(unit, foes, per);
+    const gains = gainsNow(unit);
     lanes.forEach(function (l, i) {
-      windUpRound(api, unit, 'grim_audit', l.anchor, { tiles: lane(l.kind, l.idx), label: l.kind === 'row' ? 'Audit (row)' : 'Audit (column)', data: { lane: l.key },
+      windUpRound(api, unit, 'grim_audit', l.anchor, { tiles: lane(l.kind, l.idx), label: l.kind === 'row' ? 'Audit (row)' : 'Audit (column)', data: { lane: l.key, gains: gains },
         banner: i === 0 ? (per > 1 ? 'Grimble audits a row AND a column!' : 'Grimble audits a ' + (l.kind === 'row' ? 'row' : 'column') + '!') : false });
     });
     return lanes.length;
@@ -943,29 +970,61 @@
     if (step === 'hire') return phase === 2 ? 'Hire Interns' : 'Hire Intern';
     return step === 'tape' ? 'Please Hold' : step === 'stamp' ? 'Rubber Stamp' : String(step);
   }
-  function stampSlot(unit) { return DD.Combat.slotsOf(unit).filter(function (sl) { return sl.id === 'grim_stamp'; })[0] || null; }
-  function stampReady(unit) { const sl = stampSlot(unit); return !!sl && !(sl.cd > 0); }
+  // ---- the Rubber Stamp (v3.7: a one-round wind-up on his 8 surrounding tiles) ----------------------------------
+  function around8(p) {
+    const res = [];
+    if (!p) return res;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) res.push({ x: p.x + dx, y: p.y + dy });
+    return res;
+  }
+  function near8(a, b) { return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) === 1; }
+  function pendingStamp(unit) { return (unit.intents || []).filter(function (it) { return it.skillId === 'grim_stamp'; })[0] || null; }
+  /** What a stun calls off ('Audit', 'Stamp', 'Audit and Stamp'): the appeal's cancel line names it. */
+  function calledOff(unit) {
+    const audit = pendingAudits(unit).length > 0, stamp = !!pendingStamp(unit);
+    return audit && stamp ? 'Audit and Stamp' : stamp ? 'Stamp' : 'Audit';
+  }
+  /** The tiles of his pending Stamp ('x,y' → 1; where it lands now: it follows him). */
+  function stampTiles(unit) {
+    const res = {}, it = pendingStamp(unit);
+    if (it) DD.AI.intentTiles(unit, it).forEach(function (q) { res[q.x + ',' + q.y] = 1; });
+    return res;
+  }
   /**
-   * Would the Rubber Stamp knock a hero into the lane of an Audit he has pending (its dry run: where each hero lands)?
-   * Playtest review (bosses-objectives-1): Please Hold no longer pins anyone in a lane, but the Stamp's push still
-   * dragged heroes in after their one turn before it landed (2 downs in 24 sim fights). Every wind-up stays dodgeable.
+   * How many tiles the Stamp pushes hero f (its full push, or less): the push stops short of the first tile in the lane
+   * of a pending Audit that f is not already standing in. Playtest review (bosses-objectives-1): the Stamp's push
+   * dragged heroes into an Audit lane after their one turn before it landed; every wind-up stays dodgeable. Same
+   * direction as DD.Act.knockback (a diagonal neighbour goes sideways).
    */
-  function stampTraps(unit) {
+  function stampPush(unit, f, push) {
     const lanes = auditLanes(unit);
-    if (!Object.keys(lanes).length) return false;
-    const sl = stampSlot(unit);
-    const p = sl ? DD.Targeting.preview(unit, sl, { x: unit.x, y: unit.y }) : null;
-    const per = (p && p.perUnit) || {};
-    return Object.keys(per).some(function (id) {
-      const e = per[id], u = DD.Combat.byId(id);
-      if (!e || !e.moved || !u || u.side !== 'hero') return false;
-      return !!(lanes[laneKey('row', e.moved.y)] || lanes[laneKey('col', e.moved.x)]);
-    });
+    const d = DD.util.dirTo(unit, f);
+    const dir = { x: Math.sign(d.x), y: d.x ? 0 : Math.sign(d.y) };
+    if (!dir.x && !dir.y) return 0;
+    const at = function (p) { return [laneKey('row', p.y), laneKey('col', p.x)].filter(function (k) { return lanes[k]; }); };
+    const own = at(f);
+    let k = 0;
+    for (let i = 1; i <= push; i++) {
+      if (at({ x: f.x + dir.x * i, y: f.y + dir.y * i }).some(function (key) { return own.indexOf(key) < 0; })) break;
+      k = i;
+    }
+    return k;
+  }
+  /**
+   * Raise the Stamp: only with no Stamp pending, a hero on his 8 tiles and none of them pinned (Rooted, held, stunned:
+   * his one turn could not take him off the tiles). Lands at the start of this same turn of his next round.
+   */
+  function raiseStamp(unit, api, foes) {
+    if (pendingStamp(unit)) return null;
+    const on = foes.filter(function (f) { return near8(f, unit); });
+    if (!on.length || on.some(pinned)) return null;
+    return windUpRound(api, unit, 'grim_stamp', unit, { anchor: 'self', label: 'Rubber Stamp' });
   }
 
   /**
-   * Where he stands this turn. atDesk: in (or back to) the DROP ZONE; otherwise (phase 2, Stamp ready) he goes and
-   * stamps somebody. Walks are priced with the attacks of opportunity they provoke.
+   * Where he stands this turn. atDesk: in (or back to) the DROP ZONE; otherwise (phase 2, no Stamp raised) he goes and
+   * stamps somebody. Walks are priced with the attacks of opportunity they provoke. stamp: he could raise the Stamp
+   * (none pending); with one pending he doesn't walk at all (see grimblePlan).
    */
   function positionGrimble(unit, api, atDesk, foes, step, stamp) {
     const zone = zoneTiles(api.state);
@@ -981,9 +1040,9 @@
       if (aoo === Infinity) return;
       let sc = -risk.penalty - aoo - (p.cost || 0) * 0.1;
       if (homebound && !inZone(p)) sc -= 100 + nearestDist(p, zone) * 5;
-      const adj = foes.filter(function (f) { return dist(f, p) === 1; }).length;
+      const adj = foes.filter(function (f) { return near8(f, p); }).length;
       const near = nearestDist(p, foes);
-      // next to heroes only when the Stamp is ready (otherwise a little room to work)
+      // next to heroes only when he can raise the Stamp (otherwise a little room to work)
       if (!atDesk) sc += adj ? 14 + adj * 2 : -near * 2;
       else if (zone.length) sc += stamp ? (adj ? 4 : 0) : -adj * 2;
       else sc += stamp && adj ? 4 : near < 3 ? -(3 - near) * 3 : -(near - 3) * 0.3;
@@ -1009,10 +1068,13 @@
         const tgt = levyTarget(unit, unit, foes, id);
         if (tgt && api.act(unit, id, tgt, { noCooldown: true })) return k;
       } else if (k === 'tape') {
-        // Please Hold never roots a hero standing in a pending Audit lane: his one turn to step out of it would be gone
-        // (playtest bosses-objectives-1: every wind-up stays dodgeable). Anyone else in the office is fair game.
-        const lanes = auditLanes(unit);
-        const free = foes.filter(function (f) { return !DD.Act.hasStatus(f, 'root') && !lanes[laneKey('row', f.y)] && !lanes[laneKey('col', f.x)]; });
+        // Please Hold never roots a hero standing in a pending Audit lane or on a pending Stamp's tiles: his one turn to
+        // step out of it would be gone (playtest bosses-objectives-1: every wind-up stays dodgeable). Anyone else in the
+        // office is fair game.
+        const lanes = auditLanes(unit), marks = stampTiles(unit);
+        const free = foes.filter(function (f) {
+          return !DD.Act.hasStatus(f, 'root') && !lanes[laneKey('row', f.y)] && !lanes[laneKey('col', f.x)] && !marks[f.x + ',' + f.y];
+        });
         const tgt = levyTarget(unit, unit, free, 'grim_redtape');
         if (tgt && api.act(unit, 'grim_redtape', tgt, { noCooldown: true })) return k;
       } else if (k === 'hire') {
@@ -1030,7 +1092,7 @@
     d.phase = 2;
     d.step = 0;
     // phase 2 hiring numbers live in level 2 of Hire Intern (desc and execution read the slot level); the Levy slot
-    // becomes Garnish Wages (its own skill: no line of sight needed)
+    // becomes Garnish Wages (its own skill: any range, more gold)
     DD.Combat.slotsOf(unit).forEach(function (sl) {
       if (sl.id === 'grim_hire') sl.level = 2;
       if (sl.id === 'grim_levy') { sl.id = 'grim_garnish'; sl.level = 1; }
@@ -1046,10 +1108,10 @@
   }
 
   /**
-   * His turn: walk (phase 1: never out of the DROP ZONE), then ONE action — the Rubber Stamp if a hero stands next to
-   * him and it is ready (cooldown 1: not two turns in a row), else the next docket step (Levy, Please Hold, Levy, Hire
-   * Intern; phase 2: Garnish Wages, Hire, Garnish, Please Hold; a Stamp turn keeps the docket where it is) — then wind up
-   * the next Audit if none is pending.
+   * His turn: walk (phase 1: never out of the DROP ZONE; not at all while a Stamp is raised: its tiles follow him), then
+   * ONE action — raise the Rubber Stamp if a hero is on his 8 surrounding tiles and none is pending (v3.7: a wind-up,
+   * see raiseStamp), else the next docket step (Levy, Please Hold, Levy, Hire Intern; phase 2: Garnish Wages, Hire,
+   * Garnish, Please Hold; a Stamp turn keeps the docket where it is) — then wind up the next Audit if none is pending.
    */
   function grimblePlan(unit, api) {
     const d = unit.data;
@@ -1059,14 +1121,13 @@
     if (!active(unit)) return;
     if (!api.foes(unit).length) return;
     const step = nextStep(unit);
-    const stamp = stampReady(unit);
-    // phase 2: out from behind the desk to stamp somebody when the Stamp is ready, back to the desk otherwise
-    positionGrimble(unit, api, d.phase === 1 || step === 'hire' || !stamp, api.foes(unit), step, stamp);
+    const stamp = !pendingStamp(unit);
+    // phase 2: out from behind the desk to stamp somebody when no Stamp is raised, back to the desk otherwise
+    if (stamp) positionGrimble(unit, api, d.phase === 1 || step === 'hire', api.foes(unit), step, stamp);
     if (out(unit)) return;
     const foes = api.foes(unit);
     d.lastAct = null;
-    // (never a Stamp that knocks a hero into a pending Audit lane: see stampTraps)
-    if (stamp && foes.some(function (f) { return dist(f, unit) === 1; }) && !stampTraps(unit) && api.act(unit, 'grim_stamp', unit, {})) d.lastAct = 'stamp';
+    if (stamp && raiseStamp(unit, api, foes)) d.lastAct = 'stamp';
     else {
       d.step = (d.step || 0) + 1;
       d.lastStep = step;
@@ -1123,7 +1184,7 @@
   });
 
   const GRIMBLE_DEF = DD.registerEnemy({
-    id: 'grimble', name: 'Grimble', act: 1, tier: 'boss',
+    id: 'grimble', name: 'Grimble', act: 1, tier: 'boss', pronoun: 'he',
     hp: 160, mov: 1, armor: 0, init: 2, turnsPerRound: 2, tags: ['goblin', 'boss', 'bureaucrat'],
     flags: { large: true }, resist: { fire: 1.25 },
     sprite: {
@@ -1134,18 +1195,21 @@
       aura: { kind: 'sparkles', color: '#ffd23f' },
       overlay: grimbleOverlay,
     },
-    skills: ['grim_levy', 'grim_stamp', 'grim_redtape', 'grim_hire'],
+    skills: ['grim_levy', 'grim_redtape', 'grim_hire'],
     ai: grimblePlan, aiStyle: 'ranged', xp: 40, gold: [30, 40],
     passive: {
       name: 'Double Shift', icon: '⏳',
       desc: function (u) {
         const ph = u && u.data && u.data.phase === 2 ? 2 : 1;
-        // [playtest desc-sweep-2] the live unit's fight numbers (act 1's boss row ×1.35: 18 → 24), as the wind-up row shows
-        const AU = u && u.side && DD.AI && DD.AI.fightLevel ? DD.AI.fightLevel(DD.getSkill('grim_audit'), 1, u) : DD.skillLevel(DD.getSkill('grim_audit'), 1);
+        // [playtest desc-sweep-2] the live unit's fight numbers (the act's boss row scales them), as the wind-up row shows
+        const fl = function (id) { const def = DD.getSkill(id); return u && u.side && DD.AI && DD.AI.fightLevel ? DD.AI.fightLevel(def, 1, u) : DD.skillLevel(def, 1); };
+        const AU = fl('grim_audit'), ST = fl('grim_stamp');
         const doc = docketOf(ph).map(function (k) { return stepName(k, ph); }).join(', ');
-        return 'Two turns a round. Each turn: a Rubber Stamp if a hero is next to him (never two turns in a row), otherwise his docket: ' + doc +
+        return 'Two turns a round. Each turn: he raises his Rubber Stamp if a hero is on the 8 tiles around him and none there is Rooted, held or stunned (' + ST.dmg +
+          ' damage and a push, landing one round later; one at a time, and he doesn\'t walk while it is raised), ' +
+          'otherwise his docket: ' + doc +
           (u && u.data ? ' (next: ' + stepName(nextStep(u), ph) + ')' : '') + '. He keeps an Audit wound up: ' + AU.dmg + ' damage to every hero in ' +
-          (ph === 2 ? 'a row and a column' : 'a row or column') + ', landing one round later (a stun cancels it). ' +
+          (ph === 2 ? 'a row and a column' : 'a row or column') + ' (+ Ill-Gotten Gains), landing one round later. A stun cancels his wind-ups. ' +
           (ph === 2 ? 'He leaves his desk to stamp people and walks back to hire.' : 'He never leaves the DROP ZONE (until Hostile Takeover: half HP, or round ' + (GCFG.quarterEnd || QUARTER_END) + ' when the fiscal quarter ends).');
       },
     },
@@ -1153,11 +1217,11 @@
       onCombatStart: function (u) { if (!u.data.phase) u.data.phase = 1; u.data.stolen = u.data.stolen || 0; },
       onTurnStart: function (u) { openWindow(u); },
       // stun guard: after a stun (or sleep / freeze / charm) none of them lands for his next GUARD_TURNS turns, but a
-      // stun-like still interrupts his pending Audit
+      // stun-like still interrupts his pending wind-ups (the Audit, the raised Stamp)
       modifyStatus: function (m) {
         if (!guarded(m.id) || puzzleStun || !m.unit || !DD.Act.hasStatus(m.unit, 'grim_appeal')) return;
         m.cancel = true;
-        const cut = stunLike(m.id) && (m.unit.intents || []).length ? DD.AI.cancelIntents(m.unit, 'Objection! Audit called off') : 0;
+        const cut = stunLike(m.id) && (m.unit.intents || []).length ? DD.AI.cancelIntents(m.unit, 'Objection! ' + calledOff(m.unit) + ' called off') : 0;
         if (!cut) DD.FX.text(m.unit, '📎 Appeal pending: no effect', { color: '#e8d9a8', size: 13 });
       },
       onStatusApplied: function (u, st) {
@@ -1176,7 +1240,7 @@
       phase: ['HOSTILE TAKEOVER!', 'I\'m restructuring. YOU are the cuts!', 'Interns! Overtime! Unpaid!'],
       vault: ['MY VAULT!', 'That loophole was... technically legal...', 'Ow. Deductible, though.'],
     },
-    desc: 'Works double shifts (two turns a round). Steals your gold (Block now, extra damage while he holds it), puts you on Please Hold (Root), winds up Audits down whole rows and columns, hires interns and stamps anyone who crowds his desk; below half HP (or once the fiscal quarter ends, round 10) he Garnishes Wages through walls. Weak to fire (paperwork). Appeals every stun (no second one for a while, though a stun always cancels his Audit). Word is his vault door hangs by a thread: three Tax Loopholes and one frayed rope.',
+    desc: 'Works double shifts (two turns a round). Steals your gold (Block now, a bigger next Audit while he holds it), puts you on Please Hold (Root), winds up Audits down whole rows and columns, hires interns and raises his Rubber Stamp over anyone who crowds his desk; below half HP (or once the fiscal quarter ends, round 10) he Garnishes Wages from across the office. Weak to fire (paperwork). Appeals every stun (no second one for a while, though a stun always cancels his wind-ups). Word is his vault door hangs by a thread: three Tax Loopholes and one frayed rope.',
     boss: { title: 'The Goblin Tax Collector', intro: 'Grimble adjusts his visor. "Under the Goblin Revenue Code, all loot is taxable. All of it."', music: null },
   });
 
@@ -1273,7 +1337,7 @@
 
   // test hooks (read-only helpers for tests/content/bosses_act1.js)
   DD.GrimbleBoss = { def: GRIMBLE_DEF, zoneTiles: zoneTiles, loopholes: loopholes, vaultTile: vaultTile, lane: lane, data: gread, dropVault: dropVault,
-    threatened: threatened, levyTarget: levyTarget, stampTraps: stampTraps,
+    threatened: threatened, levyTarget: levyTarget, stampPush: stampPush, stampTiles: stampTiles, auditGains: auditGains,
     fx: { door: drawFallingDoor, paper: drawPaperRain },
     VAULT_DMG: VAULT_DMG, GAIN_PER: GAIN_PER, GAIN_MAX: GAIN_MAX, REVIEW_ROUNDS: REVIEW_ROUNDS, reviewRounds: reviewRounds, PHASE2_AT: PHASE2_AT, QUARTER_END: QUARTER_END, PHASE2_MOV: PHASE2_MOV,
     GUARD_TURNS: GUARD_TURNS, P1: P1.slice(), P2: P2.slice(), cfg: GCFG };

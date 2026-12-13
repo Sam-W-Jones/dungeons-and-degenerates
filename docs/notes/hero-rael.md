@@ -251,3 +251,23 @@ orb HP +2 75 / 18.6% / 1.33 / 0.73; and without the conjure's +2 term 76 / 18.7%
   item on one run. Test: `hero_rael: tune fix (Dec 4) - the cursed Flail's backswing ...` (Rai'el wears the Flail, a knight beside him
   loses HP, allyHarm 0). No number changed.
 - `tests/content/integration.js` now reads Scorch I and Strike a Match live (the request above), and the seal count it holds.
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: 31.8% no-healer on P+Q, the lowest (n 22); 0.60x on Q, 0.95x over four pages. Marshmallow Break needs a Kindled foe to
+die Burning, which a boss almost never does; the orb Scorches about 0.9-1.5 times a fight, boss fights included.
+### What changed
+- **He toasts one on the orb**: a Scorch of his Flaming Orb that hits a foe is Marshmallow Break too. `rae_scorch`'s
+  execute (`js/data/heroes/rael.js` 970) calls `marshmallow(r)` when `hits > 0`; `marshmallow()`'s own gate (383-398)
+  stays: once a round, only while he is active, self only, 3 HP (5 with Marshmallow on a Stick), a heal of 0 spends
+  nothing, never a revive. Still his ONE conditional heal (one gate, two triggers), labelled `lift:rael`. The passive
+  (`passiveDesc` 334: "Marshmallow Break: that, or a Scorch of his orb that hits a foe, heals Rai'el 3 HP, once a
+  round."). The Scorch preview shows the heal on him (the engine's dry run runs the same execute), and AutoPlay's dry
+  runs see it the same way; the orb's `aiScore` is unchanged.
+- **Max HP 26** (was 24; +4 a level unchanged): 1022.
+### Expected (plan)
+About +2.5 HP a fight from the marshmallow and ~+1.5 from HP: about +4 a fight.
+### Tests
+`tests/content/hero_rael.js` 1592 "v3.7 lift" (stats; the passive text; Orb I-III: the Scorch preview shows +3 on him, a
+preview heals nobody, the Scorch heals him 3 via lift:rael and nobody else; once a round with a Kindled death the same
+round; no foe beside the orb: no heal, the round unspent; full HP: one call, 0 healed, nothing spent; Marshmallow on a
+Stick: 5; Rai'el down: no heal). Old pins moved: the stats line (195), the passive desc (828).

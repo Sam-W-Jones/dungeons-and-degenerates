@@ -111,8 +111,9 @@
         });
         const d = desc(id, lv);
         // DESIGN §6 v2 simplicity: one breath, one verb (+ one rider), no hidden Rage clauses, no removed mechanics.
-        // [Nov 18, Deviation in hero-slate.md] Hold Still prints its hold heal as a second sentence: ≤ 250 for it
-        const cap = id === 'sla_hold_still' ? 250 : 160;
+        // [Nov 18, Deviation in hero-slate.md] Hold Still prints its hold heal as a second sentence: ≤ 250 for it;
+        // [v3.7 review, Deviation] Rock Bottom III's free aim + "(a held one first)" + the Stun: ≤ 170
+        const cap = id === 'sla_hold_still' ? 250 : id === 'sla_rock_bottom' ? 170 : 160;
         t.ok(d.length <= cap, id + ' L' + lv + ' desc reads in one breath (' + d.length + ' chars ≤ ' + cap + '): ' + d);
         t.ok(!/Rage 3\+|if you are holding|instead\b/i.test(d), id + ' L' + lv + ': no per-skill Rage or holding clauses');
         t.ok(!REMOVED.test(d), id + ' L' + lv + ': no removed v1 mechanics in "' + d + '"');
@@ -133,7 +134,7 @@
     // the passive: one rule (two sentences), his comedic core
     const pd = h.passive.desc;
     t.ok(/Rage/.test(pd) && /hits him, heals him or gives him a buff status/.test(pd) && /Block doesn't count/.test(pd) && /\+2 damage/.test(pd), 'passive desc: ' + pd);
-    t.ok(pd.split('. ').length <= 2 && pd.length <= 175, 'passive is one clear rule (' + pd.length + ' chars)');
+    t.ok(pd.split('. ').length <= 2 && pd.length <= 220, 'passive is one clear rule (≤ 220 since the v3.7 lift added the flare guard clause; ' + pd.length + ' chars)');
     // texts that mention removed mechanics or the wrong pronouns
     const narr = (DD.defs.narration.tips || []).filter(function (l) { return /Slate/.test(l); });
     t.ok(narr.length >= 3, 'loading tips about Slate (' + narr.length + ')');
@@ -296,8 +297,9 @@
       t.ok(DD.Combat.current() === u && DD.Combat.state.round === 2, 'L' + lv + ': back to Slate, round 2');
       t.ok(g.x === 4 && g.y === 4, 'L' + lv + ': the held grunt did not move on its turn');
       t.eq(mage.hp, 4, 'L' + lv + ': the mage is safe');
-      t.eq(u.hp, L5_HP - 3, 'L' + lv + ': it stabbed the only thing in reach (Slate, 4 − 1 armor)');
-      t.eq(rage(u), 1, 'L' + lv + ': which annoyed him (+1 Rage)');
+      // [v3.7] the lock: a held foe (not an elite) can't attack at all, not even its holder
+      t.eq(u.hp, L5_HP, 'L' + lv + ': [v3.7] it hit nobody (held, it can\'t attack)');
+      t.eq(rage(u), 0, 'L' + lv + ': so nothing annoyed him');
       // D9 retime: the hold counts Slate's turns, so it is still on during his next turn (squeeze, drag or throw it now)
       t.ok(has(g, 'sla_grappled') && st(g, 'sla_grappled').turns === Lv.turns && DD.Slate.heldBy(u) === g,
         'L' + lv + ': still Grappled on Slate\'s round-2 turn (' + (st(g, 'sla_grappled') || {}).turns + ' of his turns left)');
@@ -359,11 +361,9 @@
     let g = at(5, 4);
     const reach0 = DD.AI.reachOf(g).tiles.size;
     t.eq(use(f.u, 'sla_hold_still', 5, 4), true, 'drag: grabbed');
-    // [review v2] the HUD's threat shading knows a held foe can't walk: it only threatens what its stab reaches from there
+    // [review v2] the HUD's threat shading knows a held foe can't walk; [v3.7] nor attack: a held grunt threatens nothing
     const reach1 = DD.AI.reachOf(g).tiles;
-    let near = true;
-    reach1.forEach(function (v, k) { const p = k.split(',').map(Number); if (Math.abs(p[0] - g.x) + Math.abs(p[1] - g.y) > 1) near = false; });
-    t.ok(reach1.size > 0 && reach1.size < reach0 && near, 'threat shading: held, it threatens only the tiles next to it (' + reach0 + ' → ' + reach1.size + ')');
+    t.ok(reach0 > 0 && reach1.size === 0, 'threat shading: held, it threatens nothing (' + reach0 + ' → ' + reach1.size + ')');
     t.ok(DD.Combat.move(f.u, 2, 4), 'drag: Slate walks two tiles west');
     t.ok(f.u.x === 2 && g.x === 3 && g.y === 4, 'drag: the grunt was dragged into the tile behind him (' + g.x + ',' + g.y + ')');
     t.ok(has(g, 'sla_grappled') && DD.Slate.heldBy(f.u) === g, 'drag: still held');
@@ -546,7 +546,8 @@
       const tx = 2 + Lv.range;
       t.ok(valid(f.u, 'sla_personal_space', tx, 4), 'L' + lv + ': can aim ' + Lv.range + ' tiles past the foe');
       t.ok(!valid(f.u, 'sla_personal_space', tx + 1, 4), 'L' + lv + ': not ' + (Lv.range + 1));
-      t.ok(!valid(f.u, 'sla_personal_space', 3, 5), 'L' + lv + ': straight lines only');
+      t.ok(valid(f.u, 'sla_personal_space', 3, 5) && valid(f.u, 'sla_personal_space', 1 + Lv.range, 3), 'L' + lv + ': [v3.7] free aim: off the line too');
+      t.ok(!valid(f.u, 'sla_personal_space', 0, 4 - Lv.range), 'L' + lv + ': [v3.7] but no further than ' + Lv.range + ' from the thing it lifts');
       t.ok(new RegExp('up to ' + Lv.range + ' tiles').test(desc('sla_personal_space', lv, f.u)) && new RegExp(' ' + Lv.dmg + ' damage').test(desc('sla_personal_space', lv, f.u)), 'L' + lv + ': desc numbers');
       t.eq(use(f.u, 'sla_personal_space', tx, 4), true, 'L' + lv + ': thrown');
       t.ok(g.x === tx && g.y === 4, 'L' + lv + ': landed on ' + tx + ',4 (at ' + g.x + ',' + g.y + ')');
@@ -605,17 +606,20 @@
     g = at(2, 4);
     use(f.u, 'sla_personal_space', 4, 4);
     t.ok(has(g, 'wet') && g.x === 4, 'water: Wet');
-    // wall: stops short with a BONK
+    // [v3.7] free aim needs sight: a wall hides what is past it, and a wall is no landing
     f = fight({ slate: { x: 1, y: 4, skills: sk }, enemies: [{ id: 'test_grunt', x: 2, y: 4 }], terrain: function (tl) { if (tl.x === 4 && tl.y === 4) tl.t = 'wall'; } });
     g = at(2, 4);
-    t.ok(valid(f.u, 'sla_personal_space', 5, 4), 'wall: can aim past it');
-    use(f.u, 'sla_personal_space', 5, 4);
-    t.ok(g.x === 3 && g.hp === 14 - PS, 'wall: stops before it and still takes its ' + PS);
-    // tall objects stop it like walls, low ones are flown over
-    f = fight({ slate: { x: 1, y: 4, skills: sk }, enemies: [{ id: 'test_grunt', x: 2, y: 4 }], objects: [{ x: 3, y: 4, id: 'crate' }, { x: 5, y: 4, id: 'pillar' }] });
+    t.ok(!valid(f.u, 'sla_personal_space', 5, 4) && !valid(f.u, 'sla_personal_space', 4, 4), 'wall: no aim past it (out of sight) or at it');
+    t.ok(valid(f.u, 'sla_personal_space', 4, 3), 'wall: around it is fine');
+    t.eq(use(f.u, 'sla_personal_space', 3, 4), true, 'wall: short of it');
+    t.ok(g.x === 3 && g.hp === 14 - PS, 'wall: lands short of it and takes its ' + PS);
+    // tall objects hide what is past them, low ones are flown over
+    f = fight({ slate: { x: 1, y: 4, skills: sk }, enemies: [{ id: 'test_grunt', x: 2, y: 4 }], objects: [{ x: 4, y: 4, id: 'pillar' }] });
+    t.ok(!valid(f.u, 'sla_personal_space', 4, 4) && !valid(f.u, 'sla_personal_space', 5, 4), 'no room on the pillar, no sight past it');
+    f = fight({ slate: { x: 1, y: 4, skills: sk }, enemies: [{ id: 'test_grunt', x: 2, y: 4 }], objects: [{ x: 3, y: 4, id: 'crate' }] });
     g = at(2, 4);
-    use(f.u, 'sla_personal_space', 5, 4);
-    t.ok(g.x === 4, 'over the crate, stopped by the pillar (at ' + g.x + ')');
+    use(f.u, 'sla_personal_space', 4, 4);
+    t.ok(g.x === 4 && DD.Grid.tile(3, 4).obj && DD.Grid.tile(3, 4).obj.hp === 6, 'over the crate (at ' + g.x + '; the crate untouched)');
     // map edge
     f = fight({ w: 6, slate: { x: 3, y: 4, skills: sk }, enemies: [{ id: 'test_grunt', x: 4, y: 4 }] });
     g = at(4, 4);
@@ -662,12 +666,13 @@
     DD.Slate.grab(f.u, g, 1);
     use(f.u, 'sla_personal_space', 4, 4);
     t.ok(!has(g, 'sla_grappled') && !DD.Slate.heldBy(f.u) && g.x === 4, 'a held foe flies, and the hold ends');
-    // crashing into an ally: the ally is spared
-    f = fight({ slate: { x: 1, y: 4, skills: sk }, allies: [{ id: 'test_mage', x: 4, y: 4 }], enemies: [{ id: 'test_grunt', x: 2, y: 4 }] });
-    const mage = at(4, 4);
-    use(f.u, 'sla_personal_space', 4, 4);
+    // an ally is no landing ([v3.7] free aim: aim beside them); flown over, they are spared
+    f = fight({ slate: { x: 1, y: 4, skills: sk }, allies: [{ id: 'test_mage', x: 3, y: 4 }], enemies: [{ id: 'test_grunt', x: 2, y: 4 }] });
+    const mage = at(3, 4);
+    t.ok(!valid(f.u, 'sla_personal_space', 3, 4), 'never onto a friend');
+    t.eq(use(f.u, 'sla_personal_space', 4, 4), true, 'over the mage');
     t.eq(mage.hp, mage.maxHp, 'friends are never hurt by his throws');
-    t.ok(at(3, 4) && at(3, 4).side === 'enemy', 'the goblin bounced off the mage');
+    t.ok(at(4, 4) && at(4, 4).side === 'enemy', 'the goblin flew over the mage');
   });
 
   // ---- Hard Pass (id sla_rocks_fall) ---------------------------------------------------------------------------
@@ -1252,7 +1257,7 @@
       const held = at(5, 4), loose = at(4, 5), kn = at(6, 4);
       t.eq(use(u, 'sla_hold_still', 5, 4), true, 'drag: he grabs the east grunt');
       t.ok(!DD.Act.opportunityOf(held, u) && !!DD.Act.opportunityOf(loose, u), 'drag: the held grunt gets no attack of opportunity on him, the free one does');
-      t.ok(!!DD.Act.opportunityOf(held, kn), 'drag: the held grunt still punishes anyone else walking off (the knight)');
+      t.ok(!DD.Act.opportunityOf(held, kn), 'drag: [v3.7] the held grunt punishes nobody else either (the knight walks off freely: it can\'t attack)');
       const pv2 = DD.Combat.provokes(u, 2, 4);
       t.ok(pv2.length === 1 && pv2[0].unitId === loose.id, 'drag: the move preview lists the free grunt only');
       fresh();
@@ -1597,9 +1602,14 @@
       return used;
     }
     function hv(f, x, y) { return DD.Targeting.pure(function () { return DD.Slate.holdValue(DD.Targeting.buildCtx(f.u, slotOf(f.u, 'sla_hold_still'), { x: x, y: y })); }); }
-    // Slate at 40% HP, a grunt next to him: AutoPlay grabs it and squeezes it (the same turn, or the next)
+    // [v3.7] every case also carries the lock (DD.Slate.lockValue: the held foe's expected damage, quick pass only)
+    function lk(f, x, y) { return DD.Targeting.pure(function () { return DD.Slate.lockValue(DD.Targeting.buildCtx(f.u, slotOf(f.u, 'sla_hold_still'), { x: x, y: y })); }); }
+    // Slate at 40% HP, a grunt next to him: AutoPlay grabs it and squeezes it (the same turn, or the next).
+    // [v3.7 lift] the hold heal went 4 / 5 / 5 -> 5 / 6 / 6: Stress Ball I-III (4 / 5 / 6) now heals no more than the hold
+    // heal of the same level, so the squeeze case pairs Hold Still I (hug 5) with Stress Ball III (6 + 5 damage)
     [1, 2].forEach(function (lv) {
-      const f = fight({ slate: { x: 4, y: 4, level: lv === 1 ? 1 : 5, skills: [{ id: 'sla_hold_still', level: lv }, { id: 'sla_stress_ball', level: lv }] },
+      const ball = lv === 1 ? 1 : 3;
+      const f = fight({ slate: { x: 4, y: 4, level: lv === 1 ? 1 : 5, skills: [{ id: 'sla_hold_still', level: 1 }, { id: 'sla_stress_ball', level: ball }] },
         enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 4 }] });
       f.u.hp = Math.round(f.u.maxHp * 0.4);
       const hp0 = f.u.hp;
@@ -1611,7 +1621,7 @@
       t.ok(gi >= 0 && first.indexOf('sla_hold_still') >= 0, 'L' + lv + ': AutoPlay grabs on its first turn (' + first.join(', ') + ')');
       // [balance pass, Nov 18] Hold Still I's hold heal went 3 → 4 (T8), Stress Ball I's own heal: a squeeze at I trades
       // the hold heal for an equal one plus 3 damage, so AutoPlay rightly prefers Love Tap's 5 there; at II it squeezes
-      if (lv > 1) t.ok(si > gi, 'L' + lv + ': and squeezes it the same turn or the next (' + used.join(', ') + ')');
+      if (lv > 1) t.ok(si > gi, 'Stress Ball III over hug I: and squeezes it the same turn or the next (' + used.join(', ') + ')');
       else t.ok(L('sla_stress_ball', 1).heal <= DD.Slate.HUG[0], 'L1: no squeeze asked (Stress Ball I heals ' + L('sla_stress_ball', 1).heal + ', the hold heal it replaces ' + DD.Slate.HUG[0] + '; ' + used.join(', ') + ')');
       t.ok(f.u.hp > hp0, 'L' + lv + ': Slate healed (' + hp0 + ' → ' + f.u.hp + ')');
       t.log('L' + lv + ': turn 1 ' + first.join(', ') + (used.length > first.length ? '; turn 2 ' + used.slice(first.length).join(', ') : ''));
@@ -1622,25 +1632,26 @@
     let f = fight({ slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_brute', x: 3, y: 4 }] });
     f.u.hp = Math.round(f.u.maxHp * 0.4);
     const near = function (a, b) { return Math.abs(a - b) < 1e-9; };
-    t.ok(near(hv(f, 5, 4), AI + hug1(f.u)), 'no Stress Ball socketed: holdValue = HOLD_AI + the hold heals (' + hv(f, 5, 4) + ')');
+    t.ok(lk(f, 5, 4) > 0, 'the lock is worth something: the grunt would stab him (' + lk(f, 5, 4) + ')');
+    t.ok(near(hv(f, 5, 4), AI + hug1(f.u) + lk(f, 5, 4)), 'no Stress Ball socketed: holdValue = HOLD_AI + the hold heals + the lock (' + hv(f, 5, 4) + ')');
     t.eq(hv(f, 3, 4), 0, 'an immovable brute: nothing to hold, 0');
     f = fight({ slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }, { id: 'sla_stress_ball', level: 1 }] }, enemies: [{ id: 'test_grunt', x: 5, y: 4 }] });
     const sb = L('sla_stress_ball', 1);
     f.u.hp = Math.round(f.u.maxHp * 0.4);   // below half: a heal is worth 1.5 a point
     let v = hv(f, 5, 4);
-    t.ok(v > AI && near(v, AI + sb.heal * 1.5 + 0.5 * sb.dmg + hug1(f.u)), 'Stress Ball ready, Slate below half HP: HOLD_AI + heal × 1.5 + ½ dmg + the hold heals (' + v + ')');
+    t.ok(v > AI && near(v, AI + sb.heal * 1.5 + 0.5 * sb.dmg + hug1(f.u) + lk(f, 5, 4)), 'Stress Ball ready, Slate below half HP: HOLD_AI + heal × 1.5 + ½ dmg + the hold heals (' + v + ')');
     f.u.hp = f.u.maxHp - 2;
     v = hv(f, 5, 4);
-    t.ok(near(v, AI + 2 * 0.8 + 0.5 * sb.dmg + 2 * 0.8 * 1.8), 'Slate missing 2 HP: HOLD_AI + 2 × 0.8 + ½ dmg + 2 × 0.8 × 1.8 (' + v + ')');
+    t.ok(near(v, AI + 2 * 0.8 + 0.5 * sb.dmg + 2 * 0.8 * 1.8 + lk(f, 5, 4)), 'Slate missing 2 HP: HOLD_AI + 2 × 0.8 + ½ dmg + 2 × 0.8 × 1.8 (' + v + ')');
     f.u.hp = f.u.maxHp;
     v = hv(f, 5, 4);
-    t.ok(near(v, AI + 0.5 * sb.dmg), 'at full HP: the squeeze\'s damage only (no heal to price) (' + v + ')');
+    t.ok(near(v, AI + 0.5 * sb.dmg + lk(f, 5, 4)), 'at full HP: the squeeze\'s damage only (no heal to price) (' + v + ')');
     const sl = slotOf(f.u, 'sla_stress_ball');
     f.u.hp = f.u.maxHp - 2;
     sl.cd = 1; sl.fresh = false;
-    t.ok(hv(f, 5, 4) > AI + hug1(f.u), 'Stress Ball off cooldown by his next turn (cd 1, not fresh): still counted (the hold lasts through it)');
+    t.ok(hv(f, 5, 4) > AI + hug1(f.u) + lk(f, 5, 4), 'Stress Ball off cooldown by his next turn (cd 1, not fresh): still counted (the hold lasts through it)');
     sl.cd = 1; sl.fresh = true;
-    t.ok(near(hv(f, 5, 4), AI + hug1(f.u)), 'Stress Ball just used (cd 1, fresh): not ready next turn, HOLD_AI + the hold heals only');
+    t.ok(near(hv(f, 5, 4), AI + hug1(f.u) + lk(f, 5, 4)), 'Stress Ball just used (cd 1, fresh): not ready next turn, HOLD_AI + the hold heals only');
     sl.cd = 0; sl.fresh = false;
     // the quick pass prices the self-heal; the exact pass leaves it to the dry run. [Nov 18] Holding a foe with no squeeze
     // yet this turn, both subtract the hold heal the squeeze forfeits (HUG[0] for a direct grab, priced by healWorth)
@@ -1825,7 +1836,7 @@
     const near = function (a, b) { return Math.abs(a - b) < 1e-9; };
     // balance pass (Nov 18, T8): the plan's 3/4/4 raised one step (hug I 3 [2*, 5], II / III = I + 1): 0.98 hold heals a fight
     // against T8's 1.0 over 1,800 campaign runs; holdValue prices the hug, so a bigger one buys grabs (docs/notes/balance.md)
-    t.eq(JSON.stringify(HUG), '[4,5,5]', 'DD.Slate.HUG = [4, 5, 5]');
+    t.eq(JSON.stringify(HUG), '[5,6,6]', 'DD.Slate.HUG = [5, 6, 6] (v3.7 lift: was [4, 5, 5])');
     [1, 2, 3].forEach(function (lv) { t.eq(L('sla_hold_still', lv).hug, HUG[lv - 1], 'Hold Still L' + lv + ': hug ' + HUG[lv - 1] + ' (never a key named heal)'); });
     t.ok(!L('sla_hold_still', 1).heal && DD.getSkill('sla_hold_still').tags.indexOf('heal') < 0 && DD.getSkill('sla_hold_still').kind !== 'heal', 'no L.heal, no heal tag, not kind heal');
     /** The labelled lift heals while fn runs: [{ src, target, n, healed }]. */
@@ -1934,13 +1945,14 @@
     // 5. desc == execute: the numbers from the level, the Stress Ball clause only when it is socketed
     [1, 2, 3].forEach(function (lv) {
       const Lv = L('sla_hold_still', lv);
-      const base = 'Grab an adjacent foe: ' + Lv.dmg + ' damage, and it is Grappled until the end of your next ' +
-        (Lv.turns === 1 ? 'turn' : Lv.turns + ' turns') + ' (can\'t move; dragged along when you walk). You heal ' + Lv.hug + ' HP at the end of each of your turns while you hold it';
+      // [v3.7] the lock: it can't move or attack (a boss can still attack, lead Dec 8; an elite can still hit him)
+      const base = 'Grab an adjacent foe: ' + Lv.dmg + ' damage. It is Grappled until the end of your next ' +
+        (Lv.turns === 1 ? 'turn' : Lv.turns + ' turns') + ': it can\'t move or attack (a boss can still attack; an elite can still hit you) and is dragged along. You heal ' + Lv.hug + ' HP at each of your turn ends while you hold it';
       t.eq(desc('sla_hold_still', lv), base + '.', 'L' + lv + ' desc');
       t.eq(desc('sla_hold_still', lv, { id: 'p', statuses: [], flags: {}, data: {}, items: [], skills: [{ id: 'sla_stress_ball', level: 1 }] }),
-        base + ' (not on a turn you squeeze it with Stress Ball).', 'L' + lv + ' desc with Stress Ball socketed');
+        base + ' (not on a turn you squeeze it).', 'L' + lv + ' desc with Stress Ball socketed');
     });
-    t.eq(desc('sla_hold_still', 1), 'Grab an adjacent foe: 4 damage, and it is Grappled until the end of your next turn (can\'t move; dragged along when you walk). You heal 4 HP at the end of each of your turns while you hold it.', 'the plan\'s exact sentence (I), at the balance pass\'s hug 4');
+    t.eq(desc('sla_hold_still', 1), 'Grab an adjacent foe: 4 damage. It is Grappled until the end of your next turn: it can\'t move or attack (a boss can still attack; an elite can still hit you) and is dragged along. You heal 5 HP at each of your turn ends while you hold it.', 'the plan\'s exact sentence (I), at the v3.7 lift\'s hug 5 (the balance pass\'s 4 + 1), [v3.7] with the lock (bosses exempt, lead Dec 8)');
     f = grabFight(3, { enemies: ENEMY });
     use(f.u, 'sla_hold_still', 3, 4);
     const gd = DD.getStatus('sla_grappled').desc(st(at(3, 4), 'sla_grappled'));
@@ -1959,11 +1971,13 @@
       const f3 = grabFight(lv, { enemies: ENEMY });
       const Lv = L('sla_hold_still', lv);
       const hv = function () { return DD.Targeting.pure(function () { return DD.Slate.holdValue(DD.Targeting.buildCtx(f3.u, slotOf(f3.u, 'sla_hold_still'), { x: 3, y: 4 })); }); };
+      // [v3.7] plus the lock (lockValue; 0 too when the grab kills)
+      const lock = DD.Targeting.pure(function () { return DD.Slate.lockValue(DD.Targeting.buildCtx(f3.u, slotOf(f3.u, 'sla_hold_still'), { x: 3, y: 4 })); });
       const full = hv();
-      t.ok(near(full, DD.Slate.HOLD_AI), 'L' + lv + ' full HP: holdValue = HOLD_AI (nothing to heal)');
+      t.ok(near(full, DD.Slate.HOLD_AI + lock), 'L' + lv + ' full HP: holdValue = HOLD_AI + the lock (nothing to heal)');
       f3.u.hp = Math.round(f3.u.maxHp * 0.4);
-      const want = DD.Slate.HOLD_AI + DD.AutoPlay.healWorth(f3.u, Lv.hug) * (1 + 0.8 * Lv.turns);
-      t.ok(near(hv(), want) && hv() > full, 'L' + lv + ' hurt: holdValue = HOLD_AI + healWorth(hug) × (1 + 0.8 × ' + Lv.turns + ') (' + hv() + ')');
+      const want = DD.Slate.HOLD_AI + DD.AutoPlay.healWorth(f3.u, Lv.hug) * (1 + 0.8 * Lv.turns) + lock;
+      t.ok(near(hv(), want) && hv() > full, 'L' + lv + ' hurt: holdValue = HOLD_AI + healWorth(hug) × (1 + 0.8 × ' + Lv.turns + ') + the lock (' + hv() + ')');
       at(3, 4).hp = 2;
       t.ok(near(hv(), DD.Slate.HOLD_AI), 'L' + lv + ': a grab that kills holds nothing: no heal term');
     });
@@ -1999,5 +2013,499 @@
       t.ok(f4.u.hp > hp4 && rage(f4.u) === 1, 'Slate, the most hurt ally within 2, drinks along (+' + (f4.u.hp - hp4) + ') and gains 1 Rage (' + rage(f4.u) + ')');
     } else t.log('sparrow not loaded: run with isolate=slate,sparrow for the Short Fuse share check');
     noErrors(t, 'conditional heal', p0);
+  });
+
+  // ---- [v3.7] the lock ----------------------------------------------------------------------------------------------
+  /**
+   * Hits and skill uses by `who` while fn runs: { hits: [{ target, dealt, held, lock }], used: [skill ids], freedAt } (lock:
+   * the lock nulled that hit, d.slaLock; freedAt: where it stood when its Grappled came off, if it did).
+   */
+  function watchFoe(who, fn) {
+    const rec = { hits: [], used: [], freedAt: null };
+    const tag = 'sla_lock_probe_' + who.id;
+    DD.Act.addRule({ id: tag, name: 'Lock probe', silent: true, hooks: {
+      onTakeDamage: function (d) { if (d && d.source === who && !DD.Act.simulating) rec.hits.push({ target: d.target, dealt: d.dealt || 0, held: has(who, 'sla_grappled'), lock: !!d.slaLock }); },
+      onSkillUsed: function (ctx) { if (ctx && ctx.user === who && !DD.Act.simulating) rec.used.push(ctx.skill.id); },
+      onStatusRemoved: function (u, s) { if (u === who && s && s.id === 'sla_grappled' && !DD.Act.simulating && !rec.freedAt) rec.freedAt = { x: u.x, y: u.y }; },
+    } });
+    try { fn(); } finally { if (DD.Act.removeRule) DD.Act.removeRule(tag); }
+    return rec;
+  }
+  T.suite('hero_slate: v3.7 the lock — a held foe can\'t move or attack; an elite still hits Slate, nobody else', function (t) {
+    const p0 = DD.problems.length;
+    // 1. the fixture grunt, held: its turn deals 0 to anyone and it stays put; it waits (no loop of tries)
+    let f = fight({ ai: true, slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] },
+      allies: [{ id: 'test_knight', x: 6, y: 4 }, { id: 'test_mage', x: 5, y: 5, hp: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    let g = at(5, 4), kn = at(6, 4), mg = at(5, 5);
+    f.u.oppRound = DD.Combat.state.round;
+    t.eq(use(f.u, 'sla_hold_still', 5, 4), true, 'grunt: grabbed');
+    t.eq(DD.AI.estimate(g, f.u, 4), 0, 'grunt: DD.AI.estimate of its stab reads 0 (on Slate)');
+    t.eq(DD.AI.estimate(g, kn, 4), 0, 'grunt: and on the knight');
+    let rec = watchFoe(g, function () { t.ok(untilTurnOf(f.u), 'grunt: the round comes back to Slate'); });
+    t.ok(rec.hits.every(function (h) { return h.dealt === 0; }) && f.u.hp === L5_HP && kn.hp === kn.maxHp && mg.hp === 4, 'grunt: its turn dealt 0 (' + rec.hits.length + ' swings, skills: ' + (rec.used.join(', ') || 'none') + ')');
+    t.ok(g.x === 5 && g.y === 4 && has(g, 'sla_grappled'), 'grunt: it stayed put, still held');
+    t.eq(rec.used.length, 0, 'grunt: it waited (its only skill is a stab)');
+    // 2. the same grunt as an elite: it stabs Slate (full damage, Rage), never the knight or the wounded mage
+    f = fight({ ai: true, slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] },
+      allies: [{ id: 'test_knight', x: 6, y: 4 }, { id: 'test_mage', x: 5, y: 5, hp: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    g = at(5, 4); kn = at(6, 4); mg = at(5, 5);
+    g.tier = 'elite';
+    f.u.oppRound = DD.Combat.state.round;
+    t.eq(use(f.u, 'sla_hold_still', 5, 4), true, 'elite: grabbed');
+    t.ok(DD.AI.estimate(g, f.u, 4) > 0 && DD.AI.estimate(g, kn, 4) === 0 && DD.AI.estimate(g, mg, 4) === 0, 'elite: its estimates hit Slate only');
+    t.ok(DD.Targeting.shuns(g, kn) && !DD.Targeting.shuns(g, f.u), 'elite: it shuns everyone but its holder');
+    rec = watchFoe(g, function () { untilTurnOf(f.u); });
+    t.ok(f.u.hp === L5_HP - 3 && rage(f.u) === 1, 'elite: it stabbed Slate (4 − 1 armor, +1 Rage; at ' + f.u.hp + ')');
+    t.ok(kn.hp === kn.maxHp && mg.hp === 4 && rec.hits.every(function (h) { return h.target === f.u; }), 'elite: nobody else was hit');
+    t.ok(g.x === 5 && g.y === 4, 'elite: it did not move');
+    // 3. reach and shading: a held grunt threatens nothing; an elite only its holder's tile
+    f = fight({ slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    g = at(5, 4);
+    use(f.u, 'sla_hold_still', 5, 4);
+    t.eq(DD.AI.reachOf(g).tiles.size, 0, 'shading: a held grunt threatens no tile');
+    // 4. attacks of opportunity: a held foe makes none, on anyone
+    f = fight({ slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, allies: [{ id: 'test_knight', x: 5, y: 5 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    g = at(5, 4); kn = at(5, 5);
+    use(f.u, 'sla_hold_still', 5, 4);
+    t.ok(!DD.Act.opportunityOf(g, kn) && !DD.Act.opportunityOf(g, f.u), 'no attack of opportunity on the knight or Slate');
+    g.tier = 'elite';
+    t.ok(!DD.Act.opportunityOf(g, kn), 'an elite held makes none either (it can\'t attack on someone else\'s turn)');
+    // 5. a wind-up due on a held turn fizzles (an elite keeps one that lands on Slate)
+    f = fight({ ai: true, slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, allies: [{ id: 'test_knight', x: 7, y: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    g = at(5, 4); kn = at(7, 4);
+    use(f.u, 'sla_hold_still', 5, 4);
+    t.ok(!!DD.AI.makeIntent(g, 'test_grunt_stab', { x: 6, y: 4 }, { turns: 1, label: 'Big Stab', noCooldown: true }), 'a wind-up is pending (Big Stab)');
+    const cancels = [];
+    const offW = DD.Events.on('windup:cancel', function (e) { if (e && e.unit === g) cancels.push(e.reason); });
+    untilTurnOf(f.u);
+    offW();
+    t.ok(cancels.indexOf('Grappled') >= 0 && !(g.intents || []).some(function (it) { return it.label === 'Big Stab'; }), 'a due wind-up fizzled (' + cancels.join(', ') + ')');
+    // 5b. [v3.7 fix] one announced before the grab fizzles AT the grab, its marked tiles with it (the HUD number of an
+    // elite's wind-up can't tell one that misses Slate from one that lands on him); an elite's that lands on him stays
+    const marks = function (u) { return DD.AI.windups().filter(function (w) { return w.unit === u; }); };
+    const atGrab = function (u, fn) {
+      const why = [];
+      const off = DD.Events.on('windup:cancel', function (e) { if (e && e.unit === u) why.push(e.reason); });
+      try { fn(); } finally { off(); }
+      return why;
+    };
+    f = fight({ ai: true, slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, allies: [{ id: 'test_knight', x: 7, y: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    g = at(5, 4);
+    t.ok(!!DD.AI.makeIntent(g, 'test_grunt_stab', { x: 6, y: 4 }, { turns: 1, label: 'Big Stab', noCooldown: true }) && marks(g).length === 1, 'grunt: a wind-up is marked before the grab');
+    let why = atGrab(g, function () { t.eq(use(f.u, 'sla_hold_still', 5, 4), true, 'grunt: grabbed'); });
+    t.ok(why.indexOf('Grappled') >= 0 && marks(g).length === 0, 'grunt: the grab fizzled it at once, nothing marked (' + why.join(', ') + ')');
+    f = fight({ ai: true, slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, allies: [{ id: 'test_knight', x: 7, y: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    g = at(5, 4); kn = at(7, 4);
+    g.tier = 'elite';
+    DD.AI.makeIntent(g, 'test_grunt_stab', { x: 6, y: 4 }, { turns: 1, label: 'Big Stab', noCooldown: true });
+    DD.AI.makeIntent(g, 'test_grunt_stab', { x: 4, y: 4 }, { turns: 1, label: 'Slate Stab', noCooldown: true });
+    t.eq(marks(g).length, 2, 'elite: two wind-ups marked (one away from Slate, one on him)');
+    why = atGrab(g, function () { use(f.u, 'sla_hold_still', 5, 4); });
+    const left = marks(g);
+    t.ok(why.length === 1 && left.length === 1 && left[0].label === 'Slate Stab' && left[0].dmg > 0,
+      'elite: the one that misses Slate fizzled at the grab; the one on him stays, its number shown (' + left.map(function (w) { return w.label + ' ' + w.dmg; }).join(', ') + ')');
+    const hp0 = f.u.hp;
+    untilTurnOf(f.u);
+    t.ok(f.u.hp < hp0 && kn.hp === kn.maxHp, 'elite: Slate Stab landed on Slate (' + hp0 + ' → ' + f.u.hp + '), the knight untouched');
+    // 6. [v3.7 measure] no shoves: an elite's sweep aimed at Slate knocked the hero beside him into a wall (bump damage is
+    // environmental: modifyOutgoingDamage never sees it). A held foe's pushes move none of its foes; free, they do
+    f = fight({ slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, allies: [{ id: 'test_knight', x: 5, y: 5 }],
+      enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }], terrain: function (tl) { if (tl.x === 5 && tl.y === 6) tl.t = 'wall'; } });
+    g = at(5, 4); kn = at(5, 5);
+    g.tier = 'elite';
+    use(f.u, 'sla_hold_still', 5, 4);
+    let kp = DD.Act.push(g, kn, { x: 0, y: 1 }, 2, { bump: 4 });
+    t.ok(kp.moved === 0 && kn.x === 5 && kn.y === 5 && kn.hp === kn.maxHp, 'held elite: its push moves the knight nowhere, no bump (at ' + kn.x + ',' + kn.y + ', HP ' + kn.hp + ')');
+    DD.Slate.release(g);
+    kp = DD.Act.push(g, kn, { x: 0, y: 1 }, 2, { bump: 4 });
+    t.ok(kn.hp < kn.maxHp, 'control, let go: the same push slams the knight into the wall (HP ' + kn.hp + ')');
+    // 7. [lead decision, Dec 8] bosses are exempt from the lock: a held boss is held as in v3.6 (it can't walk and is
+    // dragged along), but it attacks anyone, and its estimates, attacks of opportunity, pushes and wind-ups are untouched
+    f = fight({ ai: true, slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] },
+      allies: [{ id: 'test_knight', x: 6, y: 4 }, { id: 'test_mage', x: 5, y: 5, hp: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    g = at(5, 4); kn = at(6, 4); mg = at(5, 5);
+    const lockOf = function () { return DD.Targeting.pure(function () { return DD.Slate.lockValue(DD.Targeting.buildCtx(f.u, slotOf(f.u, 'sla_hold_still'), { x: 5, y: 4 })); }); };
+    const plainLock = lockOf();
+    g.tier = 'boss'; g.isBoss = true;
+    f.u.oppRound = DD.Combat.state.round;
+    t.ok(plainLock > 0 && lockOf() === 0, 'boss: AutoPlay prices no lock on it (lockValue ' + plainLock + ' as a grunt → 0)');
+    t.ok(!!DD.AI.makeIntent(g, 'test_grunt_stab', { x: 6, y: 4 }, { turns: 1, label: 'Boss Stab', noCooldown: true }) && marks(g).length === 1, 'boss: a wind-up on the knight is marked');
+    why = atGrab(g, function () { t.eq(use(f.u, 'sla_hold_still', 5, 4), true, 'boss: grabbed'); });
+    const gs = st(g, 'sla_grappled');
+    t.ok(DD.Slate.lockFree(g) && DD.Slate.holdsNow(gs, g) && !DD.Slate.locks(gs, g) && !DD.Slate.strongFoe(g), 'boss: held, lock-free');
+    t.ok(why.length === 0 && marks(g).length === 1 && marks(g)[0].dmg > 0, 'boss: the grab fizzled nothing; its wind-up stays marked with its number');
+    t.ok(DD.Combat.cantMove(g), 'boss: it still can\'t walk (Grappled\'s v3.6 noMove)');
+    t.ok(DD.AI.estimate(g, kn, 4) > 0 && DD.AI.estimate(g, mg, 4) > 0, 'boss: its estimates on the others are untouched');
+    t.ok(!DD.Targeting.shuns(g, kn) && !DD.Targeting.shuns(g, mg), 'boss: it shuns nobody');
+    t.ok(!!DD.Act.opportunityOf(g, kn), 'boss: it still makes attacks of opportunity on the knight');
+    let gd = DD.getStatus('sla_grappled').desc(gs);
+    t.ok(gd.indexOf('Held by Slate: can\'t move, and is dragged along when he walks. A boss: it can still attack, and its wind-ups go off. Free once') === 0, 'boss: the Grappled tooltip says so: ' + gd);
+    rec = watchFoe(g, function () { untilTurnOf(f.u); });
+    // (the knight's round-1 Block soaks the stab itself: the hit is what counts)
+    t.ok(rec.hits.some(function (h) { return h.target === kn && !h.lock; }), 'boss: its Boss Stab went off on the knight (' +
+      rec.hits.map(function (h) { return h.target.defId + ' ' + h.dealt; }).join(', ') + ')');
+    t.ok(!rec.hits.some(function (h) { return h.lock; }) && rec.hits.some(function (h) { return h.target !== f.u && h.dealt > 0; }),
+      'boss: no hit nulled; it hit someone other than Slate (' + rec.hits.map(function (h) { return h.target.defId + ' ' + h.dealt; }).join(', ') + ')');
+    t.ok(g.x === 5 && g.y === 4 && has(g, 'sla_grappled'), 'boss: it stayed put, still held');
+    // its pushes still shove
+    f = fight({ slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, allies: [{ id: 'test_knight', x: 5, y: 5 }],
+      enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }], terrain: function (tl) { if (tl.x === 5 && tl.y === 6) tl.t = 'wall'; } });
+    g = at(5, 4); kn = at(5, 5);
+    g.tier = 'boss'; g.isBoss = true;
+    use(f.u, 'sla_hold_still', 5, 4);
+    DD.Act.push(g, kn, { x: 0, y: 1 }, 2, { bump: 4 });
+    t.ok(has(g, 'sla_grappled') && kn.hp < kn.maxHp, 'boss: held, its push still slams the knight into the wall (HP ' + kn.hp + ')');
+    // a squad member (elite tier) the fight's boss objective names is a boss too; outside its squad fight it is an elite
+    f = fight({ slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, allies: [{ id: 'test_knight', x: 6, y: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    g = at(5, 4); kn = at(6, 4);
+    g.tier = 'elite';
+    use(f.u, 'sla_hold_still', 5, 4);
+    gd = DD.getStatus('sla_grappled').desc(st(g, 'sla_grappled'));
+    t.ok(DD.Targeting.shuns(g, kn) && DD.AI.estimate(g, kn, 4) === 0 && gd.indexOf('can\'t move or attack (an elite: it can still hit Slate)') > 0,
+      'an elite outside a squad fight: locked (it shuns the knight, estimate 0); tooltip: ' + gd);
+    const ob0 = DD.Combat.state.objective;
+    DD.Combat.state.objective = { type: 'boss', bossIds: ['test_grunt'], text: 'Slate test' };
+    DD.Act.touch();
+    t.ok(DD.Slate.lockFree(g) && !DD.Targeting.shuns(g, kn) && DD.AI.estimate(g, kn, 4) > 0,
+      'the same elite named by the boss objective (a squad member: the League, the Coven, the goats): lock-free');
+    DD.Combat.state.objective = ob0;
+    DD.Act.touch();
+    // the grunt's tooltip: no elite or boss clause
+    f = fight({ slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] }, enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 3 }] });
+    use(f.u, 'sla_hold_still', 5, 4);
+    gd = DD.getStatus('sla_grappled').desc(st(at(5, 4), 'sla_grappled'));
+    t.ok(gd.indexOf('Held by Slate: can\'t move or attack, and is dragged along when he walks. A wind-up it would land while held fizzles. Free once') === 0, 'grunt: the Grappled tooltip: ' + gd);
+    noErrors(t, 'the lock', p0);
+  });
+
+  /** Every act 1-3 enemy kind (no bosses) that he can lift: held through its turn, next to Slate and two allies. */
+  T.suite('hero_slate: v3.7 the lock — every act 1-3 enemy kind, held: no damage but (an elite) on Slate, no move, no loop', function (t) {
+    const p0 = DD.problems.length;
+    const ids = Object.keys(DD.defs.enemies || {}).filter(function (id) {
+      const d = DD.getEnemy(id);
+      return d && !/^test_/.test(id) && d.act >= 1 && d.act <= 3 && d.tier !== 'boss' && !d.isBoss &&
+        !(d.flags && (d.flags.immovable || d.flags.untargetable));
+    }).sort();
+    t.ok(ids.length >= 20, ids.length + ' liftable act 1-3 enemy kinds');
+    const moved = [], hurt = [], loops = [], skipped = [], acted = [];
+    let elites = 0, hitSlate = 0;
+    ids.forEach(function (id, i) {
+      const pa = DD.problems.length;
+      const f = fight({ ai: true, w: 11, h: 9, seed: 411200 + i, slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] },
+        allies: [{ id: 'test_knight', x: 6, y: 4 }, { id: 'test_mage', x: 5, y: 5 }], enemies: [{ id: id, x: 5, y: 4, hpMult: 4 }] });
+      const v = at(5, 4);
+      if (!v || v.side !== 'enemy' || !DD.Slate.grab(f.u, v, 1)) { skipped.push(id); return; }
+      f.u.oppRound = DD.Combat.state.round;
+      const others = DD.Combat.heroes().filter(function (h) { return h !== f.u; });
+      const hp0 = others.map(function (h) { return h.hp; });
+      const elite = DD.Slate.strongFoe(v);
+      if (elite) elites++;
+      let back = false;
+      const rec = watchFoe(v, function () { back = untilTurnOf(f.u); });
+      if (!back && !(DD.Combat.state && DD.Combat.state.result)) loops.push(id);
+      const bad = rec.hits.filter(function (h) { return h.dealt > 0 && !(elite && h.target === f.u); });
+      if (bad.length || others.some(function (h, k) { return h.hp < hp0[k]; }) || (!elite && f.u.hp < L5_HP)) hurt.push(id + ' (' + rec.used.join('+') + ')');
+      if (elite && rec.hits.some(function (h) { return h.target === f.u && h.dealt > 0; })) hitSlate++;
+      if (rec.used.length) acted.push(id + ': ' + rec.used.join('+'));
+      if (!v.dead && !v.downed && !(v.x === 5 && v.y === 4)) moved.push(id + ' (' + rec.used.join('+') + ' → ' + v.x + ',' + v.y + ')');
+      const errs = DD.problems.slice(pa).filter(function (w) { return /^Error in /.test(w); });
+      if (errs.length) t.ok(false, id + ': ' + errs[0].slice(0, 160));
+    });
+    t.eq(hurt.join(', '), '', 'held, none dealt damage (an elite: to Slate only)');
+    t.eq(moved.join(', '), '', 'held, none moved itself');
+    t.eq(loops.join(', '), '', 'held, every turn ended (no loop of tries)');
+    t.log(ids.length + ' kinds, ' + elites + ' elites (' + hitSlate + ' hit Slate), skipped: ' + (skipped.join(', ') || 'none') + '; skills used while held: ' + (acted.join(' · ') || 'none'));
+    noErrors(t, 'the lock sweep', p0);
+  });
+
+  /**
+   * [v3.7 review; lead decision Dec 8] Every liftable act-4 or boss kind, held through its turn (two placements: the party
+   * next to it, and at range). 17 boss kinds can be lifted (the plan assumed none could); bosses are EXEMPT from the lock:
+   * a boss-tier kind, or a squad member the fight's boss objective names (set here as its real fight does), is held as in
+   * v3.6 — no hit of its is nulled by the lock, and it still acts (its skills, on anyone). Every other kind (Svammiel's
+   * imp, act-4 adds) gets the lock: no damage but an elite's on Slate, no move. No kind loops.
+   */
+  function squadKinds() {
+    const out = {};
+    Object.keys(DD.defs.encounters || {}).forEach(function (k) {
+      const ob = DD.defs.encounters[k] && DD.defs.encounters[k].objective;
+      if (ob && ob.type === 'boss' && Array.isArray(ob.bossIds)) ob.bossIds.forEach(function (id) { out[id] = true; });
+    });
+    return out;
+  }
+  T.suite('hero_slate: v3.7 the lock — liftable bosses and act-4 kinds, held: a boss acts as in v3.6, the rest are locked, no loop', function (t) {
+    const p0 = DD.problems.length;
+    const squad = squadKinds();
+    const ids = Object.keys(DD.defs.enemies || {}).filter(function (id) {
+      const d = DD.getEnemy(id);
+      return d && !/^test_/.test(id) && (d.tier === 'boss' || d.boss || squad[id] || !(d.act >= 1 && d.act <= 3)) &&
+        !(d.flags && (d.flags.immovable || d.flags.untargetable));
+    }).sort();
+    if (!ids.length) { t.log('no liftable boss or act-4 kind loaded (isolate?)'); t.ok(true, 'nothing to sweep'); return; }
+    const places = [[{ id: 'test_knight', x: 6, y: 4 }, { id: 'test_mage', x: 5, y: 5 }], [{ id: 'test_knight', x: 8, y: 4 }, { id: 'test_mage', x: 5, y: 7 }]];
+    const lockHits = [], hurt = [], moved = [], loops = [], skipped = [], acted = [], bossMoves = [], tips = [];
+    let named = 0;
+    let n = 0, bossTurns = 0, bossActs = 0, bossKinds = 0, lockedKinds = 0;
+    ids.forEach(function (id, i) {
+      const d = DD.getEnemy(id), boss = d.tier === 'boss' || !!d.boss || !!squad[id];
+      if (boss) bossKinds++; else lockedKinds++;
+      places.forEach(function (allies, k) {
+        const pa = DD.problems.length;
+        const f = fight({ ai: true, w: 11, h: 9, seed: 411300 + 2 * i + k, slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: 1 }] },
+          allies: allies, enemies: [{ id: id, x: 5, y: 4, hpMult: 4 }] });
+        const v = at(5, 4);
+        if (!v || v.side !== 'enemy') { skipped.push(id); return; }
+        // a squad member is a boss in its own fight (objective.bossIds); the sandbox's objective names nobody
+        if (squad[id]) DD.Combat.state.objective = { type: 'boss', bossIds: [id], text: 'Slate test' };
+        if (!DD.Slate.grab(f.u, v, 1)) { skipped.push(id); return; }
+        n++;
+        if (DD.Slate.lockFree(v) !== boss) t.ok(false, id + ': lockFree ' + DD.Slate.lockFree(v) + ', expected ' + boss);
+        // the tooltip on it: the boss clause in its own pronouns (Galbraith he, the hags she, the Gardener it)
+        if (boss && k === 0) {
+          const pr = DD.Act.pronouns(v), gd = DD.getStatus('sla_grappled').desc(st(v, 'sla_grappled'));
+          if (gd.indexOf('A boss: ' + pr.sub + ' can still attack, and ' + pr.pos + ' wind-ups go off.') < 0 || !/ while he holds (him|her|it|them)\.$/.test(gd)) tips.push(id + ': ' + gd);
+          else if (pr.sub !== 'it') named++;
+        }
+        f.u.oppRound = DD.Combat.state.round;
+        const others = DD.Combat.heroes().filter(function (h) { return h !== f.u; });
+        const hp0 = others.map(function (h) { return h.hp; });
+        const elite = DD.Slate.strongFoe(v);
+        let back = false;
+        const rec = watchFoe(v, function () { back = untilTurnOf(f.u); });
+        const tag = id + ' (' + (rec.used.join('+') || 'waited') + ')';
+        if (!back && !(DD.Combat.state && DD.Combat.state.result)) loops.push(id);
+        if (rec.hits.some(function (h) { return h.lock; })) {
+          if (boss) lockHits.push(tag);
+        }
+        if (boss) {
+          bossTurns++;
+          if (rec.used.length || rec.hits.length) bossActs++;
+          const onOthers = rec.hits.filter(function (h) { return h.target !== f.u && h.dealt > 0; }).reduce(function (a, h) { return a + h.dealt; }, 0);
+          acted.push(tag + (onOthers ? ' ' + onOthers + ' on others' : ''));
+          if (!v.dead && !v.downed && !(v.x === 5 && v.y === 4)) bossMoves.push(tag + ' → ' + v.x + ',' + v.y);
+        } else {
+          // a held foe may still hex Slate himself (asleep, he lets go where it stands): what counts is what it does while held
+          const fa = rec.freedAt, freed = !!fa && fa.x === 5 && fa.y === 4;
+          const bad = rec.hits.some(function (h) { return h.dealt > 0 && h.held && !(elite && h.target === f.u); }) ||
+            (!fa && others.some(function (h, j) { return h.hp < hp0[j]; }));
+          if (bad) hurt.push(tag);
+          if (fa ? !freed : !v.dead && !v.downed && !(v.x === 5 && v.y === 4)) moved.push(tag + ' → ' + v.x + ',' + v.y);
+        }
+        const errs = DD.problems.slice(pa).filter(function (w) { return /^Error in /.test(w); });
+        if (errs.length) t.ok(false, id + ': ' + errs[0].slice(0, 160));
+      });
+    });
+    t.eq(lockHits.join(', '), '', 'held bosses: no hit of theirs nulled by the lock (held as in v3.6)');
+    t.eq(tips.join(' | '), '', 'held bosses: the Grappled tooltip gives the boss clause in its own pronouns (' + named + ' kinds he / she)');
+    if (bossTurns) t.ok(bossActs > bossTurns / 2, 'held bosses still act: ' + bossActs + ' of ' + bossTurns + ' held turns used a skill or swung');
+    t.eq(hurt.join(', '), '', 'held non-boss kinds: none hurt anyone but (an elite) Slate');
+    t.eq(moved.join(', '), '', 'held non-boss kinds: none moved itself');
+    t.eq(loops.join(', '), '', 'held, every turn ended (no loop of tries)');
+    t.log(ids.length + ' kinds (' + bossKinds + ' bosses, ' + named + ' of them he / she, ' + lockedKinds + ' locked), ' + n + ' held turns; skipped: ' + (skipped.join(', ') || 'none'));
+    t.log('held bosses, what they did: ' + (acted.join(' · ') || 'none') + '; moved while held (v3.6 rules: teleports): ' + (bossMoves.join(' · ') || 'none'));
+    noErrors(t, 'the boss lock sweep', p0);
+  });
+
+  // ---- [v3.7] free aim ----------------------------------------------------------------------------------------------
+  T.suite('hero_slate: v3.7 free aim — throws land on any tile in range and sight (foes, barrels, crates, pits, lava); Rock Bottom onto any tile next to him', function (t) {
+    const p0 = DD.problems.length;
+    const sk = [{ id: 'sla_personal_space', level: 1 }, { id: 'sla_air_mail', level: 1 }, { id: 'sla_rock_bottom', level: 1 }];
+    const PS = L('sla_personal_space', 1).dmg, RB = L('sla_rock_bottom', 1).dmg, AM = L('sla_air_mail', 1);
+    /** Slate at 4,4 with a grunt east (5,4) and one south (4,5), 28 HP each, a far grunt so the fight goes on. */
+    function two(extra) {
+      const f = fight(Object.assign({ w: 11, slate: { x: 4, y: 4, skills: sk },
+        enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 2 }, { id: 'test_grunt', x: 4, y: 5, hpMult: 2 }, { id: 'test_grunt', x: 10, y: 8 }].concat((extra && extra.more) || []) }, extra || {}));
+      f.e = at(5, 4); f.so = at(4, 5);
+      return f;
+    }
+    function prevOf(f, id, x, y) { return DD.Combat.preview(f.u, slotOf(f.u, id), x, y); }
+    // 1. off the line: the thing next to him nearest the landing flies (one click); the preview shows it
+    let f = two();
+    t.ok(valid(f.u, 'sla_personal_space', 6, 2) && valid(f.u, 'sla_personal_space', 2, 6), 'diagonal tiles in range are targets');
+    let pv = prevOf(f, 'sla_personal_space', 6, 2);
+    t.ok(pv.tiles.some(function (p) { return p.x === 5 && p.y === 4; }) && pv.tiles.some(function (p) { return p.x === 6 && p.y === 2; }), 'the aim shows where it is lifted from and where it lands');
+    t.eq(use(f.u, 'sla_personal_space', 6, 2), true, 'thrown at 6,2');
+    t.ok(f.e.x === 6 && f.e.y === 2 && f.e.hp === 28 - PS && f.so.hp === 28, 'the east grunt (3 from the landing; the south one is 5) flew there and took ' + PS);
+    t.eq((pv.perUnit[f.e.id] || {}).dmg, PS, 'as previewed');
+    f = two();
+    t.eq(use(f.u, 'sla_personal_space', 2, 6), true, 'thrown at 2,6');
+    t.ok(f.so.x === 2 && f.so.y === 6 && f.e.x === 5, 'south-west: the south grunt flew');
+    // 2. the held foe flies first; with none held, a tie goes to the one in line with the aim
+    f = two();
+    let p = DD.Slate.planThrow(f.u, { x: 6, y: 5 }, L('sla_personal_space', 1).range, 'foe');
+    t.ok(p && p.thing && p.thing.unit === f.e, 'a tie (both 2 from 6,5): the one in line with the aim (east)');
+    DD.Slate.grab(f.u, f.so, 1);
+    p = DD.Slate.planThrow(f.u, { x: 6, y: 5 }, L('sla_personal_space', 1).range, 'foe');
+    t.ok(p && p.thing && p.thing.unit === f.so, 'holding the south grunt: it flies first');
+    t.eq(use(f.u, 'sla_personal_space', 6, 5), true, 'the held one thrown');
+    t.ok(f.so.x === 6 && f.so.y === 5 && !has(f.so, 'sla_grappled') && f.e.x === 5, 'it landed, and the hold is over');
+    // 3. onto a foe: both take it, the thrown one drops on the nearest free tile
+    f = two({ more: [{ id: 'test_grunt', x: 6, y: 2, hpMult: 2 }] });
+    let b = at(6, 2);
+    pv = prevOf(f, 'sla_personal_space', 6, 2);
+    t.eq(use(f.u, 'sla_personal_space', 6, 2), true, 'onto a grunt');
+    t.ok(f.e.hp === 28 - PS && b.hp === 28 - PS, 'both take ' + PS + ' (' + (28 - f.e.hp) + ', ' + (28 - b.hp) + ')');
+    t.ok(DD.Grid.dist(f.e, b) === 1 && b.x === 6 && b.y === 2, 'the thrown one dropped next to it (at ' + f.e.x + ',' + f.e.y + ')');
+    t.ok((pv.perUnit[f.e.id] || {}).dmg === PS && (pv.perUnit[b.id] || {}).dmg === PS, 'as previewed');
+    // 4. onto an explosive barrel: it goes off (the thrown grunt dropped next to it takes the blast too)
+    f = two({ more: [{ id: 'test_grunt', x: 7, y: 2, hpMult: 2 }], objects: [{ x: 6, y: 2, id: 'barrel_explosive' }] });
+    b = at(7, 2);
+    t.ok(valid(f.u, 'sla_personal_space', 6, 2), 'a barrel is a landing');
+    pv = prevOf(f, 'sla_personal_space', 6, 2);
+    t.eq(use(f.u, 'sla_personal_space', 6, 2), true, 'onto the barrel');
+    t.ok(!DD.Grid.tile(6, 2).obj || DD.Grid.tile(6, 2).obj.id !== 'barrel_explosive', 'the barrel went off');
+    t.eq(b.hp, 28 - 8, 'the blast: 8 to the grunt next to it');
+    t.ok(DD.Grid.dist(f.e, { x: 6, y: 2 }) === 1 && f.e.hp === 28 - 8 - PS, 'the thrown grunt landed in it: 8 + ' + PS);
+    t.ok((pv.perUnit[b.id] || {}).dmg === 8 && (pv.perUnit[f.e.id] || {}).dmg === 8 + PS, 'as previewed');
+    // 5. onto a crate: it takes the hit (7 breaks its 6)
+    f = two({ objects: [{ x: 6, y: 2, id: 'crate' }] });
+    t.eq(use(f.u, 'sla_personal_space', 6, 2), true, 'onto a crate');
+    t.ok(!DD.Grid.tile(6, 2).obj && f.e.hp === 28 - PS && DD.Grid.dist(f.e, { x: 6, y: 2 }) === 1, 'the crate broke, the grunt dropped next to it');
+    // 6. into a pit off the line: YEET; onto lava: 8 + Burn, then the impact
+    f = two({ terrain: function (tl) { if (tl.x === 6 && tl.y === 2) tl.t = 'pit'; } });
+    t.eq(use(f.u, 'sla_personal_space', 6, 2), true, 'into a pit');
+    t.ok(f.e.dead, 'YEETed');
+    f = two({ terrain: function (tl) { if (tl.x === 6 && tl.y === 2) tl.t = 'lava'; } });
+    t.eq(use(f.u, 'sla_personal_space', 6, 2), true, 'onto lava');
+    t.ok(f.e.hp === 28 - 8 - PS && has(f.e, 'burn'), 'lava: 8 + ' + PS + ' and Burning');
+    // 7. an object thrown off the line shatters on the foe it hits
+    f = fight({ w: 11, slate: { x: 4, y: 4, skills: sk }, enemies: [{ id: 'test_grunt', x: 6, y: 2, hpMult: 2 }, { id: 'test_grunt', x: 10, y: 8 }], objects: [{ x: 5, y: 4, id: 'crate' }] });
+    b = at(6, 2);
+    t.eq(use(f.u, 'sla_personal_space', 6, 2), true, 'a crate thrown at a grunt');
+    t.ok(b.hp === 28 - PS && !DD.Grid.tile(5, 4).obj && !DD.Grid.tile(6, 2).obj, 'it took ' + PS + ', the crate shattered');
+    // 8. what is no landing: a friend, a wall, out of sight, nothing in reach
+    f = two({ allies: [{ id: 'test_mage', x: 6, y: 2 }], terrain: function (tl) { if (tl.x === 7 && tl.y === 4) tl.t = 'wall'; } });
+    t.ok(!valid(f.u, 'sla_personal_space', 6, 2), 'not onto a friend');
+    t.ok(!valid(f.u, 'sla_personal_space', 7, 4), 'not into a wall');
+    t.ok(!valid(f.u, 'sla_personal_space', 8, 4), 'not out of sight (past the wall)');
+    f = fight({ slate: { x: 4, y: 4, skills: sk }, enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
+    t.eq(DD.Targeting.validTargets(f.u, slotOf(f.u, 'sla_personal_space')).length, 0, 'nothing next to him: no target at all');
+    // 9. Air Mail off the line: onto a safe empty tile in sight; the landing thuds
+    f = fight({ w: 11, slate: { x: 4, y: 4, skills: sk }, allies: [{ id: 'test_knight', x: 3, y: 4 }],
+      enemies: [{ id: 'test_grunt', x: 2, y: 1 }, { id: 'test_grunt', x: 10, y: 8 }], terrain: function (tl) { if (tl.x === 1 && tl.y === 3) tl.t = 'lava'; if (tl.x === 3 && tl.y === 2) tl.t = 'pit'; } });
+    const kn = at(3, 4);
+    t.ok(!valid(f.u, 'sla_air_mail', 1, 3) && !valid(f.u, 'sla_air_mail', 3, 2) && !valid(f.u, 'sla_air_mail', 2, 1), 'Air Mail: never into lava, a pit or onto a foe');
+    t.eq(use(f.u, 'sla_air_mail', 2, 2), true, 'Air Mail at 2,2');
+    t.ok(kn.x === 2 && kn.y === 2 && at(2, 1).hp === 14 - AM.thud, 'the knight landed off the line; the grunt next to it took ' + AM.thud);
+    // 10. Rock Bottom onto any tile next to him: the held foe first, onto a foe, into a pit
+    f = two();
+    DD.Slate.grab(f.u, f.e, 1);
+    t.ok(valid(f.u, 'sla_rock_bottom', 4, 3) && valid(f.u, 'sla_rock_bottom', 3, 4), 'Rock Bottom: empty tiles next to him are targets');
+    pv = prevOf(f, 'sla_rock_bottom', 4, 3);
+    t.eq(use(f.u, 'sla_rock_bottom', 4, 3), true, 'slammed north');
+    t.ok(f.e.x === 4 && f.e.y === 3 && f.e.hp === 28 - RB && has(f.e, 'sla_grappled'), 'the held grunt came down north, took ' + RB + ', still held');
+    t.eq((pv.perUnit[f.e.id] || {}).dmg, RB, 'as previewed');
+    f = two();
+    DD.Slate.grab(f.u, f.e, 1);
+    t.eq(use(f.u, 'sla_rock_bottom', 4, 5), true, 'the held one slammed onto the south grunt');
+    t.ok(f.e.hp === 28 - RB && f.so.hp === 28 - RB && DD.Grid.dist(f.e, f.so) === 1, 'both take ' + RB + '; it dropped next to it (at ' + f.e.x + ',' + f.e.y + ')');
+    // [v3.7 review] aimed at a foe: holding none, that foe goes over his shoulder; holding it, the same; the desc says
+    // which flies ("a held one first") and where an aimed-at foe goes
+    f = two();
+    t.eq(use(f.u, 'sla_rock_bottom', 4, 5), true, 'holding none, aimed at the south grunt');
+    t.ok(f.so.x === 4 && f.so.y === 3 && f.so.hp === 28 - RB && f.e.hp === 28, 'it went over his shoulder (4,3) and took ' + RB + '; the east one is untouched');
+    f = two();
+    DD.Slate.grab(f.u, f.e, 1);
+    t.eq(use(f.u, 'sla_rock_bottom', 5, 4), true, 'holding the east grunt, aimed at it');
+    t.ok(f.e.x === 3 && f.e.y === 4 && f.e.hp === 28 - RB && f.so.hp === 28, 'it went behind him (3,4)');
+    [1, 3].forEach(function (lv) {
+      const Lv = L('sla_rock_bottom', lv);
+      t.eq(desc('sla_rock_bottom', lv), 'Slam an adjacent foe (a held one first) beside you (aim at it: behind you, if there\'s room): it and what it lands on take ' +
+        Lv.dmg + ' damage' + (Lv.stun ? '; it is Stunned for its next turn' : '') + '.', 'Rock Bottom ' + lv + ': the desc word for word');
+    });
+    f = two({ terrain: function (tl) { if (tl.x === 4 && tl.y === 3) tl.t = 'pit'; } });
+    t.eq(use(f.u, 'sla_rock_bottom', 4, 3), true, 'into the pit north of him');
+    t.ok(f.e.dead || f.so.dead, 'the grunt nearest it (east and south are both 2 away: east in DIRS order) went in');
+    f = fight({ slate: { x: 4, y: 4, skills: sk }, allies: [{ id: 'test_mage', x: 4, y: 3 }], enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
+    t.ok(!valid(f.u, 'sla_rock_bottom', 4, 5) && !valid(f.u, 'sla_rock_bottom', 4, 3), 'no foe next to him: nothing to slam (and never an ally)');
+    // 11. AutoPlay's landing values: a pit off the line is worth the foe (quick pass); AutoPlay throws a grunt in
+    f = two({ terrain: function (tl) { if (tl.x === 6 && tl.y === 2) tl.t = 'pit'; } });
+    p = DD.Slate.planThrow(f.u, { x: 6, y: 2 }, L('sla_personal_space', 1).range, 'foe');
+    const lv = typeof p === 'string' ? 0 : DD.Slate.landingValue(f.u, p, PS);
+    t.ok(p.drop && lv >= 28 - PS + 15, 'a pit landing: the grunt\'s HP after the hit + 15 (+ its threat) (' + lv + ')');
+    DD.AutoPlay.takeTurn();
+    t.ok(f.e.dead || f.so.dead, 'AutoPlay threw a grunt into the pit off the line');
+    noErrors(t, 'free aim', p0);
+  });
+
+  // ---- v3.7 lift (THE HEALERS, docs/notes/hero-slate.md "v3.7 lift"): the flare hardens him; the hug is one bigger ---------
+  T.suite('hero_slate: v3.7 lift — at 3+ Rage every skill hit on him deals 1 less (takenFlat; estimates honest); It Is Not a Hug heals 5 / 6 / 6', function (t) {
+    const p0 = DD.problems.length;
+    const G = DD.Slate.FLARE_GUARD;
+    t.ok(G === 1 && DD.Slate.FLARE === 3, 'FLARE_GUARD 1 at FLARE 3+ Rage');
+    // the texts: the Rage status and Short Fuse name the guard, exactly
+    const rd = DD.getStatus('sla_rage').desc({ id: 'sla_rage', stacks: 3, turns: -1, data: {} });
+    t.ok(rd.indexOf('At 3+ his runes flare: his skills deal +2 damage and he takes 1 less damage from every skill hit.') >= 0, 'Rage status desc: ' + rd);
+    t.ok(DD.getHero('slate').passive.desc.indexOf('At 3+ Rage his runes flare: his skills deal +2 damage and he takes 1 less damage from every skill hit.') >= 0,
+      'Short Fuse desc names the guard: ' + DD.getHero('slate').passive.desc);
+    // a skill hit from a foe: full at Rage 0-2, 1 less at 3, 4 and 5; DD.AI.estimate says the same number every time
+    let base = null;
+    [0, 2, 3, 5].forEach(function (r) {
+      const fr = fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
+      const g = at(3, 4);
+      setRage(fr.u, r);
+      fr.u.block = 0;
+      const est = DD.AI.estimate(g, fr.u, 6, null);
+      const h0 = fr.u.hp;
+      DD.Act.damage(g, fr.u, 6, { cause: 'skill' });
+      const lost = h0 - fr.u.hp;
+      if (base === null) base = lost;
+      t.ok(base > 2, 'premise: a 6-damage skill hit lands (' + base + ' through armor)');
+      t.eq(lost, base - (r >= 3 ? G : 0), 'Rage ' + r + ': the hit costs ' + lost + (r >= 3 ? ' (1 less)' : ' (full)'));
+      t.eq(est, lost, 'Rage ' + r + ': DD.AI.estimate predicts it (' + est + ')');
+    });
+    // not a skill hit: a burn tick, a fall, terrain: no guard
+    let f = fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
+    setRage(f.u, 4);
+    f.u.block = 0;
+    let h0 = f.u.hp;
+    DD.Act.damage(at(3, 4), f.u, 5, { cause: 'status', tags: ['burn'] });
+    t.eq(h0 - f.u.hp, 5, 'a burn tick (cause status) at Rage 4: no guard');
+    // an attack of opportunity is a skill hit: 1 less at Rage 3+
+    function aoo(r) {
+      const fa = fight({ slate: { x: 4, y: 4 }, enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 5 }] });
+      setRage(fa.u, r);
+      fa.u.block = 0;
+      const hp = fa.u.hp;
+      DD.Act.moveAlong(fa.u, [{ x: 3, y: 4 }], { provoke: true });
+      return { lost: hp - fa.u.hp, rage: rage(fa.u) };
+    }
+    const calm = aoo(0), hot = aoo(3);
+    t.ok(calm.lost > 0, 'premise: the grunt makes an attack of opportunity (' + calm.lost + ')');
+    t.eq(calm.lost - hot.lost, G, 'an attack of opportunity at Rage 3+ deals 1 less (' + calm.lost + ' -> ' + hot.lost + ')');
+    // a wind-up (the Test Overlord's Meteor) on him: 1 less at Rage 3+
+    function meteor(r) {
+      const fm = fight({ slate: { x: 2, y: 4 }, enemies: [{ id: 'test_boss', x: 8, y: 8 }] });
+      const b = DD.Combat.state.units.filter(function (u) { return u.defId === 'test_boss'; })[0];
+      setRage(fm.u, r);
+      fm.u.block = 0;
+      const it = DD.AI.windUp(b, 'test_boss_meteor', { x: fm.u.x, y: fm.u.y }, { anchor: 'ground' });
+      const hp = fm.u.hp;
+      DD.AI.resolveWindups(b);
+      return { it: !!it, lost: hp - fm.u.hp };
+    }
+    const m0 = meteor(0), m3 = meteor(3);
+    t.ok(m0.it && m0.lost > 0, 'premise: the meteor lands on him (' + m0.lost + ')');
+    t.eq(m0.lost - m3.lost, G, 'a wind-up hit at Rage 3+ deals 1 less (' + m0.lost + ' -> ' + m3.lost + ')');
+    // Blow a Gasket spends the Rage: the guard goes with it
+    f = fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
+    setRage(f.u, 4);
+    DD.Slate.spendRage(f.u);
+    f.u.block = 0;
+    h0 = f.u.hp;
+    DD.Act.damage(at(3, 4), f.u, 6, { cause: 'skill' });
+    t.eq(h0 - f.u.hp, base, 'Rage spent: the full hit again (' + base + ')');
+    // the hug: 5 / 6 / 6 at Hold Still I-III, the desc says it, the turn end pays it
+    t.eq(JSON.stringify(DD.Slate.HUG), '[5,6,6]', 'HUG 5 / 6 / 6 (was 4 / 5 / 5)');
+    [1, 2, 3].forEach(function (lv) {
+      t.ok(desc('sla_hold_still', lv).indexOf('You heal ' + DD.Slate.HUG[lv - 1] + ' HP at each of your turn ends while you hold it') >= 0, 'Hold Still ' + lv + ' desc: heals ' + DD.Slate.HUG[lv - 1]);
+      const fh = fight({ slate: { x: 4, y: 4, skills: [{ id: 'sla_hold_still', level: lv }] }, enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 5 }] });
+      fh.u.hp = 10;
+      t.eq(use(fh.u, 'sla_hold_still', 5, 4), true, 'Hold Still ' + lv + ': grabbed');
+      const hp = fh.u.hp;
+      pass();
+      t.eq(fh.u.hp - hp, DD.Slate.HUG[lv - 1], 'Hold Still ' + lv + ': the grab turn\'s end heals ' + DD.Slate.HUG[lv - 1]);
+    });
+    noErrors(t, 'v3.7 lift', p0);
   });
 })();

@@ -209,3 +209,146 @@ owner's 69% was measured with 16 heroes); 11.6-12.6 rounds, 2.5-3.3 downs, 0 tim
 - **FIGHTS-06** (svammiel.js): Svammiel's The Floor Is Lava spares every `coven`-tagged unit on its patch (no damage, no
   Burn: "his lava knows its friends"); its desc is now "The patch on the path to the cauldron is lava until the end of
   round 3. Hags don't burn." The Floor Is Lava suite here checks it at the real door (Granny shoved across: nothing).
+
+## v3.7 "Fair Fights" (v37:doors, Dec 8; plan `.tmp/bal-fairness/plan.md` §2.2 / W6, gates `docs/notes/v37-contract.md`)
+The plan: the ranged hits about -20%.
+- **The ranged hits** (`js/data/bosses/coven.js`): Night Terror 10 / 20 on a sleeper → **7 / 11** (:593-594), Undertow
+  9 → **7** (:675-676), each with **cooldown 1** (every other turn; Eat Your Greens keeps its cooldown 2 and goes 8 → **7**,
+  :634). Mildred's and Brine's inspect lines name the cooldowns (:1177, :1237). With the Terror cooling down Mildred hexes
+  or keeps her threads up; Brine takes a free spot or confuses (their planners already did that).
+- **The melee hit**: Cheek Pinch 10 → **7** (:611). Every hag hit stays in the squad band 7-11.
+- **The mechanics**: Hex Thread 8 → **14** (:747-748; a positional rule above the hit band: see "v3.7 review" below on
+  what counters it), Hero Pie 23 → **28** (:722-723). Header comment (:5-23) updated.
+
+### Numbers (v3.7; `tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, 50-seed pages pooled with `tools/fair_pool.sh`)
+Overrides on every page: `bal=encounters.boss_galbraith.dmg:0.92,encounters.boss_goats.dmg:0.92,
+encounters.boss_league.dmg:0.92,encounters.boss_gardener.dmg:0.92,encounters.boss_svammiel.dmg:0.92`; the Coven keeps
+its row ×0.9 (×1.17 with `act[4]`, G16 ✓). Shares of party max a fight (~191). Caveat: start=4 parties are weaker than
+real arrivals.
+
+| page (seeds) | numbers | n | at once | biggest | wind-up | positional | mechanic share | rounds | won |
+|---|---|---|---|---|---|---|---|---|---|
+| sv7 baseline (412600-699) | v3.6 | 84 | 40.4% ✗ | Night Terror 17.8% ✗ | 14.8% | 7.2% | 34.9% ✗ | 10.9 | 87% (73/84) |
+| d2 (413000-099) | Terror 8/14 + Undertow 7, cooldown 1; Greens 7, Pinch 8; pie 27, thread 11 | 98 | 23.4% | Night Terror 9.3% | 5.7% | 13.3% | 44.1% ✗ | 8.6 | 98% (96/98) |
+| d3 (413100-199) | Terror 7/12, Pinch 7, pie 28, thread 13 | 99 | 23.0% | Night Terror 9.2% | 3.3% | 23.4% | 53.0% | 8.7 | 97% (96/99) |
+| d4 (413200-299) | same | 98 | 21.7% | Night Terror 8.6% | 2.8% | 19.4% | 49.6% ✗ | 8.7 | 99% (97/98) |
+| **d5 (413300-399)** | **as landed: Terror 7/11, thread 14** | **97** | **22.2%** | **Night Terror 8.6%** | **1.5%** | **23.2%** | **52.3%** | **8.5** | **96% (93/97)** |
+
+d5: all of the Coven's damage 54.6% of party max a fight (70.2% in v3.6; friendly 7.3% apart: Confused heroes and the
+bubbles); thread hits 4.0-4.15 a fight (2.54); stirs 3.2-3.8 (6.31), pies wound up 0.37 and landed 0.05 a fight (0.94 /
+0.46). G15 passes on the threads: the pie now almost never lands (the fights are 2.4 rounds shorter, so the Brew rarely
+reaches 6, and the party interrupts or tips most of the pies that start). G15 sits close to the line (49.6-53.0% over
+three pages).
+**For the tuner**: 96% at start=4 (87% in v3.6); the lever is an `encounters.boss_coven.hp` row (today none).
+
+### Deviations
+- The cuts went past -20%: Night Terror -30% (-45% on a sleeper) and Undertow -22% **plus a cooldown**, Cheek Pinch
+  -30% (a melee hit; the plan named only the ranged ones), Greens -12% (the band floor). At -20% on the ranged hits alone
+  the at-once share stayed ~33% and the mechanic share ~40%.
+- Hex Thread 14 is above the squad hit band 7-11: it is the fight's positional rule (G15 counts it with the puzzle), not
+  a hit. The registry test now holds the four hits to the band and the thread to "above a ranged hit, at most 14"
+  (`tests/content/boss_coven.js` :288-295).
+- The Hero Pie barely lands now (0.05 a fight, see above): the Brew line stays 6 (tests across the suite pin "Brew 6");
+  the lead may want the Brew line at 5 or a faster stir if the pie should be a regular event again.
+
+### Requests
+- **tuner (js/data/balance.js)**: nothing for the damage row (`encounters.boss_coven.dmg` 0.9 stays: ×1.17 ≤ 1.2); its HP
+  row is the difficulty lever.
+- **lead (design)**: the pie question above (Brew 6 → 5, or the sisters stirring on their cooldown turns).
+
+### Tests (`tests/content/boss_coven.js`)
+- The registry's band check: the four hits in 7-11, the thread above a ranged hit and at most 14, Night Terror and
+  Undertow cooldown 1, both inspect lines say so. Every desc reads the levels, so the new numbers pass unchanged.
+
+## v3.7 review (v37:doors:review, Dec 9)
+- **Finding (open, the lead's call): the Hex Threads can't be stepped off.** They snap at the end of the Coven's own
+  turn (`covenTurnEnd`, :500-512), after Mildred and Brine have walked to the tiles where their lines cross the most
+  heroes (`threadValue` in their spot picks, :964 / :1037). The lines a player sees during the heroes' turn, and the
+  threat shading (`threadThreat`, :275), are the lines before that walk. Probe
+  (`.tmp/bal-v37/doors-review/probe.js`, seeds 413940-949, random real parties at L5.5, `tgMiss` 0.33, today's rows):
+  52 thread hits in 10 fights. **0** landed on a hero who stood on a live line when the Coven's turn began. **46** were
+  lines the hags walked onto a hero who hadn't moved; **6** were heroes pulled during that turn (Undertow). So the counters
+  are a hag out of action (stunned, asleep, charmed, sheeped or dead: she stops weaving), cover between two hags, or
+  keeping out of the space between them, never "step off the line". At 14 the threads were 36.6% of party max a fight in
+  that probe (the d5 page: positional 23.2%), about 2.8× v3.6's thread damage (hits 4.1 a fight at 14 against 2.54 at 8).
+  G15 counts them as positional (the contract's classification), so the gates pass; read as untelegraphed, the Coven's
+  at-once share would be ~45% (d5: 22.2 + 23.2), over G13's 30% at 14 and still ~36% at 8.
+  - Options for the lead: (a) snap the threads at the START of the Coven's turn, on the lines the heroes saw (a true
+    telegraph: a turn ahead, a stun cancels, stepping off counters; one call moves from `covenTurnEnd` to the turn
+    owner's `onTurnStart`, plus the texts and the thread-timing tests). AutoPlay then dodges them nearly always
+    (`tgmiss` covers only wind-up tiles, not `threatAt` lines), so the Coven would need its pie back (Brew 6 → 5) to keep
+    G15; (b) keep today's rule and number and accept the reading; (c) thread back to 8 and accept a G15 miss.
+  - This review changed no Coven number. It corrected the texts that said the thread is "a rule you step off"
+    (coven.js header :19-22, DESIGN's band row :367 and the Coven's v3.7 lines, the test comment :288-290).
+
+## v3.7 doors fix (v37:doors:fix, Dec 9; the lead's decisions on the review)
+- **The Hex Threads are a telegraph now (the lead's option (a)).** `fireThreads` moved from the Coven's turn end to its
+  turn START (`covenTurnStart`, the turn owner's `onTurnStart`, before any hag moves), and a line snaps only once a hero
+  has had a turn since both of its hags last acted (`threadSeen`: `s.heroTurns` > both hags' `D.woven` stamps, set at
+  `covenTurnEnd`). So a thread snaps only on a line the party saw at the end of its own turn; a line the hags form by
+  walking is drawn at once (the purple shading and `threadThreat` show exactly the lines that will snap, flagged
+  `telegraph: true`) and snaps at the next Coven turn start, never the same turn. Counters: step off the line, stun /
+  sleep / charm / sheep / drop a hag, cut the sight between two hags.
+- `tgmiss` (AutoPlay misses the marked tiles on a share of its turns) blanks the thread lines too, on the same draw
+  (`telegraphMissed()` reads `DD.AutoPlay.tgMiss` / `tgMissed`), so the sims price the threads like any telegraph.
+- Thread 14 stays (honest now, the lead's rule). Range 7 → 8. Because honest threads land far less, the at-once hits came
+  down again (Night Terror 7/11 → **4 / 9** on a sleeper, Cheek Pinch 7 → **5**, Eat Your Greens 7 → **5**, Undertow
+  7 → **5**: under the squad band, like the League's and the goats') and the Hero Pie is a regular event again (Brew
+  6 → **5**; 28, the lead's decision 3 left it rare only if the threads carry the fight, and they don't on their own).
+- Every text follows (header, `ruleDesc` and the thread desc: "At the start of the Coven's turn, before any hag moves:
+  … The lines show a turn ahead: step off them."; the chip "Brew N/5").
+
+### Numbers (one page pair: `tools/sim.sh` start=4, normal, `fair=1&tgmiss=0.33`, seeds 413700-799, two 50-seed pages pooled with `tools/fair_pool.sh`)
+Same overrides as the builder's pages (`encounters.boss_galbraith|goats|league|gardener|svammiel.dmg:0.92`; the Coven
+keeps ×0.9). Shares of party max a fight (190). Caveat: start=4 parties are weaker than real arrivals.
+
+| page | n | at once (G13 ≤ 30%) | biggest (G14 ≤ 15%) | wind-up | positional | mechanic share (G15 ≥ 50%) | rounds | won |
+|---|---|---|---|---|---|---|---|---|
+| d5 (builder, threads at the turn end) | 97 | 22.2% | Night Terror 8.6% | 1.5% | 23.2% | 52.3% | 8.5 | 96% (93/97) |
+| **fix (413700-799)** | **100** | **12.6% ✓** | **Night Terror 4.8% ✓** | **2.6%** | **7.8%** | **44.4% ✗** | **7.8** | **100% (100/100)** |
+
+Per fight: thread hits 1.4-1.7 (4.0-4.15 before: AutoPlay steps off a line it sees), stirs 2.8-2.9, pies wound up
+0.68-0.72 and landed 0.04-0.08 (the party tips the cauldron ~1.0 a fight), sleeps 1.14. All of the Coven's damage 32.5%
+of party max a fight (friendly 8.9% apart). G15 misses by ~6 points: an honest thread is a dodged thread most turns.
+
+### Deviations
+- G15 44.4% (≥ 50% wanted). Levers, for the lead (not taken: each changes a skill's shape, not just a number): Night
+  Terror only on a sleeping hero (est. ~51%); Night Terror as a wind-up; the pie harder to stop (fewer interrupts land:
+  the Brew after an interrupt 3 → 4). Brew 5 → 4 gained nothing in a probe.
+- The four hits now sit under the squad band 7-11 (3-7; Night Terror on a sleeper 9). DESIGN's band row says so.
+
+### Requests
+- **tuner (js/data/balance.js)**: the Coven is a walkover at start=4 now (100%); the lever is an
+  `encounters.boss_coven.hp` row. Keep its dmg row ≤ ×1.2 with `act[4]` (today ×0.9 → ×1.17): the Hero Pie (28; 26 since the
+  re-check, see below) is 31 at
+  ×1.2, under the lightest act-4 hero's max HP (32: Syllamin at level 5).
+- **v37:integrate (docs/ARCHITECTURE.md §10.1)**: the `tgmiss` line should say it also blanks the Coven's Hex Thread lines
+  (coven.js reads `DD.AutoPlay.tgMiss` / `tgMissed`).
+
+### Tests (`tests/content/boss_coven.js`, 16 suites PASS isolated)
+- New pin (the lead's): "boss_coven: v3.7 fix — a hag who walks her line onto a hero does not snap it that turn; the
+  hero who steps off is safe": Granny and Brine walk a line onto a hero during the Coven's turn, nothing snaps that turn,
+  the shading shows it (`telegraph: true`), after a hero turn it snaps for exactly the shown number at the next turn
+  start; a hero who stepped off is not hit.
+- The Brew pins read `C().N.brewMax`, the desc test `C().N.range`; the registry holds the four hits to 3-7 and Night
+  Terror on a sleeper to "biggest, at most 11".
+
+## v3.7 doors re-check (v37:doors:recheck, Dec 9)
+Checked by running code (probe `.tmp/bal-v37/doors-recheck/probe.js`: random real parties at L5.5, no items, tgMiss 0.33,
+12 fights, seeds 413600-611; and one `tools/sim.sh` start=4 `fair=1&tgmiss=0.33` page, seeds 413500-549, the
+builder's rows).
+- **The threads are honest.** At every Coven turn start the probe read the shading (`threatAt`, tgMiss 0) before the
+  threads fired: 31 of 31 thread hits on heroes and hero summons were on a tile the shading showed, 0 unshown. 2 of 116 turn starts
+  showed a line that did not snap: after the split, a line that already snapped this round (at the other hag's turn
+  start) stays shaded until it snaps again next round. The shading errs only on the safe side.
+- **Fixed: the Hero Pie 28 → 26.** The lead's rule (no wind-up takes a full-HP hero to 0 on its own) was measured against
+  "the lightest act-4 hero ~37", but at level 5 (the gauntlet's first door) Syllamin has 32 max HP and Sparrow, Hjalmar
+  and Biz 34 (35 and 37 at level 6). At today's row (×1.17) the pie was 33: the probe saw it take a full-HP Syllamin to 0. 26
+  is 30 at ×1.17 and 31 at ×1.2. The header and DESIGN say 26; the Rite suite pins `round(pie × 1.2) < 32`.
+- Risk for the tuner (no change): a hero standing where two threads cross takes both (2 × 14 = 34 at ×1.2): the shading
+  shows the sum on that tile, so it is a telegraphed choice, not a one-shot out of nowhere.
+- Observation (no change): the Coven's "friendly" share is the largest of the doors (7.8% of party max a fight on the
+  re-check page, 8.9% on the fix pages; the others 0.1-3.1%). Source not traced; Confused heroes (I Was Beautiful Once)
+  are the likely one.
+- Re-check page (n 49): at once 14.6% ✓, biggest Night Terror 5.0% ✓, wind-up 1.2%, positional 6.8%, mechanic share
+  34.9% ✗ (the fix pages: 44.4%; the pie lands 0.02-0.08 a fight, so this share swings with a handful of pies), won 100%.

@@ -383,3 +383,25 @@ Bolt at a grunt next to a rune between two grunts shows **+3** on Corelos (and �
 (`seeds=30&from=55200&stop=2&party=corelos,slate,valdris,sparrow`, `.tmp/heal/review_g3/corelos.txt`, 202 fights):
 `lift:corelos` **0.83 fires, 1.6 HP a fight** (regular 0.98 / 1.8, elite 0.86 / 2.3, boss 0.22 / 0.6), overheal 36%:
 inside T8 (≥ 0.4, 0.9-3.6). 0 errors, 0 DD.warn, 0 stalls.
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: his class action falls to 1.04 HP a boss fight (bosses come alone); Debt costs him HP and bosses rarely die to pay it
+off. 0.90x in v3.6 no-healer parties, 45.0% no-healer on P+Q.
+### What changed
+- **Suing a boss is a class action**: a rune burst that hits a boss, or 2+ foes, heals him the rune's `settle` (3 / 4 / 4,
+  Glyph I-III), once a round, `lift:corelos`. `classAction(hits)` (`js/data/heroes/corelos.js` 184: `hits.length >=
+  CLASS_SIZE || hits.some(h => isBoss(h.unit))`) replaces the count at 176; `runeValue` (AutoPlay's rune term, 394-399)
+  adds the same term for a boss within 2 of the rune; Glyph's desc (425: "A burst that hits a boss or 2 or more foes is
+  a class action: you heal 3 HP (once per round)."). Still his ONE conditional heal.
+- **Max HP 26** (was 24; +4 a level unchanged): 753.
+### Expected (plan)
+About +1.5 in boss fights from the heal and ~+1.5 from HP: about +2.5 a fight.
+### Tests
+`tests/content/hero_corelos.js` 1204 "v3.7 lift" (stats; `classAction` on a boss, a grunt, two foes; Glyph I-III: a
+burst on a boss heals him 3 / 4 / 4 via lift:corelos, self only, the round spent; no second heal the same round; one plain
+grunt still nothing; Rune Bolt's preview on a boss beside a rune shows +3 and the use heals 3; `runeValue` adds 0.4 x
+healWorth for a boss within 2, nothing for one 4 away). Old pins moved: every 24-HP fight pin (now 26), Notarized Soul's
+32 max HP and its half-HP save (16), the Glyph descs I-III.
+### Requests
+- Lead / lift integrator: docs/notes/v2-digest.md §2 (HP line 263 "24 HP", the table row at 39, the Glyph line) is
+  stale: regenerate with `kits=1` (not in this grant).

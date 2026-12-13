@@ -469,3 +469,35 @@ check, the item-gated `trapValue` term would each fail it. Forced-party sim (`se
 slate,kiri,buga`, `.tmp/heal/review-g4/hjalmar_55000.txt`, 209 fights): `lift:hjalmar` **1.49 fires, 4.5 HP a fight**
 (regular 1.57 / 4.6, elite 1.48 / 4.1, boss 1.2 / 4.6), overheal 42%; Canned Laughter worn in 6 fights (2.83 fires, 12.3
 HP each): inside T8 (≥ 0.6, 2-8, regular ≤ 10). 0 errors, 0 DD.warn, 0 stalls. Nothing changed.
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 BIG)
+The user (Dec 7): the healers are outliers; "bring other characters up rather than nerf winrate across the board". Every
+number below goes up; nothing of his goes down.
+### What changed
+- **Max HP 22 -> 26, growth +3 -> +4 a level** (`js/data/heroes/hjalmar.js` 935-936): 26 / 30 / 34 / 38 / 42 at levels
+  1-5 (v3.6: 22 / 25 / 28 / 31 / 34). The Bottomless Sack of Props' +6 gives 32 at level 1.
+- **Monkey Business heals 7 per trap a foe springs (was 5)**: `LAUGH_HEAL` 5 -> 7 (23). The passive ("... he laughs so
+  hard he heals 7 HP."), the loading tip ("... heals 7 HP. Canned Laughter adds 4 more.") and Canned Laughter ("he heals 4
+  HP more (11 in all)") read the constant. Still his one conditional heal (`spring()`, via 'lift:hjalmar'), once per trap
+  sprung, self only, never a revive.
+- HUD preview, AutoPlay, DD.AI.estimate: the heal lives in `spring()`, so the preview of any party action that springs one
+  of his traps (a push, a pull, Bait and Switch) shows +7 (+11 with the can), and AutoPlay's exact pass reads that dry run;
+  `trapValue` prices `chance × healWorth(him, laughHeal)` (the bigger laugh raises it). With the can at low HP the hint
+  now reaches trapValue's existing cap of 14 (the cap is unchanged). AI.estimate: max HP only, nothing new to estimate.
+### Why (lifts plan §1)
+The weakest hero in both versions (0.70x the median in v3.6 no-healer parties, 0.73x on the v3.7 pages, 36.0%
+no-healer on P+Q); healer dependence 0.22; 22 HP with 0.225-0.29 downs a fight; Dr. Iris ended 9 of his 16 no-healer
+losses, and her gaze ignores armor, so max HP and his heal are the levers. Expected: ~+3 effective HP a fight from HP
+(more by level 5) and ~+1.1 HP a fight from the laugh: ~+4 a fight.
+### Tests
+`tests/content/hero_hjalmar.js`: the old pins (22 / +3, the Sack's 28, LAUGH_HEAL 5, "9 in all", the passive and the
+tip, the firecracker suite's wound 20 -> 24 so the two heals of 11 fit, the worn low-HP trapValue hint now read against
+the cap of 14) and the suite "hero_hjalmar: v3.7 lift — 26 HP (+4 a level, 42 at level 5) and the laugh heals 7 (11 with
+Canned Laughter)": max HP at levels 1-5 against v3.6, the Sack at level 5, the texts, a bear trap sprung on the grunt's
+own turn heals exactly 7 through one lift:hjalmar call, Bait and Switch's preview shows +7, trapValue adds
+chance × healWorth(7) (more than the old 5).
+### Deviations
+- None.
+### Requests
+- Lift integrator / lead: `docs/notes/v2-digest.md` §2 still quotes Monkey Business 5 and Canned Laughter "(9 in all)"
+  (and his v3.6 HP): regenerate the kit lines once (`tools/test.sh "suite=docs: v2-digest&kits=1&verbose=1"`, plan §5).

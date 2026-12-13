@@ -192,9 +192,9 @@
     t.eq(h.color, '#c8512a', 'ember');
     t.eq(h.unlock, null, 'available from the start');
     t.eq(h.pronoun, 'he', 'he');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 24, ap: 3, mov: 4, armor: 0, init: 0 }), '24 HP / 3 AP / move 4 / armor 0 / init 0');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 26, ap: 3, mov: 4, armor: 0, init: 0 }), '26 HP (v3.7 lift: 24) / 3 AP / move 4 / armor 0 / init 0');
     t.eq(h.growth.hp, 4, '+4 HP a level');
-    t.ok(h.stats.hp + 3 * h.growth.hp === 36 && 36 >= 29, 'level 4: 36 HP (the act-3 floor is 29)');
+    t.ok(h.stats.hp + 3 * h.growth.hp === 38 && 38 >= 29, 'level 4: 38 HP (the act-3 floor is 29)');
     t.ok(h.stats.init >= -2 && h.stats.init <= 4, 'init in the band');
     t.eq(JSON.stringify(h.flags), '{}', 'no hero flags (hop, immovable, flying, consumableSlots): the narrator tips stay true');
     t.ok(!h.consumableSlots && !(h.passive && h.passive.consumableSlots), 'no consumableSlots');
@@ -824,7 +824,8 @@
     if (!ready(t)) return;
     dying();
     const u = R(), k = hero('test_knight'), g1 = foe(0), g2 = foe(1), g3 = foe(2), g4 = foe(3);
-    t.ok(Rz().PASSIVE.desc.indexOf('When a foe his fire set Burning dies while still Burning, the fire jumps: foes next to it gain Burn 2. Marshmallow Break: that also heals Rai\'el 3 HP, once a round.') === 0, 'passive desc, exact');
+    t.ok(Rz().PASSIVE.desc.indexOf('When a foe his fire set Burning dies while still Burning, the fire jumps: foes next to it gain Burn 2. Marshmallow Break: that, ' +
+      'or a Scorch of his orb that hits a foe, heals Rai\'el 3 HP, once a round.') === 0, 'passive desc, exact (v3.7 lift: the orb\'s Scorch toasts one too)');
     Rz().kindle(g1, 3, u);
     t.eq(A().getStatus(g1, 'burn').source, u.id, 'the Burn is his');
     const lg = logged(/The fire jumps/, function () { A().damage(u, g1, 99, { element: 'fire' }); });
@@ -967,7 +968,7 @@
     if (!ready(t)) return;
     fight({ heroes: [{ x: 3, y: 4, items: ['rae_pilot_light', 'rae_robe', 'rae_marshmallow'] }], enemies: [{ id: 'test_grunt', x: 6, y: 4, hpMult: 10 }] });
     const u = R();
-    t.eq(u.maxHp, 28, 'Robe: +4 max HP');
+    t.eq(u.maxHp, 30, 'Robe: +4 max HP (26 + 4)');
     t.eq(u.armor, 1, 'Robe: +1 armor');
     t.near(u.dmgBonus, 0.1, 1e-9, 'Pilot Light: +10% damage');
     t.eq(DD.getItem('rae_pilot_light').desc, '+10% damage. Once a fight, when your Flaming Orb is destroyed (not when it burns out), Flaming Orb is ready to conjure again at once.', 'Pilot Light desc');
@@ -1585,5 +1586,63 @@
     t.log('fights ' + res.fought + ' · orbs/fight ' + (res.conjures / Math.max(1, res.fought)).toFixed(2) + ' · Scorch/fight ' + (res.scorch / Math.max(1, res.fought)).toFixed(2) + ' · jumps/fight ' + (res.jumps / Math.max(1, res.fought)).toFixed(2) +
       ' · marshmallow ' + res.marsh + ' (' + res.marshHp + ' HP) · allyHarm ' + res.harm + ' · oilBurn ' + res.oil);
     t.eq(res.harm, 0, 'allyHarm 0');
+  });
+
+  // ---- v3.7 lift (THE HEALERS, docs/notes/hero-rael.md "v3.7 lift"): he toasts one on the orb; 26 max HP ------------------
+  T.suite('hero_rael: v3.7 lift — a Scorch of his orb that hits a foe is Marshmallow Break too (lift:rael, self only, once a round, 3 / 5); the preview shows it; 26 max HP', function (t) {
+    if (!ready(t)) return;
+    const p0 = DD.problems.length;
+    t.ok(DD.getHero(HERO).stats.hp === 26 && DD.getHero(HERO).growth.hp === 4, 'stats: 26 HP (was 24), +4 a level');
+    t.ok(Rz().PASSIVE.desc.indexOf('Marshmallow Break: that, or a Scorch of his orb that hits a foe, heals Rai\'el 3 HP, once a round.') >= 0, 'the passive names the orb');
+    /** An orb (level lv) next to a grunt, on his next turn, ready to Scorch. */
+    function ready2(lv, items, foeAt) {
+      fight({ heroes: [{ x: 2, y: 4, items: items || [] }], enemies: [{ id: 'test_grunt', x: foeAt ? foeAt[0] : 6, y: foeAt ? foeAt[1] : 4, hpMult: 4 },
+        { id: 'test_grunt', x: 10, y: 8, hpMult: 4 }] });
+      conjure(t, lv, 4, 4);
+      DD.Combat.endTurn();
+      const o = orb();
+      DD.Combat.move(o, 5, 4);
+      return o;
+    }
+    // a Scorch that hits a foe: one lift:rael heal of 3 on him (I-III alike), the preview shows it
+    [1, 2, 3].forEach(function (lv) {
+      const o = ready2(lv);
+      R().hp = 10;
+      const pv = DD.Combat.preview(o, o.skills[0], o.x, o.y);
+      t.eq(pv && pv.perUnit[R().id] && pv.perUnit[R().id].heal, 3, 'Orb ' + lv + ': the Scorch preview shows +3 on Rai\'el');
+      t.eq(R().hp, 10, 'Orb ' + lv + ': a preview heals nobody');
+      const calls = heals(function () { DD.Combat.useSkill(o, o.skills[0], o.x, o.y); });
+      const l = lifts(calls);
+      t.ok(l.length === 1 && l[0].src === R() && l[0].target === R() && l[0].n === 3 && R().hp === 13, 'Orb ' + lv + ': the Scorch heals him 3, self only, via lift:rael (' + R().hp + ')');
+      t.eq(calls.filter(function (c) { return !c.sim && c.target !== R(); }).length, 0, 'Orb ' + lv + ': nobody else is healed');
+    });
+    // once a round: a Kindled death the same round heals nothing more; the next round's Scorch heals again
+    let o = ready2(3);
+    R().hp = 10;
+    DD.Combat.useSkill(o, o.skills[0], o.x, o.y);
+    t.eq(R().hp, 13, 'the Scorch: +3');
+    let calls = heals(function () { Rz().kindle(foe(0), 2, R()); A().damage(R(), foe(0), 999, { element: 'fire' }); });
+    t.eq(lifts(calls).length, 0, 'a Kindled death the same round: no second marshmallow');
+    // a Scorch that hits nobody: no heal, nothing spent
+    o = ready2(1, [], [9, 1]);
+    R().hp = 10;
+    calls = heals(function () { DD.Combat.useSkill(o, o.skills[0], o.x, o.y); });
+    t.ok(lifts(calls).length === 0 && R().hp === 10 && Rz().peek(R()).healRound === -1, 'a Scorch with no foe next to the orb: no heal, the round unspent');
+    // at full HP: a call that heals 0 and spends nothing (the old rule: a heal of 0 spends nothing)
+    o = ready2(1);
+    calls = heals(function () { DD.Combat.useSkill(o, o.skills[0], o.x, o.y); });
+    t.ok(lifts(calls).length === 1 && lifts(calls)[0].healed === 0 && Rz().peek(R()).healRound === -1, 'full HP: one call, 0 healed, nothing spent');
+    // Marshmallow on a Stick: 5
+    o = ready2(1, ['rae_marshmallow']);
+    R().hp = 10;
+    DD.Combat.useSkill(o, o.skills[0], o.x, o.y);
+    t.eq(R().hp, 15, 'with Marshmallow on a Stick: +5');
+    // never a revive: Rai'el down, the orb's Scorch heals nothing
+    o = ready2(1);
+    kill(R());
+    calls = heals(function () { if (DD.Combat.canUse(o, o.skills[0]) === true) DD.Combat.useSkill(o, o.skills[0], o.x, o.y); });
+    t.ok(lifts(calls).length === 0 && !(R().hp > 0), 'Rai\'el down: no marshmallow (never a revive)');
+    const errs = DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); });
+    t.eq(errs.length, 0, 'no swallowed errors' + (errs.length ? ' — ' + errs[0].slice(0, 160) : ''));
   });
 })();

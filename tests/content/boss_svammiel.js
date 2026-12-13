@@ -104,21 +104,22 @@
     t.ok(DD.getStatus('svam_wings').flying === true && DD.getStatus('svam_wings').decay === 'never', 'Wings (Graph Paper): flying, never decays');
     t.eq(DD.getStatus('svam_caught').takenMult, 1.25, 'Caught Red-Handed: takenMult 1.25');
     t.ok(def.sprite.scale >= 1.8 && def.sprite.scale <= 2.4 && def.sprite.base === 'custom', 'custom painter, boss scale');
-    t.eq(def.skills.join(), 'svam_pitchfork,svam_nat20,svam_buffet', 'skill slots = his immediate attacks (wind-ups are scripted)');
+    t.eq(def.skills.join(), 'svam_pitchfork,svam_nat20,svam_honest,svam_buffet', 'skill slots = his immediate attacks (wind-ups are scripted; v3.7: Natural Twenty needs a token, so the honest d20 is in too)');
     ['svam_collapse', 'svam_rain'].forEach(function (id) {
       const s = DD.getSkill(id);
       t.ok(s.windupOnly === true && /^Wind-up/.test(DD.skillDesc(s, 1, null)), id + ': a wind-up-only skill whose desc says so');
     });
     t.eq(DD.skillDesc(DD.getSkill('svam_pitchfork'), 1, null), 'Deal ' + B().N.pitchfork + ' damage to an adjacent foe.', 'Pitchfork desc exact');
-    t.eq(DD.skillDesc(DD.getSkill('svam_nat20'), 1, null), 'He rolls a d20 where nobody can see it. It\'s a 20. Deal ' + B().N.nat20 + ' damage to a foe within 6 he can see.', 'Natural Twenty desc exact');
+    t.eq(DD.skillDesc(DD.getSkill('svam_nat20'), 1, null), 'Snap cheat (costs a Fudge token; one snap a round): he rolls a d20 where nobody can see it. It\'s a 20. Deal ' + B().N.nat20 + ' damage to a foe within 6 he can see.', 'Natural Twenty desc exact');
     t.eq(DD.skillDesc(DD.getSkill('svam_buffet'), 1, null), 'Deal ' + B().N.buffet + ' damage to each adjacent foe and knock it back 2 tiles.', 'Wing Buffet desc exact');
-    t.eq(DD.skillDesc(DD.getSkill('svam_rain'), 1, null), 'Wind-up: on his first turn after every hero has had one, hellfire rains on a cross around up to 3 heroes: ' + B().N.rain + ' fire damage.', 'Hellfire Rain desc exact');
-    t.eq(DD.skillDesc(DD.getSkill('svam_honest'), 1, null), 'He has to roll where everyone can see it now. 1: nothing. 2-10: ' + B().N.honestLow + ' damage. 11-20: ' + B().N.honest + ' damage, to a foe within 6 he can see.', 'Honest d20 desc exact');
-    t.eq(DD.skillDesc(DD.getSkill('svam_collapse'), 1, null), 'Wind-up: on his first turn after every hero has had one, the marked panel drops into the void: each grounded unit on it falls once (heroes: 25% of max HP, then climb out). It comes back at the end of the next round.', 'Floor Collapse desc exact');
+    t.eq(DD.skillDesc(DD.getSkill('svam_rain'), 1, null), 'Wind-up: on his first turn after every hero has had one, hellfire rains on a cross around up to ' + B().N.rainCenters + ' heroes: ' + B().N.rain + ' fire damage.', 'Hellfire Rain desc exact');
+    t.eq(DD.skillDesc(DD.getSkill('svam_honest'), 1, null), 'Wind-up, out loud: he names a foe within ' + B().N.honestRange + ' he can see, and on his first turn after every hero has had one he rolls a d20 at them ' +
+      'where everyone can see it (the mark follows them, cover or no cover; out of range by then, the roll goes nowhere). The damage is half the roll, rounded down (a 1 deals nothing, a 20 deals ' + B().N.honest + ').', 'Honest d20 desc exact');
+    t.eq(DD.skillDesc(DD.getSkill('svam_collapse'), 1, null), 'Wind-up: on his first turn after every hero has had one, the marked panel drops into the void: each grounded unit on it falls once (heroes: ' + Math.round(B().N.fallShare * 100) + '% of max HP, then climb out). It comes back at the end of the next round.', 'Floor Collapse desc exact');
     t.eq(DD.skillDesc(DD.getSkill('svam_jab'), 1, null), 'Deal 7 damage to an adjacent foe.', 'Clipboard Jab desc exact');
     t.ok(DD.getSkill('svam_honest').tags.indexOf('random') >= 0, 'the Honest d20 is tagged random (previews show "?")');
     // P3: every printed damage comes from a damage key of L (DD.AI.fightLevel scales them)
-    t.ok(/Dmg|dmg/.test(Object.keys(DD.getSkill('svam_honest').levels[0]).join()), 'the Honest d20\'s low roll is a damage key (lowDmg)');
+    t.ok(/Dmg|dmg/.test(Object.keys(DD.getSkill('svam_honest').levels[0]).join()), 'the Honest d20\'s top roll is a damage key (dmg: what a 20 deals)');
     // barks
     ['spawn', 'attack', 'hurt', 'lowhp', 'kill', 'stunned', 'death', 'phase2', 'phase3', 'ruling', 'dice', 'caught', 'named'].forEach(function (k) {
       t.ok(Array.isArray(def.barks[k]) && def.barks[k].length >= 1, 'barks.' + k);
@@ -235,11 +236,11 @@
       t.eq(wu.tiles.length, 9, 'the wind-up marks the whole panel');
       const onIt = heroes().filter(function (h) { return onList(wu.tiles, h); });
       t.ok(onIt.length > 0, 'it targets a panel with heroes on it (' + onIt.length + ')');
-      // threatAt shows the fall on those tiles (honest: 25% of max HP)
+      // threatAt shows the fall on those tiles (honest: N.fallShare of max HP, the long way down)
       const h = onIt[0];
       const th = B().threatAt(s, h, h);
-      t.ok(th && th.dmg === Math.ceil(h.maxHp * 0.25), 'threatAt: the fall on the marked panel (' + JSON.stringify(th) + ')');
-      // when it lands (its timing: the FIGHTS-01 suite): heroes on it fall (25% max HP) once and climb out; the panel
+      t.ok(th && th.dmg === Math.ceil(h.maxHp * B().N.fallShare), 'threatAt: the fall on the marked panel (' + Math.round(B().N.fallShare * 100) + '% of max HP) (' + JSON.stringify(th) + ')');
+      // when it lands (its timing: the FIGHTS-01 suite): heroes on it fall (N.fallShare of max HP) once and climb out; the panel
       // comes back at the end of the next round
       const before = {};
       onIt.forEach(function (x) { before[x.id] = x.hp; });
@@ -247,7 +248,7 @@
       act(function () { DD.AI.resolveWindups(s); });
       t.ok(!B().present(id), 'the panel dropped');
       onIt.forEach(function (x) {
-        t.eq(before[x.id] - x.hp, Math.ceil(x.maxHp * 0.25), x.name + ' fell: 25% of max HP');
+        t.eq(before[x.id] - x.hp, Math.ceil(x.maxHp * B().N.fallShare), x.name + ' fell: ' + Math.round(B().N.fallShare * 100) + '% of max HP');
         t.ok(!DD.Grid.isDrop(x.x, x.y), x.name + ' climbed out onto a panel');
       });
       t.ok(B().panel(id).tiles.every(function (q) { return DD.Grid.isDrop(q.x, q.y); }), 'every tile of it is the void');
@@ -378,13 +379,13 @@
       t.eq(rule('svam_cheat').desc, 'At the end of this round every grounded unit slides 2 tiles toward your stuff.', 'R5 desc filled exactly');
       put(ro, 10, 11);
       const thr = B().threatAt(s, ro, ro);
-      t.ok(thr && thr.dmg === Math.ceil(ro.maxHp * 0.25), 'R5 threatAt: a slide into the void costs 25% of max HP');
+      t.ok(thr && thr.dmg === Math.ceil(ro.maxHp * B().N.fallShare), 'R5 threatAt: a slide into the void costs a fall (' + Math.round(B().N.fallShare * 100) + '% of max HP)');
       const hpR = ro.hp;
       quietRound();
       t.ok(mg.x === 7 && mg.y === 11, 'R5: a grounded hero slides 2 tiles toward the deploy side (' + mg.x + ',' + mg.y + ')');
       t.ok(kn.x === 4 && kn.y === 11, 'R5: the immovable hero stays');
       t.ok(cl.x === 12 && cl.y === 7, 'R5: the flyer stays');
-      t.ok(hpR - ro.hp === Math.ceil(ro.maxHp * 0.25) && !DD.Grid.isDrop(ro.x, ro.y), 'R5: off the edge = a fall (25% max HP), then climbs out');
+      t.ok(hpR - ro.hp === Math.ceil(ro.maxHp * B().N.fallShare) && !DD.Grid.isDrop(ro.x, ro.y), 'R5: off the edge = a fall (' + Math.round(B().N.fallShare * 100) + '% max HP), then climbs out');
     } finally { kn.flags.immovable = false; }
     // R7 Panel Swap: units, objects and floor trade places; flyers stay where they hover
     s = fresh('r7' + t.seed);
@@ -533,6 +534,187 @@
     quietRound();
     act(function () { st = DD.Act.addStatus(s, 'stun', { turns: 1 }, kn); });
     t.ok(!!st, 'no tokens: no Reroll!');
+  });
+
+  // ---- v3.7: Natural Twenty is a snap cheat; the honest d20 is his everyday roll, announced, out loud; the long way down --
+  T.suite('boss_svammiel: v3.7 — Natural Twenty needs a Fudge token, the honest d20 is announced a turn ahead and deals half the roll out loud, a fall costs the knob', function (t) {
+    const n0 = DD.problems.length;
+    const s = cleanFight('v37' + t.seed);
+    const mg = hero('test_mage'), kn = hero('test_knight');
+    const f = F();
+    const nat = DD.getSkill('svam_nat20');
+    put(mg, 8, 6); mg.hp = mg.maxHp; mg.block = 0;
+    t.eq(nat.canUse(), true, 'a token and no snap yet this round: Natural Twenty is usable');
+    const hp0 = mg.hp;
+    act(function () { DD.AI.useNow(s, 'svam_nat20', mg); });
+    t.eq(hp0 - mg.hp, DD.AI.fightLevel(nat, 1, s).dmg, 'it hits for its printed number');
+    t.eq(f.fudge + '/' + f.snapRound + '/' + f.stats.nat20, '2/' + S().round + '/1', 'it spent a Fudge token and the round\'s snap');
+    t.ok(logHas(/Svammiel cheats: Natural Twenty \(Allegedly\)\. His d20, rolled where nobody can see it, is a 20\./), 'logged as a snap cheat');
+    t.ok(typeof nat.canUse() === 'string', 'one snap a round: not again this round (' + nat.canUse() + ')');
+    let dealt = 0;
+    act(function () { dealt = DD.Act.damage(kn, s, 30, { cause: 'skill' }); });
+    t.ok(dealt > 20, 'the round\'s snap went on the Twenty: That\'s a 1 Now lets a big hit through (' + dealt + ')');
+    // review: his AI cheats a Twenty only while he holds 2+ tokens (the last one stays for Reroll! / That's a 1 Now)
+    const noCheat = function () {
+      if (f.next) { DD.Act.removeRule('svam_next'); f.next = null; }
+      if (f.cur) { DD.Act.removeRule('svam_cheat'); f.cur = null; }
+      (s.skillSlots || []).forEach(function (sl) { sl.cd = 0; });
+      s.intents = [];
+    };
+    const honestCalls = function () { return s.intents.filter(function (i) { return i.skillId === 'svam_honest'; }).length; };
+    quietRound();
+    noCheat();
+    heroes().forEach(function (h) {
+      if (h === mg || DD.Grid.dist(h, s) > 1) return;
+      const q = freeFloor(function (p) { return DD.Grid.dist(p, s) >= 7; });
+      if (q) put(h, q.x, q.y);
+    });
+    const at2 = freeFloor(function (p) { return DD.Grid.dist(p, s) === 3 && DD.Grid.los(s, p); });
+    if (t.ok(!!at2 && put(mg, at2.x, at2.y) && f.fudge === 2, 'two tokens, the mage 3 tiles away in sight')) {
+      const tw0 = f.stats.nat20;
+      act(function () { DD.AI.act(s); });
+      t.ok(f.stats.nat20 === tw0 + 1 && f.fudge === 1 && honestCalls() === 0, 'two tokens: his action is a Natural Twenty (Twenty ' +
+        (f.stats.nat20 - tw0) + ', tokens ' + f.fudge + ', honest calls ' + honestCalls() + ')');
+      quietRound();
+      noCheat();
+      act(function () { DD.AI.act(s); });
+      t.ok(f.stats.nat20 === tw0 + 1 && f.fudge === 1 && honestCalls() === 1, 'his last token: he keeps it and announces the honest d20 instead (honest calls ' + honestCalls() + ')');
+    }
+    quietRound();
+    f.fudge = 0;
+    DD.Act.removeStatus(s, 'svam_fudge', { silent: true });
+    t.ok(typeof nat.canUse() === 'string', 'no tokens: no Natural Twenty');
+    const hon = DD.getSkill('svam_honest');
+    t.ok(hon.windupOnly === true && typeof hon.canUse() === 'string', 'the honest d20 is a scripted wind-up: threat shading and AutoPlay\'s reach skip it');
+    t.eq(DD.AI.reachOf(s).best, DD.AI.fightLevel(DD.getSkill('svam_pitchfork'), 1, s).dmg, 'his at-once reach without a token: the Pitchfork');
+    // his action: the honest d20, announced on a foe in range and sight (the mark follows them), beside his Floor Collapse
+    heroes().forEach(function (h) {
+      if (DD.Grid.dist(h, s) > 1) return;
+      const q = freeFloor(function (p) { return DD.Grid.dist(p, s) >= 4; });
+      if (q) put(h, q.x, q.y);
+    });
+    const at3 = freeFloor(function (p) { return DD.Grid.dist(p, s) === 3 && DD.Grid.los(s, p); });
+    if (at3) put(mg, at3.x, at3.y);
+    s.intents = [];
+    act(function () { DD.AI.act(s); });
+    const call = s.intents.filter(function (i) { return i.skillId === 'svam_honest'; })[0];
+    const named = call ? DD.Combat.byId(call.unitId) : null;
+    t.ok(!!named && call.anchor === 'unit' && DD.Grid.dist(s, named) <= B().N.honestRange && DD.Grid.los(s, named),
+      'his action announces the honest d20 on ' + (named ? named.name : 'nobody') + ' (tracked, in range, in sight)');
+    t.ok(logHas(/winds up The Honest d20 \(out loud\)/), 'the log announces it');
+    t.ok(s.intents.some(function (i) { return i.skillId === 'svam_collapse'; }), 'his Floor Collapse still winds up beside it');
+    // a second action (I Go Twice, Bonus Action) names a second hero; never more than N.honestCalls at once
+    const other = heroes().filter(function (h) { return h !== named && DD.Grid.dist(h, s) > 1; })[0];
+    const at4 = freeFloor(function (p) { return DD.Grid.dist(p, s) === 4 && DD.Grid.los(s, p); });
+    if (named && other && at4) {
+      put(other, at4.x, at4.y);
+      act(function () { DD.AI.act(s); });
+      const calls = s.intents.filter(function (i) { return i.skillId === 'svam_honest'; });
+      t.ok(calls.length === B().N.honestCalls && calls[0].unitId !== calls[1].unitId, 'a second action names a second hero (' + calls.length + ' named)');
+      act(function () { DD.AI.act(s); });
+      t.eq(s.intents.filter(function (i) { return i.skillId === 'svam_honest'; }).length, B().N.honestCalls, 'and no more than ' + B().N.honestCalls + ' at once');
+    }
+    const rolled = function () { return S().log.filter(function (l) { return /rolls the honest d20 out loud/.test(l.text); }).length; };
+    if (named) {
+      // it lands at the start of one of his next turns (windTurns: after every hero has had one), rolled out loud
+      s.intents = [call];
+      const r0 = rolled(), wait = call.turnsLeft;
+      for (let k = 0; k < 4 && s.intents.indexOf(call) >= 0; k++) {
+        S().heroTurns = (S().heroTurns || 0) + 1;
+        act(function () { DD.AI.resolveWindups(s); });
+      }
+      t.ok(s.intents.indexOf(call) < 0 && rolled() === r0 + 1, 'it lands after ' + wait + ' of his turns: rolled out loud');
+      // out of range by then: the roll goes nowhere (him at one end of his floor, the named hero at the other)
+      const floor = DD.Grid.allTiles().filter(function (q) { return q.t === 'svam_linoleum' && !q.obj && !DD.Grid.unitAt(q.x, q.y); });
+      const lo = floor.slice().sort(function (a, b) { return (a.x + a.y) - (b.x + b.y); })[0];
+      const hi = floor.slice().sort(function (a, b) { return (b.x + b.y) - (a.x + a.y); })[0];
+      const c2 = act(function () { return DD.AI.windUp(s, 'svam_honest', named, { anchor: 'unit', label: 'The Honest d20 (out loud)' }); });
+      if (t.ok(!!c2 && !!lo && !!hi && DD.Grid.dist(lo, hi) > B().N.honestRange, 'a second call, and two floor tiles more than ' + B().N.honestRange + ' apart')) {
+        const home = { x: s.x, y: s.y };
+        put(named, hi.x, hi.y); put(s, lo.x, lo.y);
+        S().heroTurns = (S().heroTurns || 0) + 1;
+        const r1 = rolled();
+        act(function () { DD.AI.resolveWindups(s); });
+        t.ok(s.intents.indexOf(c2) < 0 && rolled() === r1 && logHas(/Svammiel: Lost track of them!/), 'out of range when it lands: it goes nowhere');
+        put(s, home.x, home.y);
+      }
+      // a stun interrupts it
+      put(mg, at3 ? at3.x : mg.x, at3 ? at3.y : mg.y);
+      const c3 = act(function () { return DD.AI.windUp(s, 'svam_honest', mg, { anchor: 'unit', label: 'The Honest d20 (out loud)' }); });
+      act(function () { DD.Act.addStatus(s, 'stun', { turns: 1 }, kn); });
+      S().heroTurns = (S().heroTurns || 0) + 1;
+      const r2 = rolled();
+      act(function () { DD.AI.resolveWindups(s); });
+      t.ok(!!c3 && has(s, 'stun') && s.intents.indexOf(c3) < 0 && rolled() === r2, 'a stun interrupts it (no roll)');
+      act(function () { DD.Act.removeStatus(s, 'stun', { silent: true }); });
+    }
+    // the honest d20: half the roll, rounded down, out loud (the log, and a line in his voice by how it went)
+    const rng = S().rng, had = Object.prototype.hasOwnProperty.call(rng, 'int'), orig = rng.int;
+    const said = [], bark0 = DD.Act.bark, d0 = S().difficulty.dmg;
+    DD.Act.bark = function (u, text) { if (u === s) said.push(text); return ''; };
+    S().difficulty.dmg = 1;   // his raw numbers (the boss row multiplies every hit of his alike)
+    mg.armor = 0;
+    const lastLog = function () { const l = S().log.filter(function (x) { return /rolls the honest d20 out loud/.test(x.text); }); return l.length ? l[l.length - 1].text : ''; };
+    try {
+      [1, 2, 7, 10, 13, 19, 20].forEach(function (roll) {
+        rng.int = function () { return roll; };
+        put(mg, 8, 6); mg.hp = mg.maxHp; mg.block = 0;
+        const h0 = mg.hp, n = said.length;
+        act(function () { DD.AI.useNow(s, 'svam_honest', mg); });
+        const half = Math.floor(roll / 2);
+        t.eq(h0 - mg.hp, half, 'roll ' + roll + ': ' + half + ' damage (half, rounded down)');
+        t.ok(lastLog().indexOf('rolls the honest d20 out loud: ' + roll + (half ? ', for ' + half + ' damage.' : ', for nothing.')) >= 0, 'roll ' + roll + ': out loud in the log ("' + lastLog() + '")');
+        const band = roll === 1 ? '1' : roll === 20 ? '20' : roll >= 10 ? 'high' : 'low';
+        const pool = DD.defs.narration['svam_honest_' + band] || [];
+        t.ok(said.length === n + 1 && pool.indexOf(said[n]) >= 0, 'roll ' + roll + ': a line in his voice from svam_honest_' + band + ' ("' + said[n] + '")');
+      });
+      // review: under a damage row the HUD's top is the row's (AI.fightLevel), and the damage is the roll's share of it:
+      // the desc, the wind-up badge, the log and the hit agree (v3.6's ×1.95 made "half the roll" read "a 20 deals 20")
+      [[1.2, 12, 'the roll × 12 ÷ 20, rounded down (a 1 deals nothing, a 20 deals 12)'], [1.95, 20, 'the roll (a 1 deals 1, a 20 deals 20)']].forEach(function (c) {
+        S().difficulty.dmg = c[0];
+        const shown = DD.AI.skillDesc(DD.getSkill('svam_honest'), 1, s);
+        t.ok(shown.indexOf('The damage is ' + c[2] + '.') >= 0, '×' + c[0] + ': the HUD desc says it exactly: ' + shown.replace(/^.*The damage/, 'The damage'));
+        const wu = act(function () { return DD.AI.windUp(s, 'svam_honest', mg, { anchor: 'unit', label: 'The Honest d20 (out loud)' }); });
+        t.eq(wu ? DD.AI.describe(s, wu).dmg : null, c[1], '×' + c[0] + ': the wind-up badge shows what a 20 deals (' + c[1] + ')');
+        s.intents = [];
+        const got = [];
+        [1, 2, 7, 10, 13, 19, 20].forEach(function (roll) {
+          rng.int = function () { return roll; };
+          mg.hp = mg.maxHp; mg.block = 0;
+          const h0 = mg.hp;
+          act(function () { DD.AI.useNow(s, 'svam_honest', mg); });
+          const want = Math.floor(roll * c[1] / 20);
+          if (h0 - mg.hp !== want || lastLog().indexOf(': ' + roll + (want ? ', for ' + want + ' damage.' : ', for nothing.')) < 0) got.push(roll + ' → ' + (h0 - mg.hp) + ' (' + lastLog() + ')');
+        });
+        t.eq(got.join('; '), '', '×' + c[0] + ': every roll deals and logs the roll × ' + c[1] + ' ÷ 20, rounded down');
+      });
+      // a Vulnerable hero takes it as any hit of that number (the 1.25 tie rounds up: 6 → 8)
+      S().difficulty.dmg = 1.2;
+      DD.Act.addStatus(mg, 'vulnerable', { turns: 2, silent: true }, s);
+      rng.int = function () { return 10; };
+      mg.hp = mg.maxHp; mg.block = 0;
+      const hv = mg.hp;
+      act(function () { DD.AI.useNow(s, 'svam_honest', mg); });
+      t.eq(hv - mg.hp, Math.round(6 * 1.25), '×1.2, a 10 on a Vulnerable hero: 6 × 1.25 = ' + Math.round(6 * 1.25));
+      DD.Act.removeStatus(mg, 'vulnerable', { silent: true });
+    } finally {
+      DD.Act.bark = bark0;
+      if (had) rng.int = orig; else delete rng.int;
+      S().difficulty.dmg = d0;
+    }
+    t.ok(logHas(/swallow him/), 'the honest 1 keeps its line');
+    t.ok(DD.getSkill('svam_honest').tags.indexOf('random') >= 0 && DD.getSkill('svam_honest').levels[0].dmg === 10, 'tagged random; its number is the top roll (10)');
+    // a hero's fall on his floor: the knob, and a whole-fight chip says so
+    const ch = rule('svam_long_way_down');
+    t.ok(!!ch && new RegExp(Math.round(B().N.fallShare * 100) + '% of max HP').test(ch.desc), 'the chip: ' + (ch && ch.desc));
+    t.ok(new RegExp('loses ' + Math.round(B().N.fallShare * 100) + '% of max HP').test(DD.defs.terrain.svam_void.desc), 'the void says so too');
+    const edge = DD.Grid.allTiles().filter(function (q) { return DD.Grid.isFree(q.x, q.y) && !DD.Grid.isDrop(q.x, q.y) && DD.Grid.isDrop(q.x, q.y + 1) && q.y < S().grid.h - 1; })[0];
+    if (t.ok(!!edge && put(kn, edge.x, edge.y), 'the knight on an edge over the void')) {
+      kn.hp = kn.maxHp; kn.block = 0;
+      act(function () { DD.Act.push(s, kn, { x: 0, y: 1 }, 1); });
+      t.eq(kn.maxHp - kn.hp, Math.ceil(kn.maxHp * B().N.fallShare), 'pushed into the void: ' + Math.round(B().N.fallShare * 100) + '% of max HP (' + (kn.maxHp - kn.hp) + ' of ' + kn.maxHp + ')');
+    }
+    t.eq(DD.problems.slice(n0).filter(function (q) { return /^Error in /.test(q); }).length, 0, 'no swallowed errors');
   });
 
   // ---- Rulings ------------------------------------------------------------------------------------------------------------
@@ -1273,17 +1455,17 @@
         kn.hp = kn.maxHp; kn.block = 0;
         const f0 = F().stats.falls;
         act(function () { B().dropPanel(id, { temporary: true }); });
-        const lost = kn.maxHp - kn.hp, fall = Math.ceil(kn.maxHp * 0.25);
+        const lost = kn.maxHp - kn.hp, fall = Math.ceil(kn.maxHp * B().N.fallShare);
         if (lost !== fall || F().stats.falls - f0 !== 1 || DD.Grid.isDrop(kn.x, kn.y) || B().panelIdAt(kn.x, kn.y) === id) bad.push(id + '#' + i + ' lost ' + lost);
       }
     });
-    t.eq(bad.join(', '), '', 'Floor Collapse: a hero alone on any tile falls once (25% of max HP), climbs out off the panel, one fall counted');
+    t.eq(bad.join(', '), '', 'Floor Collapse: a hero alone on any tile falls once (' + Math.round(B().N.fallShare * 100) + '% of max HP), climbs out off the panel, one fall counted');
     // three heroes on one panel: each falls once
     cleanFight('f02:three');
     const p = B().panel('A3').tiles, three = heroes().slice(0, 3);
     three.forEach(function (h, k) { put(h, p[k * 3 + 1].x, p[k * 3 + 1].y); h.hp = h.maxHp; h.block = 0; });
     act(function () { B().dropPanel('A3', { temporary: true }); });
-    three.forEach(function (h) { t.eq(h.maxHp - h.hp, Math.ceil(h.maxHp * 0.25), h.name + ' fell once'); });
+    three.forEach(function (h) { t.eq(h.maxHp - h.hp, Math.ceil(h.maxHp * B().N.fallShare), h.name + ' fell once'); });
     // No More Floor: two neighbouring outer panels at once; a hero on their shared edge never lands on the other one
     const s = cleanFight('f02:nmf');
     act(function () { DD.Act.damage(null, s, s.hp - B().threshold(s, 2), { cause: 'other', ignoreArmor: true }); });
@@ -1298,7 +1480,7 @@
       F().drop = { ids: ['A3', 'A4'], round: S().round };
       quietRound();
       t.ok(!B().present('A3') && !B().present('A4'), 'both dropped for good');
-      t.eq(kn.maxHp - kn.hp, Math.ceil(kn.maxHp * 0.25), 'he fell once');
+      t.eq(kn.maxHp - kn.hp, Math.ceil(kn.maxHp * B().N.fallShare), 'he fell once');
       t.ok(['A3', 'A4'].indexOf(B().panelIdAt(kn.x, kn.y)) < 0 && !DD.Grid.isDrop(kn.x, kn.y), 'and climbed out on a panel that stays (' + B().panelIdAt(kn.x, kn.y) + ')');
     }
   });
@@ -1413,7 +1595,7 @@
   function withKnobs(spec, fn) {
     const N = B().N, def = DD.getEnemy(SV), undo = [];
     const SK = { pitchfork: ['svam_pitchfork', 'dmg'], nat20: ['svam_nat20', 'dmg'], buffet: ['svam_buffet', 'dmg'], rain: ['svam_rain', 'dmg'],
-      honest: ['svam_honest', 'dmg'], honestLow: ['svam_honest', 'lowDmg'], jab: ['svam_jab', 'dmg'] };
+      honest: ['svam_honest', 'dmg'], jab: ['svam_jab', 'dmg'] };
     String(spec || '').split(',').filter(Boolean).forEach(function (kv) {
       const p = kv.split(':'), k = p[0], v = isNaN(+p[1]) ? p[1] : +p[1];
       if (k === 'style') { const o = def.aiStyle; def.aiStyle = v; undo.push(function () { def.aiStyle = o; }); return; }

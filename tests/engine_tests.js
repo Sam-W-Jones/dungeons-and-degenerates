@@ -6248,3 +6248,226 @@
     }
   });
 })();
+
+// =====================================================================================================
+// v3.7 move or shoot (B1 `v37:enemies-12`, plan §2.0, ARCHITECTURE §5.6): a fromStand skill is refused once the unit
+// has walked this turn, whichever planner asks for it.
+// =====================================================================================================
+(function () {
+  'use strict';
+  const T = window.DD_TEST;
+  const DD = window.DD;
+  const H = T.helpers.H, E = T.helpers.E, hero = T.helpers.hero, foe = T.helpers.foe, quiet = T.helpers.quiet;
+  /** Register throwaway defs for one suite (removed again even if it throws). */
+  function withTemp(kind, defs, fn) {
+    const reg = { skills: DD.registerSkill, enemies: DD.registerEnemy };
+    defs.forEach(function (d) { reg[kind](d); });
+    try { return fn(); } finally { defs.forEach(function (d) { delete DD.defs[kind][d.id]; }); }
+  }
+
+  T.suite('engine: fromStand after a walk (v3.7)', function (t) {
+    const AI = DD.AI;
+    const hit = function (ctx) { if (ctx.targetUnit) DD.Act.damage(ctx.user, ctx.targetUnit, ctx.L.dmg); };
+    const SK = [
+      { id: 'test_tmp_stand_shot', name: 'Standing Shot', owner: 'enemy', anchor: 'unit', fromStand: true, levels: [{ dmg: 5 }],
+        target: { type: 'unit', range: [1, 4], filter: 'enemy' }, execute: hit },
+      { id: 'test_tmp_walk_shot', name: 'Walking Shot', owner: 'enemy', anchor: 'unit', levels: [{ dmg: 3 }],
+        target: { type: 'unit', range: [1, 4], filter: 'enemy' }, execute: hit },
+      // a fromStand skill that moves its user (a charge): it lands next to the target, then hits
+      { id: 'test_tmp_stand_dash', name: 'Standing Dash', owner: 'enemy', anchor: 'unit', fromStand: true, levels: [{ dmg: 4 }],
+        target: { type: 'unit', range: [2, 6], filter: 'enemy' },
+        execute: function (ctx) {
+          const t0 = ctx.targetUnit, u = ctx.user;
+          if (!t0) return;
+          const dx = Math.sign(u.x - t0.x);
+          DD.Act.teleport(u, t0.x + (dx || 1), t0.y);
+          DD.Act.damage(u, t0, ctx.L.dmg);
+        } },
+    ];
+    // what each test planner saw: one record per AI turn
+    let seen = null;
+    const plan = function (steps) {
+      return function (unit, api) {
+        seen = { walkedAtStart: AI.walkedThisTurn(unit) };
+        const h = api.foes(unit)[0];
+        steps(unit, api, h);
+        seen.canUse = api.canUse(unit, 'test_tmp_stand_shot');
+        seen.best = api.bestAttack(unit, { skills: ['test_tmp_stand_shot'], noMove: true });
+        seen.reach = api.reachableTargets(unit, { skills: ['test_tmp_stand_shot'], noMove: true }).length;
+        seen.walked = AI.walkedThisTurn(unit);
+        seen.acted = h ? api.act(unit, 'test_tmp_stand_shot', h, {}) : false;
+      };
+    };
+    const SPRT = { base: 'humanoid' };
+    const EN = [
+      { id: 'test_tmp_walker', name: 'Walker', act: 1, tier: 'normal', hp: 20, mov: 3, sprite: SPRT, skills: ['test_tmp_stand_shot', 'test_tmp_walk_shot'],
+        ai: plan(function (unit, api) { api.moveTo(unit, unit.x - 2, unit.y); }) },
+      { id: 'test_tmp_stander', name: 'Stander', act: 1, tier: 'normal', hp: 20, mov: 3, sprite: SPRT, skills: ['test_tmp_stand_shot', 'test_tmp_walk_shot'],
+        ai: plan(function () {}) },
+      { id: 'test_tmp_blinker', name: 'Blinker', act: 1, tier: 'normal', hp: 20, mov: 3, sprite: SPRT, skills: ['test_tmp_stand_shot'],
+        ai: plan(function (unit) { DD.Act.teleport(unit, unit.x - 2, unit.y); }) },
+      { id: 'test_tmp_pacer', name: 'Pacer', act: 1, tier: 'normal', hp: 20, mov: 3, sprite: SPRT, skills: ['test_tmp_stand_shot'],
+        ai: plan(function (unit, api) { const x = unit.x; api.moveTo(unit, x - 1, unit.y); api.moveTo(unit, x, unit.y); }) },
+      { id: 'test_tmp_dasher', name: 'Dasher', act: 1, tier: 'normal', hp: 20, mov: 3, sprite: SPRT, skills: ['test_tmp_stand_dash', 'test_tmp_stand_shot', 'test_tmp_walk_shot'],
+        ai: function (unit, api) {
+          const h = api.foes(unit)[0];
+          seen = { dash: api.act(unit, 'test_tmp_stand_dash', h, {}) };
+          seen.shot = api.act(unit, 'test_tmp_stand_shot', h, {});
+          seen.plain = api.act(unit, 'test_tmp_walk_shot', h, {});
+        } },
+      { id: 'test_tmp_winder', name: 'Winder', act: 1, tier: 'normal', hp: 20, mov: 3, sprite: SPRT, skills: ['test_tmp_stand_shot'],
+        ai: function (unit, api) {
+          api.moveTo(unit, unit.x - 2, unit.y);
+          seen = { it: api.windUp(unit, 'test_tmp_stand_shot', api.foes(unit)[0], { anchor: 'ground', label: 'Standing Shot' }) };
+        } },
+      { id: 'test_tmp_defaulter', name: 'Defaulter', act: 1, tier: 'normal', hp: 20, mov: 3, sprite: SPRT, skills: ['test_tmp_stand_shot'], ai: 'default' },
+    ];
+    withTemp('skills', SK, function () {
+      withTemp('enemies', EN, function () {
+        const arena = function (id, ex) { quiet({ w: 12, h: 9, heroes: [H(2, 4)], enemies: [E(ex === undefined ? 8 : ex, 4, id)], enemyAi: false }); return foe(); };
+        // 1. a custom planner walks 2 (6 → 4 tiles), then asks for its fromStand skill every way the api offers
+        let e = arena('test_tmp_walker');
+        let hp = hero().hp;
+        t.ok(!AI.walkedThisTurn(e), 'outside its turn body nobody has walked');
+        AI.act(e);
+        t.ok(seen.walkedAtStart === false && seen.walked === true, 'walkedThisTurn: false at its turn start, true after the walk');
+        t.ok(e.x === 6 && DD.Grid.dist(e, hero()) === 4, 'it walked into range (' + e.x + ',' + e.y + ', 4 tiles)');
+        t.ok(seen.canUse === false && seen.best === null && seen.reach === 0, 'after the walk: api.canUse no, bestAttack null, reachableTargets empty');
+        t.ok(seen.acted === false && hero().hp === hp, 'api.act (useNow) refuses it: no shot after a walk');
+        t.ok(!AI.walkedThisTurn(e), 'the record ends with the turn body');
+        // ... while a skill without the flag still fires after the walk
+        e = arena('test_tmp_walker');
+        hp = hero().hp;
+        const plainOnce = DD.getEnemy('test_tmp_walker').ai;
+        DD.getEnemy('test_tmp_walker').ai = function (unit, api) { api.moveTo(unit, unit.x - 2, unit.y); seen = { plain: api.act(unit, 'test_tmp_walk_shot', api.foes(unit)[0], {}) }; };
+        try { AI.act(e); } finally { DD.getEnemy('test_tmp_walker').ai = plainOnce; }
+        t.ok(seen.plain === true && hp - hero().hp === 3, 'a skill without fromStand still walks and shoots (3)');
+        // 2. control: from where it stands (4 tiles), everything says yes and the shot lands
+        e = arena('test_tmp_stander', 6);
+        hp = hero().hp;
+        AI.act(e);
+        t.ok(seen.canUse && seen.best && seen.best.skillId === 'test_tmp_stand_shot' && seen.reach === 1 && seen.walked === false, 'standing still: canUse, bestAttack and reachableTargets all offer it');
+        t.ok(seen.acted === true && hp - hero().hp === 5, 'and it fires (5)');
+        // 3. a blink (teleport) is a walk; so is out-and-back
+        e = arena('test_tmp_blinker');
+        hp = hero().hp;
+        AI.act(e);
+        t.ok(e.x === 6 && seen.walked && !seen.acted && hero().hp === hp, 'a teleport 2 tiles closer counts as a walk: no shot');
+        e = arena('test_tmp_pacer', 6);
+        hp = hero().hp;
+        AI.act(e);
+        t.ok(e.x === 6 && seen.walked && !seen.acted && hero().hp === hp, 'out one tile and back: it walked this turn, no shot');
+        // 4. a fromStand skill that moves its user is checked before it goes off; after it, the other fromStand skill is refused
+        e = arena('test_tmp_dasher', 7);
+        hp = hero().hp;
+        AI.act(e);
+        t.ok(seen.dash === true && DD.Grid.dist(e, hero()) === 1, 'the dash goes off from where it stood (it lands next to the hero)');
+        t.ok(seen.shot === false && seen.plain === true && hp - hero().hp === 4 + 3, 'then the standing shot is refused (it moved), the plain one fires (4 + 3)');
+        // 5. wind-ups are not touched (their marked tiles are the closing cost)
+        e = arena('test_tmp_winder');
+        AI.act(e);
+        t.ok(!!seen.it && e.intents.length === 1, 'a wind-up after a walk still starts');
+        // 6. outside AI.act (scripted content, tests, reactions on other turns) nothing is refused
+        e = arena('test_tmp_walker');
+        hp = hero().hp;
+        DD.Act.teleport(e, 6, 4);
+        const it = AI.useNow(e, 'test_tmp_stand_shot', hero(), {});
+        t.ok(it && it.resolved && hp - hero().hp === 5, 'useNow outside a turn body: it fires (5)');
+        // 7. the default turn: out of range from where it stands, it walks closer and does not shoot
+        e = arena('test_tmp_defaulter');
+        hp = hero().hp;
+        const x0 = e.x;
+        AI.act(e);
+        t.ok(e.x < x0 && hero().hp === hp, 'the default turn walks closer (' + x0 + ' → ' + e.x + ') and holds its fire');
+        // 8. the HUD's reach shading and AutoPlay's danger model agree: from its own tile only (range 4, not 3 + 4)
+        e = arena('test_tmp_defaulter');
+        const r = AI.reachOf(e);
+        t.ok(r.tiles.has('4,4') && !r.tiles.has('3,4') && !r.tiles.has('2,4'), 'DD.AI.reachOf: 4 tiles from where it stands, its walk not added');
+        if (DD.AutoPlay && DD.AutoPlay.incomingAt) {
+          t.eq(DD.AutoPlay.incomingAt(hero(), 2, 4).dmg, 0, 'AutoPlay: 6 tiles off is safe from a fromStand shot');
+          t.ok(DD.AutoPlay.incomingAt(hero(), 4, 4).dmg > 0, 'AutoPlay: 4 tiles off is in its reach');
+        } else t.skip('needs DD.AutoPlay.incomingAt');
+        // 9. nested turn bodies keep their own record (a planner that plays another unit's turn)
+        quiet({ w: 12, h: 9, heroes: [H(2, 4)], enemies: [E(8, 4, 'test_tmp_stander'), E(8, 6, 'test_tmp_walker')], enemyAi: false });
+        const outer = foe(0), inner = foe(1);
+        const keep = DD.getEnemy('test_tmp_stander').ai;
+        let after = null;
+        DD.getEnemy('test_tmp_stander').ai = function (unit) { AI.act(inner); after = { outer: AI.walkedThisTurn(unit), inner: AI.walkedThisTurn(inner) }; };
+        try { AI.act(outer); } finally { DD.getEnemy('test_tmp_stander').ai = keep; }
+        t.ok(after && after.outer === false && after.inner === false, 'a nested turn body ends with its own record; the outer one is back');
+      });
+    });
+  });
+})();
+
+// =====================================================================================================
+// [v3.7 integrate] Every enemy-side wind-up lands the number its marked tiles showed, from high ground too: the landing
+// takes no high-ground +25% (DD.AI.intentDmg, the HUD and AutoPlay leave it out; the doors' rule, ARCHITECTURE §5.6).
+// A sweep of the registry: each wind-up (flagged windupOnly or tagged 'windup', plus the planner-only ones below) is
+// wound up by an owner on a hero and landed twice, flat and from 2 tiles up; both landings deal the same.
+// =====================================================================================================
+(function () {
+  'use strict';
+  const T = window.DD_TEST;
+  const DD = window.DD;
+  // wind-ups only a boss's rotation starts (not flagged, not in its slots)
+  const PLANNER_ONLY = ['lich_bookfall', 'lich_shhh', 'lich_quiet', 'lich_final_notice', 'iris_eye_beam', 'iris_eye_exam', 'iris_disintegrate'];
+  function windups() {
+    return Object.keys(DD.defs.skills || {}).filter(function (id) {
+      const s = DD.getSkill(id);
+      return s && !/^test_/.test(id) && s.owner !== 'hero' &&
+        (s.windupOnly || (s.tags || []).indexOf('windup') >= 0 || PLANNER_ONLY.indexOf(id) >= 0);
+    }).sort();
+  }
+  /** The enemy kind that uses it: one with it in its slots, else (planner-only) one sharing its id prefix, bosses first. */
+  function ownerOf(id) {
+    const ens = Object.keys(DD.defs.enemies || {}).filter(function (k) { return !/^test_/.test(k); }).map(function (k) { return DD.defs.enemies[k]; });
+    const slot = function (e, f) { return (e.skills || []).some(function (sl) { return f(String(sl.id || sl)); }); };
+    const direct = ens.filter(function (e) { return slot(e, function (s) { return s === id; }); });
+    if (direct.length) return direct[0];
+    const pre = id.split('_')[0];
+    return ens.filter(function (e) { return slot(e, function (s) { return s.split('_')[0] === pre; }); })
+      .sort(function (a, b) { return (b.tier === 'boss') - (a.tier === 'boss'); })[0] || null;
+  }
+  function land(def, id, high) {
+    const sk = DD.getSkill(id);
+    DD.Combat.sandbox({ w: 13, h: 13, seed: 417001, noPlan: true, enemyAi: false, cameo: false, floor: 'marble',
+      objective: { type: 'custom', text: 'Testing' }, encounter: { id: 'test_v37i_windups', checkObjective: function () { return null; } },
+      heroes: [{ id: 'test_mage', x: 6, y: 9, level: 5 }], enemies: [{ id: def.id, x: 6, y: 5 }] });
+    const s = DD.Combat.state;
+    const u = s.units.filter(function (x) { return x.defId === def.id; })[0], m = s.units.filter(function (x) { return x.defId === 'test_mage'; })[0];
+    if (!u || !m) return null;
+    m.maxHp = m.hp = 400; m.armor = 0; m.block = 0;
+    const tt = DD.Targeting.targetSpec(sk), rg = DD.Targeting.range(u, sk, 1);
+    const d = tt.type === 'self' ? 1 : Math.max(rg[0] || 1, Math.min(rg[1] || 1, 2));
+    DD.Act.teleport(m, 6, 5 + Math.max(1, d), { noEnter: true, fx: false });
+    if (high) DD.Grid.tile(u.x, u.y).h = (DD.Grid.tile(m.x, m.y).h || 0) + 2;
+    const w = DD.Combat._action(function () { return DD.AI.windUp(u, id, sk.anchor === 'unit' || tt.type === 'unit' ? m : { x: m.x, y: m.y }, {}); });
+    if (!w || !w.id) return null;
+    const shown = DD.AI.intentDmg(u, w), out = { shown: shown, dealt: 0, hg: false, n: 0 };
+    DD.Act.addRule({ id: 'test_v37i_hits', name: 'hits', silent: true, hooks: { onTakeDamage: function (dd) {
+      if (DD.Act.simulating || dd.target !== m) return;
+      out.n++; out.dealt += dd.dealt; out.hg = out.hg || !!dd.highGround;
+    } } });
+    try { DD.Combat._action(function () { return DD.AI.executeIntent(u, w); }); } finally { DD.Act.removeRule('test_v37i_hits'); }
+    return out;
+  }
+
+  T.suite('engine: v3.7 integrate — every enemy wind-up lands its shown number from high ground too (no +25% on a landing)', function (t) {
+    const p0 = DD.problems.length;
+    const list = windups();
+    if (!list.length) { t.log('no enemy wind-ups loaded (isolate=): nothing to sweep'); t.ok(true, 'skipped'); return; }
+    const checked = [], skipped = [];
+    list.forEach(function (id) {
+      const def = ownerOf(id);
+      const a = def ? land(def, id, false) : null, b = def ? land(def, id, true) : null;
+      if (!a || !b || !a.n) { skipped.push(id); return; }
+      checked.push(id);
+      t.ok(!b.hg && b.dealt === a.dealt, id + ' (' + def.id + '): from high ground it deals ' + b.dealt + ', as on flat ground (' + a.dealt + ', shown ' + a.shown + ')');
+    });
+    t.ok(checked.length >= 30, checked.length + ' wind-ups landed on the hero and checked');
+    t.log('checked ' + checked.length + '; no landing on the hero in this setup: ' + (skipped.join(', ') || 'none'));
+    const errs = DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); });
+    t.eq(errs.length, 0, 'no swallowed errors' + (errs.length ? ': ' + errs[0].slice(0, 160) : ''));
+  });
+})();

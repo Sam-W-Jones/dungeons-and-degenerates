@@ -480,3 +480,20 @@ T8 (≥ 0.4, 1.9-7.6, regular ≤ 10). 0 errors, 0 DD.warn, 0 stalls.
   end of "hero_marbles: conditional heal (Nov 18)" (the line follows the heal line; none at full HP; none on open floor).
 - **[heal QA-3]** the aim hint now says "Hits 1 foe for N · 💚 you heal 5" for a Whack into a wall (js/ui/combat_hud.js
   `previewSummary`, tested in tests/hud_tests.js "hud: heal QA-3"). No number changed.
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 MEDIUM)
+The user (Dec 7): the healers are outliers; "bring other characters up rather than nerf winrate across the board".
+### What changed
+- **Max HP 28 -> 31** (`js/data/heroes/marbles.js` 591), growth +4 a level as before: 31 / 35 / 39 / 43 / 47 at levels
+  1-5 (v3.6: 28 ... 44). Nothing else of his changes (his Walking Stick Whack heal stays as it is).
+- HUD preview, AutoPlay, DD.AI.estimate: max HP only; every reader takes it from the unit.
+### Why (lifts plan §1)
+He takes the most damage of any hero (21.2 a fight) with 0.24-0.28 downs; 0.93x v3.6 no-healer, 1.02x v3.7, 46.4%
+no-healer (the median). His Whack heal needs a slam, which immovable bosses refuse. Expected: ~+2.5 a fight.
+### Tests
+`tests/content/hero_marbles.js`: the suite "hero_marbles: v3.7 lift — 31 max HP (was 28), +4 a level as before" (stats,
+levels 1-5 against v3.6, a fight starts at 31 / 31).
+### Deviations
+- None.
+### Requests
+- Lift integrator / lead: regenerate his `docs/notes/v2-digest.md` §2 HP line (plan §5).

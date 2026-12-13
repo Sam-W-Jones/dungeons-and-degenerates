@@ -174,9 +174,9 @@
     t.ok(has(unit('cov_mildred'), 'cov_eye'), 'Mildred wears The Eye');
     t.ok(unit('cov_granny').ownerId === unit('cov_mildred').id && unit('cov_brine').ownerId === unit('cov_mildred').id, 'Granny and Brine are owned by Mildred (E1)');
     const r = s.rules.filter(function (x) { return x.id === 'cov_coven'; })[0];
-    t.ok(!!r && r.icon === '🧪' && r.name === 'Brew 0/6 · threads 3', 'the live chip: ' + (r && r.name));
+    t.ok(!!r && r.icon === '🧪' && r.name === 'Brew 0/' + C().N.brewMax + ' · threads 3', 'the live chip: ' + (r && r.name));
     t.ok(!!r && r.desc === C().ruleDesc(), 'the chip\'s desc is the rule text');
-    t.ok(/^Brew 0\/6\./.test(s.objective.flavor), 'the objective flavour line shows the Brew');
+    t.ok(s.objective.flavor.indexOf('Brew 0/' + C().N.brewMax + '.') === 0, 'the objective flavour line shows the Brew');
     t.ok(/Coven \(3 left\)/.test(s.objective.text), 'objective text: ' + s.objective.text);
     t.ok(S().log.some(function (l) { return /Granny Gristle: "Oh, visitors!/.test(l.text); }), 'Granny\'s intro line');
     t.eq((s.data.zones || []).filter(function (z) { return /^cov_thread:/.test(z.id); }).length, 3, 'three thread zones (E8: state.data.zones)');
@@ -283,23 +283,35 @@
     t.eq(dz('cov_pinch'), 'Deal ' + Lv('cov_pinch').dmg + ' damage to an adjacent foe and Root it through its next turn.', 'Cheek Pinch desc');
     t.eq(dz('cov_greens'), 'Fling mud at a foe within 4: ' + Lv('cov_greens').dmg + ' damage, and the ground within 1 of it turns to bog for the rest of the fight.', 'Eat Your Greens desc');
     t.eq(dz('cov_undertow'), 'Deal ' + Lv('cov_undertow').dmg + ' damage to a foe within 4 and pull it 2 tiles toward her.', 'Undertow desc');
-    t.eq(dz('cov_pie'), 'Wind-up (Brew 6): next Coven turn the cauldron boils over: ' + Lv('cov_pie').dmg + ' damage to each hero and hero summon, and each is ' +
+    t.eq(dz('cov_pie'), 'Wind-up (Brew ' + C().N.brewMax + '): next Coven turn the cauldron boils over: ' + Lv('cov_pie').dmg + ' damage to each hero and hero summon, and each is ' +
       'Slowed (−1 AP) on its next turn; the Brew resets. Interrupt the cook (stun, sleep, freeze, sheep) and the Brew drops to 3; tip the cauldron and it fizzles.', 'Hero Pie desc');
-    // the plan's numbers after the author sims (docs/notes/boss-coven.md): every squad hit in the act-4 band (7-11)
-    ['cov_terror', 'cov_pinch', 'cov_greens', 'cov_undertow', 'cov_thread'].forEach(function (id) { t.ok(Lv(id).dmg >= 7 && Lv(id).dmg <= 11, id + ': ' + Lv(id).dmg + ' in the band 7-11'); });
+    // the plan's numbers after the author sims (docs/notes/boss-coven.md): every squad hit in the act-4 band (7-11) until v3.7's
+    // doors fix put them under it on purpose (4-5, like the League's and the goats' at-once hits: the mechanics carry the door); v3.7:
+    // the Hex Thread is a positional rule telegraphed a turn ahead (it snaps at the start of the Coven's turn: step off the
+    // line, or put a hag out of action), no longer held to the hit band, and the two ranged hits got a cooldown
+    ['cov_terror', 'cov_pinch', 'cov_greens', 'cov_undertow'].forEach(function (id) { t.ok(Lv(id).dmg >= 3 && Lv(id).dmg <= 7, id + ': ' + Lv(id).dmg + ' under the band (3-7, v3.7 doors fix)'); });
+    t.ok(Lv('cov_terror').sleepDmg > Lv('cov_terror').dmg && Lv('cov_terror').sleepDmg <= 11, 'Night Terror on a sleeper (' + Lv('cov_terror').sleepDmg + ') stays the biggest hag hit, at most 11');
+    t.ok(Lv('cov_thread').dmg > Lv('cov_terror').dmg && Lv('cov_thread').dmg <= 14, 'v3.7: the Hex Thread (' + Lv('cov_thread').dmg + ') outweighs a ranged hit, at most 14');
+    t.ok(DD.getSkill('cov_terror').cooldown === 1 && DD.getSkill('cov_undertow').cooldown === 1, 'v3.7: Night Terror and Undertow cooldown 1');
+    t.ok(/cooldown 1\)/.test(DD.getEnemy('cov_brine').passive.desc(null)) && /Terror \(\d+; cooldown 1\)/.test(DD.getEnemy('cov_mildred').passive.desc(null)),
+      'the inspect lines say so');
     t.eq(dz('cov_visage'), 'Every foe within 2 that can see her is Confused through its next turn (moving costs 2 AP).', 'I Was Beautiful Once desc');
-    t.eq(dz('cov_stir'), 'Next to the cauldron (Brew below 6): the Brew rises by 1 and she sips 6 HP.', 'Stir the Pot desc');
+    t.eq(dz('cov_stir'), 'Next to the cauldron (Brew below ' + C().N.brewMax + '): the Brew rises by 1 and she sips 6 HP.', 'Stir the Pot desc');
+    t.eq(dz('cov_thread'), 'At the start of the Coven\'s turn, before any hag moves: ' + Lv('cov_thread').dmg + ' psychic damage to each hero or hero summon ' +
+      'on the line between two hags within ' + C().N.range + ' who can see each other, and Weakened through its next turn. The lines show a turn ahead: step off them.',
+      'v3.7 fix: Hex Thread desc (the start of the Coven\'s turn)');
     // the fight's scaled numbers (P3): the passive lines read DD.AI.fightLevel
     const pm = DD.getEnemy('cov_granny').passive.desc(unit('cov_granny'));
     t.ok(pm.indexOf('Cheek Pinch (' + DD.AI.fightLevel(DD.getSkill('cov_pinch'), 1, unit('cov_granny')).dmg + ',') >= 0, 'Granny\'s passive prints the fight\'s Pinch number');
   });
 
   // ---- Stir the Pot, the Hero Pie ---------------------------------------------------------------------------------
-  T.suite('boss_coven: the Rite — Stir the Pot, Brew 6, the Hero Pie wind-up, its landing and every interrupt', function (t) {
+  T.suite('boss_coven: the Rite — Stir the Pot, Brew 5 (v3.7 doors fix: was 6), the Hero Pie wind-up, its landing and every interrupt', function (t) {
     if (!ready(t)) return;
     let s = board(5);
     let mi = unit('cov_mildred'), gr = unit('cov_granny');
-    // Stir the Pot: only on a spot next to an upright cauldron, below Brew 6
+    const BM = C().N.brewMax;
+    // Stir the Pot: only on a spot next to an upright cauldron, below the Brew line
     t.eq(C().stirWhy(gr), 'Only from a Stirring Spot next to the cauldron.', 'off the spots: refused with a reason');
     t.ok(!DD.AI.api(gr).canUse(gr, 'cov_stir'), 'the AI can\'t pick it off a spot');
     put(gr, 6, 5);
@@ -309,10 +321,10 @@
     t.ok(D().brew === 1 && gr.hp === gr.maxHp - 4, 'Stir the Pot: Brew +1 and she sips 6 HP (Brew ' + D().brew + ', HP ' + gr.hp + '/' + gr.maxHp + ')');
     t.ok(D().stats.stirs === 1, 'stat: stirs');
     const r = s.rules.filter(function (x) { return x.id === 'cov_coven'; })[0];
-    t.ok(/^Brew 1\/6/.test(r.name) && /^Brew 1\/6/.test(s.objective.flavor), 'the chip and the flavour line follow the Brew');
-    C().setBrew(6);
-    t.eq(C().stirWhy(gr), 'The Brew is ready: it only needs the cook.', 'at Brew 6 nobody stirs');
-    // Brew 6 at the end of the Coven's turn: the Eye-holder winds up the Hero Pie
+    t.ok(r.name.indexOf('Brew 1/' + BM) === 0 && s.objective.flavor.indexOf('Brew 1/' + BM) === 0, 'the chip and the flavour line follow the Brew');
+    C().setBrew(BM);
+    t.eq(C().stirWhy(gr), 'The Brew is ready: it only needs the cook.', 'at Brew ' + BM + ' nobody stirs');
+    // the full Brew at the end of the Coven's turn: the Eye-holder winds up the Hero Pie
     act(function () { C().turnEnd(mi); });
     const it = windup(mi, 'cov_pie');
     t.ok(!!it && D().pie && D().pie.unitId === mi.id, 'the Eye-holder winds up the Hero Pie');
@@ -323,6 +335,8 @@
     // the landing: each hero and hero summon takes the marked number and is Slowed; the Brew resets
     const show = DD.AI.intentDmg(mi, it);
     t.eq(show, Math.round(Lv('cov_pie').dmg * m()), 'the wind-up shows ' + show);
+    // the doors re-check (the lead's call, Dec 9: no wind-up takes a full-HP hero to 0 on its own)
+    t.ok(Math.round(Lv('cov_pie').dmg * 1.2) < 32, 'the Hero Pie at ×1.2 (' + Math.round(Lv('cov_pie').dmg * 1.2) + ') never one-shots a full-HP level-5 hero (32 max HP the lightest)');
     const hs = hits(function () { land(mi, it); });
     t.ok(heroes().every(function (h) { return hs.of(h).length === 1 && hs.of(h)[0].dealt === show; }), 'every hero takes exactly what the wind-up showed (' + show + ')');
     t.ok(heroes().every(function (h) { const sw = h.statuses.filter(function (x) { return x.id === 'slow'; })[0]; return !!sw && sw.turns === 1; }), 'every hero is Slowed for its next turn');
@@ -332,7 +346,7 @@
     [['stun', 'stun'], ['sleep', 'sleep'], ['frozen', 'frozen'], ['sheep', 'sheep']].forEach(function (k) {
       s = board(6);
       mi = unit('cov_mildred');
-      C().setBrew(6);
+      C().setBrew(BM);
       act(function () { C().turnEnd(mi); });
       t.ok(!!windup(mi, 'cov_pie'), k[0] + ': the pie is cooking');
       act(function () { DD.Act.addStatus(mi, k[1], { turns: 1 }, heroes()[0]); });
@@ -341,10 +355,10 @@
     // the cook falls: the pie dies with her, the Brew stays (Into the Pot: +2, capped)
     s = board(7);
     mi = unit('cov_mildred');
-    C().setBrew(6);
+    C().setBrew(BM);
     act(function () { C().turnEnd(mi); });
     act(function () { DD.Act.kill(mi, heroes()[0]); });
-    t.ok(!D().pie && D().brew === 6, 'the cook falls: no pie, Brew 6 stays');
+    t.ok(!D().pie && D().brew === BM, 'the cook falls: no pie, Brew ' + BM + ' stays');
     // the next Coven turn (each hag's own now): the next hag cooks
     gr = unit('cov_granny');
     act(function () { DD.Combat.endRound(); });
@@ -355,7 +369,7 @@
     s = board(8);
     mi = unit('cov_mildred'); gr = unit('cov_granny');
     act(function () { DD.Act.addStatus(mi, 'stun', { turns: 1 }, heroes()[0]); });
-    C().setBrew(6);
+    C().setBrew(BM);
     act(function () { C().turnEnd(mi); });
     t.ok(!windup(mi, 'cov_pie') && !!windup(gr, 'cov_pie'), 'the Eye-holder stunned: Granny cooks instead');
   });
@@ -372,7 +386,7 @@
     [gr, br].forEach(bare);
     const ix = DD.Combat.interactions(h).filter(function (x) { return x.x === 7 && x.y === 5; })[0];
     t.ok(!!ix && ix.label === 'Tip Over' && ix.ap === 2 && ix.kind === 'object', 'next to it: Tip Over, 2 AP');
-    C().setBrew(6);
+    C().setBrew(C().N.brewMax);
     act(function () { C().turnEnd(mi); });
     t.ok(!!windup(mi, 'cov_pie'), 'the pie is cooking');
     t.ok(C().tipValue(h, C().pot(s).obj, C().pot(s), s, 'interact') > 30, 'AutoPlay: tipping during the pie is worth a lot (' + C().tipValue(h, C().pot(s).obj, C().pot(s), s, 'interact') + ')');
@@ -467,7 +481,7 @@
   });
 
   // ---- Hex Threads ------------------------------------------------------------------------------------------------
-  T.suite('boss_coven: Hex Threads — the line, range and sight, who weaves, damage + Weakened once a round, threatAt, zones', function (t) {
+  T.suite('boss_coven: Hex Threads — the line, range and sight, who weaves, damage + Weakened once a round at the start of the Coven\'s turn, threatAt, zones', function (t) {
     if (!ready(t)) return;
     t.eq(C().lineTiles({ x: 4, y: 4 }, { x: 10, y: 4 }).map(key).join(' '), '5,4 6,4 7,4 8,4 9,4', 'a straight thread: the tiles between');
     const diag = C().lineTiles({ x: 0, y: 0 }, { x: 3, y: 3 });
@@ -482,7 +496,9 @@
     // sight: a tree in the way cuts it
     put(gr, 0, 7); put(br, 4, 7); put(mi, 13, 0);
     t.ok(!DD.Grid.los(gr, br), 'setup: the tree at (2,7) between Granny and Brine');
-    t.eq(C().threads(s).length, 0, 'no sight, no thread');
+    act(function () { DD.Act.addStatus(mi, 'stun', { turns: 1 }, heroes()[0]); });   // Mildred (her spot is taken) out of it
+    t.eq(C().threads(s).length, 0, 'no sight, no thread (' + C().threads(s).map(function (th) { return th.key + ' ' + key(th.a) + '-' + key(th.b); }).join('; ') + ')');
+    act(function () { DD.Act.removeStatus(mi, 'stun', { silent: true }); });
     // who weaves: stunned / asleep / frozen / charmed / sheep hags drop out
     s = board(16);
     mi = unit('cov_mildred'); gr = unit('cov_granny'); br = unit('cov_brine');
@@ -505,28 +521,63 @@
     const th1 = tg(h1);
     t.ok(th1 && th1.dmg === DD.AI.estimate(gr, h1, Lv('cov_thread').dmg, 'psychic') && th1.label === 'Hex Thread', 'threatAt (Granny heads that thread): ' + JSON.stringify(th1));
     t.eq(DD.Hooks.fire('threatAt', br, br, h1, { x: h1.x, y: h1.y }) || 0, 0, 'Brine does not report the same thread twice');
-    const hs = hits(function () { act(function () { C().turnEnd(mi); }); });
+    t.ok(th1 && th1.telegraph === true, 'v3.7 fix: threatAt flags the thread as a telegraph (it snaps a turn ahead)');
+    // the sims' telegraph-miss knob covers the threads as it covers marked tiles (DD.AutoPlay.tgMiss is 0 in real play)
+    if (DD.AutoPlay && 'tgMiss' in DD.AutoPlay) {
+      const was = DD.AutoPlay.tgMiss;
+      try {
+        DD.AutoPlay.tgMiss = 1;
+        t.eq(tg(h1) || 0, 0, 'tgMiss 1 (sims only): AutoPlay plays that turn as if it had not seen the thread');
+      } finally { DD.AutoPlay.tgMiss = was; }
+      t.ok(!!tg(h1) && tg(h1).dmg === th1.dmg, 'tgMiss 0 (real play, the HUD): the thread shows');
+    }
+    // v3.7 fix: the end of the Coven's turn snaps nothing (the hags have just walked); its start snaps the lines
+    const atEnd = hits(function () { act(function () { C().turnEnd(mi); }); });
+    t.eq(atEnd.length, 0, 'v3.7 fix: no thread snaps at the end of the Coven\'s turn');
+    const early = hits(function () { act(function () { C().turnStart(mi); }); });
+    t.eq(early.length, 0, 'no hero turn since the hags acted: nothing snaps yet (the heroes get their look first)');
+    s.heroTurns = (s.heroTurns || 0) + 1;
+    const hs = hits(function () { act(function () { C().turnStart(mi); }); });
     t.ok(hs.of(h1).length === 1 && hs.of(h1)[0].base === Lv('cov_thread').dmg && hs.of(h1)[0].element === 'psychic' && hs.of(h1)[0].dealt === th1.dmg,
-      'a hero on one thread: the thread\'s psychic number, as threatAt said (' + JSON.stringify(hs.of(h1)[0]) + ')');
+      'a hero turn later, the start of the Coven\'s turn: a hero on one thread takes the thread\'s psychic number, as threatAt said (' + JSON.stringify(hs.of(h1)[0]) + ')');
     t.eq(hs.of(h2).length, onTwo, 'a hero on ' + onTwo + ' threads takes ' + onTwo + ' hits');
     t.ok([h1, h2].every(function (u) { const w = u.statuses.filter(function (x) { return x.id === 'weak'; })[0]; return w && w.turns === 1; }), 'Weakened through its next turn');
     t.ok(!hs.some(function (x) { return IDS.indexOf(x.target.defId) >= 0; }), 'hags are never hit by their threads');
-    const again = hits(function () { act(function () { C().turnEnd(mi); }); });
+    const again = hits(function () { act(function () { C().turnStart(mi); }); });
     t.eq(again.length, 0, 'a thread fires at most once a round');
     s.round++;
-    const next = hits(function () { act(function () { C().turnEnd(mi); }); });
+    [h1, h2].forEach(function (u) { u.hp = u.maxHp; });
+    const next = hits(function () { act(function () { C().turnStart(mi); }); });
     t.ok(next.of(h1).length === 1, 'next round it fires again');
-    // after the split: the threads touching the hag whose turn ended
+    // a stunned hag weaves nothing at her turn start (her stun is still on), so her lines don't snap
+    s.round++;
+    [h1, h2].forEach(function (u) { u.hp = u.maxHp; });
+    act(function () { DD.Act.addStatus(gr, 'stun', { turns: 1 }, heroes()[0]); });
+    const stunned = hits(function () { act(function () { C().turnStart(mi); }); });
+    t.eq(stunned.of(h1).length, 0, 'Granny stunned at the Coven\'s turn start: her thread to Brine stays slack');
+    act(function () { DD.Act.removeStatus(gr, 'stun', { silent: true }); });
+    // after the split: the threads touching the hag whose turn starts
     s = board(17);
     mi = unit('cov_mildred'); gr = unit('cov_granny'); br = unit('cov_brine');
     act(function () { DD.Act.kill(mi, heroes()[0]); });
     act(function () { DD.Combat.endRound(); });
     const [k1] = heroes();
     put(k1, 7, 4);
-    const split = hits(function () { act(function () { C().turnEnd(gr); }); });
-    t.ok(split.of(k1).length === 1, 'split: the Granny–Brine thread fires at the end of Granny\'s own turn');
-    const split2 = hits(function () { act(function () { C().turnEnd(br); }); });
-    t.eq(split2.of(k1).length, 0, '…and not again at the end of Brine\'s (once a round)');
+    s.round++;                                  // a round of its own for the check (endRound may have begun a hag's turn)
+    s.heroTurns = Math.max(s.heroTurns || 0, D().woven[gr.id] || 0, D().woven[br.id] || 0) + 1;   // a hero turn since both acted
+    const split = hits(function () { act(function () { C().turnStart(gr); }); });
+    t.ok(split.of(k1).length === 1, 'split: the Granny–Brine thread snaps at the start of Granny\'s own turn');
+    const split2 = hits(function () { act(function () { C().turnStart(br); }); });
+    t.eq(split2.of(k1).length, 0, '…and not again at the start of Brine\'s (once a round)');
+    // the window after the split: Brine acts last, Granny first next round, no hero between: Brine's new line waits
+    k1.hp = k1.maxHp;
+    act(function () { C().turnEnd(br); });
+    s.round++;
+    const quick = hits(function () { act(function () { C().turnStart(gr); }); });
+    t.eq(quick.of(k1).length, 0, 'split: a line a sister has just walked into place doesn\'t snap before a hero has had a turn');
+    s.heroTurns++;
+    const later = hits(function () { act(function () { C().turnStart(br); }); });
+    t.ok(later.of(k1).length === 1, '…and snaps at the next hag turn start after one');
     // zones (E8) and smoke
     s = board(18);
     const zones = (s.data.zones || []).filter(function (z) { return /^cov_thread:/.test(z.id); });
@@ -534,6 +585,45 @@
     const gb = C().threads(s).filter(function (th) { return th.a.defId === 'cov_granny' && th.b.defId === 'cov_brine'; })[0];
     act(function () { DD.Act.setSurface(gb.tiles[1].x, gb.tiles[1].y, 'smoke', 2); });
     t.ok(!C().threads(s).some(function (th) { return th.a.defId === 'cov_granny' && th.b.defId === 'cov_brine'; }), 'smoke on the line cuts the thread');
+  });
+
+  // v3.7 fix (the lead's call and pin, Dec 9): a thread snaps only on a line the party could see at the end of its own
+  // turn. A line the hags form by walking during their turn is shown at once and snaps at the start of their NEXT turn
+  // (after a hero turn), never the same turn; a hero who steps off it is safe.
+  T.suite('boss_coven: v3.7 fix — a hag who walks her line onto a hero does not snap it that turn; the hero who steps off is safe', function (t) {
+    if (!ready(t)) return;
+    let s = board(19);
+    const mi = unit('cov_mildred'), gr = unit('cov_granny'), br = unit('cov_brine');
+    const h1 = heroes()[0];
+    put(gr, 4, 10); put(br, 10, 10); put(h1, 7, 9);
+    const onH1 = function () { return C().threads(s).some(function (th) { return th.tiles.some(function (p) { return p.x === h1.x && p.y === h1.y; }); }); };
+    t.ok(!onH1() && h1.x === 7 && h1.y === 9, 'setup: no line through the hero at (7,9) (' + key(h1) + ')');
+    s.heroTurns = (s.heroTurns || 0) + 1;   // the heroes have had their look
+    // the Coven's turn: it starts (nothing to snap on the hero), then Granny and Brine walk onto row 5
+    const start = hits(function () { act(function () { C().turnStart(mi); }); });
+    t.eq(start.of(h1).length, 0, 'the turn starts: the hero stands on no line');
+    act(function () { DD.Act.moveAlong(gr, [{ x: 4, y: 9 }], { action: false }); DD.Act.moveAlong(br, [{ x: 10, y: 9 }], { action: false }); });
+    t.ok(gr.y === 9 && br.y === 9 && onH1(), 'Granny and Brine walk their line onto the hero (row 9): ' + key(gr) + ' ' + key(br) + ' ' + key(mi) + ' threads ' + C().threads(s).map(function (th) { return th.key + ' ' + key(th.a) + '-' + key(th.b); }).join('; '));
+    const end = hits(function () { act(function () { C().turnEnd(mi); }); });
+    t.eq(end.of(h1).length, 0, 'the line a hag walked into place does not snap the same turn');
+    const shade = DD.Hooks.fire('threatAt', gr, gr, h1, { x: h1.x, y: h1.y });
+    t.ok(!!shade && shade.dmg > 0 && shade.telegraph === true, 'the threat shading shows it at once, a turn ahead: ' + JSON.stringify(shade));
+    // a hero turn later the line snaps at the start of the Coven's next turn: on a hero who stayed ...
+    s.round++;
+    s.heroTurns++;
+    const stay = hits(function () { act(function () { C().turnStart(mi); }); });
+    t.ok(stay.of(h1).length === 1 && stay.of(h1)[0].dealt === shade.dmg, 'the hero who stayed takes what the shading showed (' + shade.dmg + ')');
+    // ... and never on one who stepped off it
+    s = board(19);
+    const mi2 = unit('cov_mildred'), gr2 = unit('cov_granny'), br2 = unit('cov_brine');
+    const h2 = heroes()[0];
+    put(gr2, 4, 9); put(br2, 10, 9); put(h2, 7, 9);
+    act(function () { C().turnEnd(mi2); });
+    s.heroTurns = (s.heroTurns || 0) + 1;
+    act(function () { DD.Act.moveAlong(h2, [{ x: 7, y: 8 }], { action: false }); });
+    s.round++;
+    const off = hits(function () { act(function () { C().turnStart(mi2); }); });
+    t.ok(h2.y === 8 && off.of(h2).length === 0, 'the hero who stepped off the line during the hero turn is not hit');
   });
 
   // ---- Into the Pot, bubbles, mourning ----------------------------------------------------------------------------
@@ -589,7 +679,7 @@
     s.aiOff = true;
     const mi = unit('cov_mildred');
     heroes().forEach(bare);
-    C().setBrew(6);
+    C().setBrew(C().N.brewMax);
     act(function () { C().turnEnd(mi); });
     const it = windup(mi, 'cov_pie');
     const show = DD.AI.intentDmg(mi, it);
@@ -803,8 +893,11 @@
     const eng = { stirs: 0, full: 0, pies: 0, pieLanded: 0, pieStopped: 0, pieTipped: 0, tipped: 0, threads: 0, threadHits: 0, spotsHeld: 0,
       intoPot: 0, eyeDropped: 0, sleeps: 0, terrors: 0, bubbles: 0, bogged: 0, dragged: 0 };
     const taken = {}, dealt = { heroes: 0, other: 0, healed: 0 }, died = {}, diedAt = {}, uses = {};
-    // tuning probes (BAL): hpx=<HP factor>, knobs=key:value,… (DD.Coven.N), lv=skill.key:value,… (level-1 numbers)
+    // tuning probes (BAL): hpx=<HP factor>, knobs=key:value,… (DD.Coven.N), lv=skill.key:value,… (level-1 numbers);
+    // v3.7: tgmiss=<0..1> (DD.AutoPlay.tgMiss, the sims' telegraph-miss knob: marked tiles and the Hex Threads)
     const hpx = +(t.param('hpx', 1)) || 1, saved = {}, savedN = Object.assign({}, C().N);
+    const savedMiss = DD.AutoPlay.tgMiss;
+    DD.AutoPlay.tgMiss = Math.max(0, Math.min(1, +(t.param('tgmiss', 0)) || 0));
     IDS.forEach(function (id) { saved[id] = DD.getEnemy(id).hp; DD.getEnemy(id).hp = Math.round(saved[id] * hpx); });
     String(t.param('knobs', '')).split(',').filter(Boolean).forEach(function (kv) { const p = kv.split(':'); if (p[0] in C().N) C().N[p[0]] = +p[1]; });
     const savedLv = [];
@@ -849,8 +942,11 @@
       IDS.forEach(function (id) { DD.getEnemy(id).hp = saved[id]; });
       Object.assign(C().N, savedN);
       savedLv.forEach(function (x) { x[0].levels[0][x[1]] = x[2]; });
+      DD.AutoPlay.tgMiss = savedMiss;
     }
-    if (hpx !== 1 || t.param('knobs') || t.param('lv')) t.log('probe: hpx ' + hpx + ', knobs ' + t.param('knobs', '-') + ', lv ' + t.param('lv', '-'));
+    if (hpx !== 1 || t.param('knobs') || t.param('lv') || t.param('tgmiss')) {
+      t.log('probe: hpx ' + hpx + ', knobs ' + t.param('knobs', '-') + ', lv ' + t.param('lv', '-') + ', tgmiss ' + t.param('tgmiss', '0'));
+    }
     const pct = Math.round(100 * wins / n);
     t.log('Coven at L' + level + ' (' + (real ? 'random real parties' : 'fixture party') + '): won ' + wins + '/' + n + ' (' + pct + '%), avg rounds ' +
       (rounds / n).toFixed(1) + ', downs ' + (downs / n).toFixed(2) + ', timeouts ' + timeouts);

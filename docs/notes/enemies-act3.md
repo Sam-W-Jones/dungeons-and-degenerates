@@ -355,3 +355,116 @@ Confirmed playtest findings that live in act3.js (fix:content):
   every hero (`guarded ? 10 : 3`), and the engine pockets it for flyers too. FF-6 re-played in code: Burning carries
   `element: 'fire'`, so a Hell Hound (fire resist 0) never takes a stack; poison-immune undead and oozes take no Poisoned
   stacks either (they took 0 damage from them before; now they show none).
+
+## v3.7 "Fair Fights" (Dec 7) — B2 `v37:enemies-3` (plan §2.1, W3)
+
+Move or shoot, line of sight, three normal wind-ups, two new kinds, two rosters. B1's guard (`js/engine/ai.js`
+standBegin / walkedThisTurn / standRefuses) does the refusing; act 3 flags its skills and its planners lean on it.
+
+### What changed (js/data/enemies/act3.js)
+- **Imp Influencer**: Go Live! (:459) 4 tiles (was 6), line of sight (was none), `fromStand` (a blink is its move).
+  Hot Take (:485) is point-blank, range 1 ("Slide into the DMs of a foe next to it", was 5 tiles); tags melee.
+  blinkSpot (:504) no longer scores "next to a hero" down when the spot's attack is a Hot Take; impPlan (:538) after a
+  blink only Hot Take can follow. Flags (:564) add `noOpportunity` (the minion diver's Hot Take is no attack of opportunity).
+- **Floating Eyeball Intern**: Piercing Stare (:791) `fromStand`; Unpaid Overtime Beam (:810) `windupOnly` (⏳ an
+  8-tile line, coworkers included, then it is Stunned that turn); eyePlan (:856) winds the beam up (anchor 'ground')
+  when it is worth it, else the default sniper turn.
+- **Natural 1 Golem**: Throw the Bones (:991) `windupOnly` (⏳ up to 7, lobbed: no line of sight); golemPlan (:1017)
+  rolls if a foe is next to it, else winds the bones up from where it stands, else lumbers up and rolls.
+- **Succubus Dating Coach**: Terrible Pickup Line (:1182) 4 tiles (was 6), `fromStand`.
+- **Line of sight**: Unsolicited Life Advice (:716), OVERRULED! (:894), Come Hither, Darling (:1787; the pull is
+  kept), Itemized Invoice (:1973; also 6 tiles, was 8). Descs, passives and codex lines say "in line of sight".
+- **New: Bearded Devil from HR** (`a3_hr_devil`, :1372; normal, 38 HP, mov 3, armor 1, init 0, fire resist): Exit
+  Interview (:1299; the 2 tiles in front, foes only, 8 + Bleed 2), Can I See You in My Office? (:1324; `fromStand`,
+  cooldown 2, a foe 2-3 tiles away in line of sight, 4 + pulled 1). Brute (MELEE) style; the glaive is his attack of
+  opportunity. Sprite: red devil, big ginger beard, glasses, glaive, tie and an "HR" lanyard (hrOverlay :1349).
+- **New: Minotaur Middle Manager** (`a3_mino_manager`, :1526; normal, 40 HP, mov 3, armor 1, init −1): Let's Touch
+  Base (:1430; adjacent, 9), Bull Market (:1444; `windupOnly`, cooldown 2: ⏳ a straight lane up to 4 tiles, bullTiles
+  :1403 stops at walls, drops, deep water, lava, blocking objects and hazards; next turn he charges to the first unit on
+  it: a foe takes 12 and is pushed 2, a coworker just stops him; moved off his tile (any direction), Rooted or held he calls it off (review fix); then he is winded
+  that turn). minoPlan (:1490): touch base if next to a hero; else Bull Market from where he stands, else walk to a lane;
+  else walk up and touch base. Sprite: horns, snout and nose ring, suit and tie, a mug (minoOverlay).
+- **Rosters**: Self-Help Seminar (:2124) 1 succubus + the HR devil (was 2 succubi; intro: "HR is taking names").
+  Intern Orientation (:2232) 2 eyeballs + a hell hound (was 3 eyeballs); its round-3 reinforcement is now the
+  Minotaur (:2239; was one imp). Influencer Collab (:2115) keeps its imps.
+
+### Tests (tests/content/enemies_act3.js)
+- `WINDUP` (:31) lists the three normal wind-ups beside the elites'; the registry, sensible-turns, odd-conditions,
+  one-shot and playtest suites read it. The AoO table adds the two new kinds; the imp's `noOpportunity` is honoured (:566).
+- New suites: "v3.7 move or shoot" (:1592; afterWalk :1574: eye stare / succubus line / HR hook / Go Live! after a
+  forced walk vs. standing; blinkSpot + impPlan; plan's approach + re-aim through golem and fiend with the skill flagged
+  fromStand; the Death Knight's noMove path after a walk stopped by a rule; the dragon's bestWithin), "v3.7 wind-ups"
+  (:1684; marked tiles, land next turn, step off = untouched, a Stun cancels; the real turn flow for Bull Market),
+  "v3.7 Bearded Devil from HR" (:1800), "v3.7 rosters" (:1843), "v3.7 numbers" (:1862; the plan's ranges / line of
+  sight / fromStand / wind-up table against data, targeting and descs).
+- `tools/test.sh "suite=enemies_act3&isolate=act3"`: 29 suites, 2889 ok. Full `tools/test.sh`: 1644 suites, 207630
+  ok, 1 failure in another lane (`ui: h25 review …` live resize; passes alone, 99 ok), 0 swallowed "Error in".
+
+### Deviations
+- Go Live! is also `fromStand` (the plan said 4 tiles + line of sight only): a 5-tile blink + 4 would still open a
+  fight from 9 tiles away.
+- The imp has `flags.noOpportunity` (a point-blank Hot Take would otherwise make the minion diver an attacker of opportunity).
+- The Minotaur enters the Intern Orientation as its round-3 reinforcement (replaces the one imp); no other roster has him.
+- The Intern Orientation's intro names Legal (the lawyer) instead of HR, since HR is now the devil kind.
+- Throw the Bones keeps "no line of sight" (a lob; the dice fly over walls); its wind-up marks are the counterplay.
+- Wind-ups are exempt from move or shoot (B1's guard): the eyeball may float then wind up; the Minotaur prefers a lane
+  from where he stands but may walk to one.
+- The HR devil has a second skill (the hook, `fromStand`, 2-3 tiles). With it, W1's reach class counts him as "ranged".
+- DESIGN: besides the Act 3 bullet (:1268), the act-3 clause of the shared "Elite wind-ups" bullet (:1237) names the
+  three normal wind-ups, mirroring B1's act-2 clause.
+
+### Requests
+- **R1 (`v37:integrate`)**: "only bosses and a few elites wind up" (DESIGN.md:20 / :1218, narrator.js:474,
+  combat_hud.js:2509, title.js:21 and their pins) is now also false for act 3: the Floating Eyeball Intern, the Natural 1
+  Golem and the Minotaur Middle Manager wind up (plus act 2's wisp, per B1).
+- **A1 / the tuner (`tests/sim/sim.js` reachClass ~:847)**: the fair=1 "ranged" share counts wind-ups (Throw the Bones,
+  the Overtime Beam, Bull Market) and leaps (Lap Dog) as ranged; act-3 normal reads 76.5%. Skipping `windupOnly`
+  skills would match the plan's "an at-once ranged attack" reading.
+
+### Numbers (one page: `tools/sim.sh "seeds=100&from=415000&diff=normal&start=3&stop=3&fair=1"`)
+| a3 normal (n 364) | v3.7 | gate | v3.6 |
+|---|---|---|---|
+| G9 HP taken from 4+ tiles | 10.8% | <= 30% | 45% |
+| G10 party HP before the first hero hit | 0.4% (0.2-0.6) | <= 2.5% | 4.3% |
+| G11 party HP in rounds 1-2 | 5.8% (5.0-6.6) | <= 11% | 14.8% |
+| G12 melee hero's own HP before own first hit | 3.5% (r1 3.5%) | <= 8% | 14.7% |
+- Normal fights: win 99%, HP lost 11% (gross 23%), 5.6 rounds, wind-ups 1.3 a fight (landed 1, interrupted 0.2);
+  wind-up landings 376, hit a hero 6.9%. Distances: d1 57.8%, d2-3 25.5%, d4-5 8.6%, d6+ 2.3%.
+- a3 elite (n 57): 4+ 12.7%, before 0.8%, rounds 1-2 9.0%, melee own 5.9%.
+- Runs: 58/100 cleared act 3 (41 of 42 losses at boss_dm). Healer 76.9% (20/26) vs no healer 51.4% (38/74), 0.67x.
+
+### v3.7 review (`v37:enemies-3:review`, Dec 7)
+Re-ran the builder's suites isolated and drove the real engine on the edge cases (scratch probes, removed after).
+- **Fixed: Bull Market charged after being moved.** `execute` only checked that he stood next to the lane's first
+  tile (`dist === 1`), so a hero who shoved him sideways or diagonally next to the lane, or pulled him onto its second
+  tile, got charged anyway: at a right angle (the mage pushed south 2) or backwards into the pull (12 + 3 bump). The
+  check is now "the lane starts right in front of him in the marked direction" (`ctx.dir`, the landing's direction, so
+  a Confused quarter turn still lines up). The desc and passive now say "moved off his starting tile, Rooted or held,
+  he calls it off" (Rooted / held always cancelled it in code; the desc only named a knock-back), and that the charge
+  provokes nothing. Pinned in the new suite "v3.7 review" (shoved diagonally / sideways / back, pulled onto the lane,
+  Rooted: nobody hit, he stays put, not winded).
+- **Pinned**: the eye loses only the landing turn (round 2: the beam, nothing else; round 3: it stares again), and Bull
+  Market's cooldown 2 is "every third turn at most" (wound up in round 1, charge in 2, not ready in 3, ready in 4).
+- DESIGN's act-3 bullet: "an imp that blinks posts nothing that turn" read as "does nothing"; it now says it can't go
+  live that turn and blinks in to deliver the point-blank Hot Take.
+- **Open (engine, not act 3)**: enemies walk onto their own side's marked wind-up tiles during the heroes' window (the
+  AI's destination scoring doesn't price an ally's pending wind-up). In 40 AutoPlay fights (Intern Orientation,
+  Self-Help Seminar, Influencer Collab, Trial by Combat, Cursed Dice Night; fixture party L5), the Overtime Beam dealt
+  0 HP to heroes and 232 to its coworkers at tgmiss 0, 54 vs 273 at tgmiss 0.33; Throw the Bones 8 vs 73 and 159 vs
+  53; Bull Market only ever hit heroes. Both descs say coworkers are hit, so it is honest, but the eye's wind-up is a
+  net loss for its side. Request under Requests below.
+
+### Requests (review)
+- **Engine owner / `v37:integrate` (`js/engine/ai.js`)**: in enemy destination scoring, price the tiles of an ally's
+  pending wind-up that would hit the mover (friendly-fire wind-ups: the eye's beam, the golem's dice, the dragon's
+  breath, act 2's Swamp Gas Zap), the way AutoPlay's exposure prices them for heroes. Until then the tuner should know
+  act-3 normals deal a share of their wind-up damage to each other (numbers above).
+
+### v3.7 integrate (`v37:integrate`, Dec 9; the full list: `docs/notes/v37-digest.md`)
+- `act3.js` `landOpts(ctx, opts)` (before `hitFoes`): every act-3 wind-up (the eye's Overtime Beam, the golem's Throw
+  the Bones, Bull Market, Hoard Breath, the Villain Monologue, Hostile Audit) lands its shown number from high ground too
+  (`noHighGround` on a landing only). Pinned by the registry sweep in `tests/engine_tests.js`.
+- The Bearded Devil from HR and the Minotaur Middle Manager say `pronoun: 'he'` (their texts say he / his): Slate's
+  Grappled tooltip on them read "it".
+- R1 done (see `enemies-act2.md` "v3.7 integrate"). Still open for the engine owner: enemies pricing an ally's pending
+  wind-up tiles (above).

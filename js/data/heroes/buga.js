@@ -4,8 +4,8 @@
  * carry the power): he points (Delegate), promises (Campaign Promise), flatters (Butter Up), hides behind people (Human
  * Shield), poses (Photo Op), pays (Bribe), ties things up in red tape (pull + Root), sheds flammable crumbs (Slow) and
  * plants pork-barrel spending (a lit explosive object). Passive: he takes the credit, and 2 gold, for every enemy an
- * ally defeats, and (Nov 18, conditional healing, "Approval Rating") the applause heals him 2 HP per credit (via
- * 'lift:buga'; DD.Buga.APPLAUSE_HEAL). His basic attack is ranged, so he never makes attacks of opportunity; Human
+ * ally defeats, and (Nov 18, conditional healing, "Approval Rating") the applause heals him 3 HP per credit (v3.7
+ * lift, was 2; via 'lift:buga'; DD.Buga.APPLAUSE_HEAL). His basic attack is ranged, so he never makes attacks of opportunity; Human
  * Shield (a swap) and Red Tape (a pull) move units without provoking any, and Delegate's free swings are not reactions.
  * Registers the hero, 12 skills (basic, signature, a pool of 10), the buga_crumbs surface, the buga_pork_barrel object
  * and 3 hero items.
@@ -17,7 +17,7 @@
   const HERO = 'buga';
   const CREDIT_GOLD = 2;      // Skimming Off the Top
   const CHAIN_GOLD = 3;       // ... wearing the Chain of Office
-  const APPLAUSE_HEAL = 2;    // ... and the applause heals him, per credit (Nov 18: Approval Rating)
+  const APPLAUSE_HEAL = 3;    // ... and the applause heals him, per credit (Nov 18: Approval Rating; v3.7 lift 2 -> 3)
   const PEN_MARK = 2;         // Mightier-Than-the-Sword Pen: Campaign Pamphlet's Mark
   const TOASTER_HP = 0.5;     // The Re-Election Toaster
   const GOLD = '#ffd76a';

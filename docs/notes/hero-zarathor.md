@@ -456,3 +456,23 @@ low end of the critic's 10-30% guess (the sim equips a common only into an empty
 ### Deviations (Nov 18, qa-fix:heal)
 - Plan §4.15 asked only for the item text; QA-7 (optional) adds the card's clause to both gold skills' descs, as the
   house does for every item that changes a skill (Wolfsbane Coat, Coconut, Electric Lute, Cane, Pen).
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 LITTLE)
+The user (Dec 7): the healers are outliers; "bring other characters up rather than nerf winrate across the board". The
+strongest heroes get little or none: his lift is item only.
+### What changed
+- **The Loyalty Card (Platinum Pending) heals 4 (was 3)**: `CARD_HEAL` 3 -> 4 (`js/data/heroes/zarathor.js` 30); the
+  card's desc ("... he heals 4 HP (once per turn).") and `cardClause` (Throw Money At It / Gold Plating while he wears
+  it) read it. Still once per turn, self only, never from the Hellcard's HP. His stats and kit are as in v3.6.
+- HUD preview, AutoPlay: the heal is inside the gold payment, so the preview shows +4; the quick pass prices
+  `healWorth(him, CARD_HEAL)`, the exact pass reads its dry run.
+### Why (lifts plan §1)
+v3.7 has him at 1.01x and 53.8% no-healer (his v3.6 2.06x is gone). Expected: ~0.1 a fight.
+### Tests
+`tests/content/hero_zarathor.js`: the conditional-heal pins (HEAL 4, the desc, the payout, the quick and exact prices;
+the exact pass's window grows to healWorth + 4 because the bigger heal also lowers his danger terms a little more) and
+the suite "hero_zarathor: v3.7 lift — the Loyalty Card heals 4 (was 3), once per turn; nothing else of his changes".
+### Deviations
+- None.
+### Requests
+- Lift integrator / lead: `docs/notes/v2-digest.md` §2 still quotes the Loyalty Card's 3: regenerate (plan §5).

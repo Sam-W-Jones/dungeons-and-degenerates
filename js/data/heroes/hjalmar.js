@@ -6,8 +6,9 @@
  * teleported; flyers float over) springs it: one verb per trap. Foes never see them (no AI hazard), so traps punish the
  * paths enemies walk on their own turns and every push, pull and swap the party makes.
  * Passive "Monkey Business": every trap a foe springs gives the party 5 Hype (the crowd loves a pratfall) and (Nov 18,
- * conditional healing, "The Laugh Track") he laughs so hard he heals 5 HP (via 'lift:hjalmar'); his hero item Canned
- * Laughter (D9's item heal, now the amplifier) adds 4 more, 9 in all. Both live in spring(); trapValue prices the laugh.
+ * conditional healing, "The Laugh Track"; v3.7 lift: 7, was 5) he laughs so hard he heals 7 HP (via 'lift:hjalmar'); his
+ * hero item Canned Laughter (D9's item heal, now the amplifier) adds 4 more, 11 in all. Both live in spring(); trapValue
+ * prices the laugh.
  * Registers: hero hjalmar, 11 skills (hja_*), status hja_slipped, 6 trap objects, 4 hero items, a loading tip.
  * Public helpers for tests / other content: DD.Hjalmar (setTrap, spring, traps, canTrapAt, gloveTiles, KINDS...).
  */
@@ -19,7 +20,7 @@
   const HERO = 'hjalmar';
   const SLIPPED = 'hja_slipped';
   const TRAP_HYPE = 5;                      // Monkey Business: party Hype per trap a foe springs
-  const LAUGH_HEAL = 5;                     // Monkey Business (Nov 18, The Laugh Track): HP he heals per trap a foe springs
+  const LAUGH_HEAL = 7;                     // Monkey Business (Nov 18, The Laugh Track; v3.7 lift 5 -> 7): HP he heals per trap sprung
   const CANNED_HEAL = 4;                    // Canned Laughter: that many HP more per trap (D9's item heal, now its bonus)
   const COCONUT = 'hja_coconut', POMADE = 'hja_pomade', SACK = 'hja_prop_sack', CANNED = 'hja_canned_laughter';
   const BANANA = '#ffd84a', BANANA_DARK = '#c99a1c', FUR = '#8b5a2b', FUR_DARK = '#5e3a1e', FACE = '#ecc9a0';
@@ -54,7 +55,7 @@
     for (const k in u.items) if (u.items[k] === id) return true;
     return false;
   }
-  /** The laugh's heal for him: Monkey Business' 5, plus Canned Laughter's 4 while he wears it. */
+  /** The laugh's heal for him: Monkey Business' LAUGH_HEAL, plus Canned Laughter's 4 while he wears it. */
   function laughHeal(u) { return LAUGH_HEAL + (hasItem(u, CANNED) ? CANNED_HEAL : 0); }
   /** AutoPlay's shared heal price (DD.AutoPlay.healWorth, E2), with the same formula as a fallback. */
   function healWorth(u, n) {
@@ -148,8 +149,8 @@
 
   /**
    * The trap on (x, y) springs on `foe`: it is used up, its one effect happens, and (Monkey Business) when it is
-   * Hjalmar's the party gains 5 Hype and he laughs so hard he heals 5 HP (+4 with Canned Laughter): once per trap, a
-   * firecracker that hits three foes is one laugh. Returns true if a trap sprang.
+   * Hjalmar's the party gains 5 Hype and he laughs so hard he heals LAUGH_HEAL (+4 with Canned Laughter): once per
+   * trap, a firecracker that hits three foes is one laugh. Returns true if a trap sprang.
    */
   function spring(x, y, foe) {
     const t = G().tile(x, y);
@@ -489,8 +490,8 @@
   }
   /**
    * AutoPlay's worth of setting a trap on ctx.target now: the best foe likely to walk into it (+ a little for the next
-   * best), plus the laugh's heal when he is hurt (Monkey Business' 5, Canned Laughter's 4 more), less when another trap
-   * of his is already right there. 0 when no foe is coming its way.
+   * best), plus the laugh's heal when he is hurt (Monkey Business' LAUGH_HEAL, Canned Laughter's 4 more), less when
+   * another trap of his is already right there. 0 when no foe is coming its way.
    */
   function trapValue(ctx, kind) {
     const me = ctx && ctx.user, p = ctx && ctx.target, s = S();
@@ -931,8 +932,8 @@
       'then laughs until he falls over. He steals hats, gold and dignity. He has never once said sorry, and he means it.',
     color: '#e0a53a',
     unlock: null,
-    stats: { hp: 22, ap: 3, mov: 5, armor: 0, init: 4 },
-    growth: { hp: 3 },
+    stats: { hp: 26, ap: 3, mov: 5, armor: 0, init: 4 },   // v3.7 lift: 22 -> 26 HP, +3 -> +4 a level
+    growth: { hp: 4 },
     flags: { hop: true },
     sprite: HJA_SPRITE,
     basic: 'hja_basic',

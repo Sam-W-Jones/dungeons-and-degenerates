@@ -8,7 +8,8 @@
  *   never below 1 HP). Passive "Collateral Damage" (his own onAnyDeath hook): every foe that dies first pays off 4.
  * - Nov 18 "Class Action Settlement" (conditional healing): a rune burst that hits 2 or more foes heals its owner the
  *   rune's `settle` (Glyph of Warding's level at placement: 3 / 4 / 4), once per round (unit.data.cor.settled = round),
- *   labelled 'lift:corelos'.
+ *   labelled 'lift:corelos'. v3.7 lift: suing a boss is a class action too: a burst that hits a boss heals him the same
+ *   (classAction(hits)); AutoPlay's runeValue reads a boss within 2 of the rune the same way.
  * Public helpers for tests / other content: DD.Corelos (runes, placeRune, burst, burstAll, debt, addDebt, payOff...).
  */
 (function () {
@@ -26,7 +27,7 @@
   const QUILL_BONUS = 2;
   const NOTARIZED_DEBT = 10;
   const SETTLE = [3, 4, 4];       // Glyph I-III: a rune burst that hits 2+ foes heals him this (once per round, Nov 18)
-  const CLASS_SIZE = 2;           // foes a burst must hit to count as a class action
+  const CLASS_SIZE = 2;           // foes a burst must hit to count as a class action (or one boss: v3.7 lift)
   const VIOLET = '#b77bff', VIOLET_LIGHT = '#e6d0ff', CRIMSON = '#c8203f', GOLD = '#e8c45a', PARCH = '#f3e6c4';
 
   function A() { return DD.Act; }
@@ -172,17 +173,24 @@
       hits.push({ unit: v, dealt: A().damage(owner, v, amount, { tags: ['cor_rune', 'arcane'], noHighGround: true }) });
     });
     if (d.root && opts.trigger && active(opts.trigger)) A().addStatus(opts.trigger, 'root', { turns: 1 }, owner);
-    if (hits.length >= CLASS_SIZE) settleUp(owner, d.settle === undefined ? SETTLE[0] : d.settle);
+    if (classAction(hits)) settleUp(owner, d.settle === undefined ? SETTLE[0] : d.settle);
     return hits;
   }
 
+  /**
+   * A burst's hits ({ unit, dealt }) make a class action: 2+ foes, or a boss (v3.7 lift: "suing a boss is a class
+   * action"; bosses come alone, so the old count almost never fired in their fights).
+   */
+  function classAction(hits) {
+    return !!hits && (hits.length >= CLASS_SIZE || hits.some(function (h) { return !!h && A().isBoss(h.unit); }));
+  }
   /** The round's class action is still unclaimed (pure: never creates his scratch). */
   function canSettle(owner) {
     const s = S(), d = owner && owner.data && owner.data.cor;
     return !!s && active(owner) && !(d && d.settled === s.round);
   }
   /**
-   * Class Action Settlement (Nov 18): a burst hit 2+ foes; its owner heals n, once per round. Always called while the
+   * Class Action Settlement (Nov 18): a burst hit 2+ foes (or a boss, v3.7); its owner heals n, once per round. Always called while the
    * condition holds (0 HP at full HP: the round's settlement is spent all the same); FX and bark only when it healed.
    */
   function settleUp(owner, n) {
@@ -383,11 +391,12 @@
     });
     if (ctx.L && ctx.L.root && v > 0) v += 1.5;
     v = Math.min(v, 1.5 * dmg);
-    // Nov 18: a crowd near the rune may make its burst a class action (the heal comes later: no dry run sees it)
+    // Nov 18: a crowd near the rune may make its burst a class action (the heal comes later: no dry run sees it);
+    // v3.7 lift: so may one boss near it
     if (ctx.L && ctx.L.settle > 0 && canSettle(me)) {
-      let near = 0;
-      s.units.forEach(function (f) { if (isFoe(me, f) && dist(f, p) <= 2) near++; });
-      if (near >= CLASS_SIZE) v += 0.4 * healWorth(me, ctx.L.settle);
+      let near = 0, boss = false;
+      s.units.forEach(function (f) { if (isFoe(me, f) && dist(f, p) <= 2) { near++; if (A().isBoss(f)) boss = true; } });
+      if (near >= CLASS_SIZE || boss) v += 0.4 * healWorth(me, ctx.L.settle);
     }
     return v;
   }
@@ -412,7 +421,7 @@
     area: { shape: 'custom', fn: function (ctx) { return ctx && ctx.target ? burstTiles(ctx.target) : []; } },
     desc: function (L, user) {
       return 'Inscribe a rune (max ' + RUNE_CAP + '): when a foe steps on it, ' + (L.root ? 'that foe is Rooted and ' : '') +
-        'foes on and next to it take ' + (L.rune + quillBonus(user)) + ' damage. A burst that hits ' + CLASS_SIZE +
+        'foes on and next to it take ' + (L.rune + quillBonus(user)) + ' damage. A burst that hits a boss or ' + CLASS_SIZE +
         ' or more foes is a class action: you heal ' + L.settle + ' HP (once per round).';
     },
     flavor: 'Monsters never read the fine print. Or look at the floor.',
@@ -741,7 +750,7 @@
       'He paints exploding runes exactly where monsters are about to step, buys power on credit, and lets the dead pay his tab.',
     color: '#9b5cff',
     unlock: null, // all heroes are available from the start (v2, user request)
-    stats: { hp: 24, ap: 3, mov: 4, armor: 0, init: 1 },
+    stats: { hp: 26, ap: 3, mov: 4, armor: 0, init: 1 },   // v3.7 lift: hp 24 -> 26
     growth: { hp: 4 },
     flags: {},
     sprite: {
@@ -803,7 +812,7 @@
         'Josiah, is that beak mask OSHA compliant?', 'Basanos, the werewolf clause is not boilerplate.'],
       signature: ['Did you even READ the fine print?!', 'Section 9, Clause 4: you lose.', 'Objection sustained. By me. Forever.',
         'Clause 666: you all sit this one out.'],
-      // Nov 18: a rune burst that hits 2+ foes heals him (Class Action Settlement, the heal > 0)
+      // Nov 18: a rune burst that hits 2+ foes (or a boss: v3.7 lift) heals him (Class Action Settlement, the heal > 0)
       settle: ['Class action! I\'m the class.', 'Settled out of court. Mostly out of you.', 'Pleasure doing business.'],
     },
   });
@@ -811,7 +820,7 @@
   // ---- public helpers (tests, other content) ---------------------------------------------------------------
   DD.Corelos = {
     RUNE_CAP: RUNE_CAP, PAYOFF: PAYOFF, CARD_PAYOFF: CARD_PAYOFF, QUILL_BONUS: QUILL_BONUS,
-    SETTLE: SETTLE.slice(), CLASS_SIZE: CLASS_SIZE, canSettle: canSettle,
+    SETTLE: SETTLE.slice(), CLASS_SIZE: CLASS_SIZE, canSettle: canSettle, classAction: classAction,
     runes: runeTiles, runesNear: runesNear, placeRune: placeRune, burst: burst, burstAll: burstAll,
     debt: debtOf, addDebt: addDebt, payOff: payOff, payoffFor: payoffFor, runeValue: runeValue, debtRelief: debtRelief,
   };

@@ -373,14 +373,14 @@
   });
 
   // ---- 2b. the surge heals him (D9, Nov 12: sustain from his own verbs) ------------------------------------------
-  T.suite('hero_marwyn: MAGNIFICENT SURGE heals him 8 HP (once per surge, never after the fight is decided)', function (t) {
+  T.suite('hero_marwyn: MAGNIFICENT SURGE heals him 10 HP (v3.7 lift, was 8; once per surge, never after the fight is decided)', function (t) {
     const HEAL = DD.Marwyn.SURGE_HEAL;
-    t.eq(HEAL, 8, 'DD.Marwyn.SURGE_HEAL = 8');
+    t.eq(HEAL, 10, 'DD.Marwyn.SURGE_HEAL = 10 (v3.7 lift, was 8)');
     const h = DD.getHero('marwyn');
-    // [Nov 18] "heals 8 HP, +2 for each foe he has Taunted, max +6" (the Standing Ovation suite pins the whole clause)
-    t.ok(/heals 8 HP/.test(h.passive.desc) && words(h.passive.desc) <= 45, 'passive desc names the heal, ≤ 45 words (' + words(h.passive.desc) + '): ' + h.passive.desc);
+    // [Nov 18] "heals 8 HP, +2 for each foe he has Taunted, max +6" (v3.7 lift: 10 HP) (the Standing Ovation suite pins the whole clause)
+    t.ok(/heals 10 HP/.test(h.passive.desc) && words(h.passive.desc) <= 45, 'passive desc names the heal, ≤ 45 words (' + words(h.passive.desc) + '): ' + h.passive.desc);
     const maxed = DD.getStatus('mrw_magnificence').desc({ id: 'mrw_magnificence', stacks: 5, turns: -1, data: {} });
-    t.ok(/MAXED/.test(maxed) && /he heals 8 HP/.test(maxed), 'the maxed meter names the heal: ' + maxed);
+    t.ok(/MAXED/.test(maxed) && /he heals 10 HP/.test(maxed), 'the maxed meter names the heal: ' + maxed);
     t.ok(!/heals/.test(DD.getStatus('mrw_magnificence').desc({ id: 'mrw_magnificence', stacks: 3, turns: -1, data: {} })), 'the meter at 3 keeps its short text');
     /** The surge's own heals on Marwyn while fn runs (a wild magic effect's heal is tagged 'wildmagic' and not counted). */
     function surgeHeals(m, fn) {
@@ -401,7 +401,7 @@
       try { fn(); } finally { WM.apply = ap; }
       return n;
     }
-    // hurt by 10: the surging Ginger Snap (a normal hit on the brute) heals him exactly 8
+    // hurt by 10: the surging Ginger Snap (a normal hit on the brute) heals him exactly 10
     fight({ enemies: [{ id: 'test_brute', x: 3, y: 4 }] });
     let m = M();
     m.hp = m.maxHp - 10;
@@ -414,7 +414,7 @@
     t.eq(foes()[0].hp, 50 - 4, 'the surging hit is still a normal hit (5 − 1 armor)');
     const log = DD.Combat.state.log.map(function (l) { return l.text; });
     t.ok(log.indexOf('MAGNIFICENT SURGE! The crowd goes wild, and Marwyn basks in it.') >= 0, 'logged: the crowd goes wild, and Marwyn basks in it');
-    t.ok(log.indexOf('Marwyn heals 8 HP.') >= 0, 'logged: Marwyn heals 8 HP.');
+    t.ok(log.indexOf('Marwyn heals 10 HP.') >= 0, 'logged: Marwyn heals 10 HP.');
     // a smaller wound: the heal stops at max HP (no overheal); at full HP the surge still happens, healing nothing
     fight({ enemies: [{ id: 'test_brute', x: 3, y: 4 }] });
     m = M();
@@ -427,7 +427,7 @@
     setStacks(m, 5);
     fx = tameMagic(function () { heals = surgeHeals(m, function () { use(t, m, m.basic, 3, 4, 'surge at full HP'); }); });
     t.ok(fx === 1 && m.hp === m.maxHp && heals.length === 1 && heals[0].healed === 0, 'full HP: the surge goes off, heals 0');
-    // real wild magic, several seeds: exactly one surge heal of 8 each time, before the effect (whatever it does)
+    // real wild magic, several seeds: exactly one surge heal of 10 each time, before the effect (whatever it does)
     let ok = 0;
     for (let i = 0; i < 10; i++) {
       fight({ seed: 500 + i, enemies: [{ id: 'test_brute', x: 3, y: 4 }, { id: 'test_grunt', x: 7, y: 7 }] });
@@ -468,7 +468,7 @@
     heals = surgeHeals(m, function () { use(t, m, m.basic, 3, 4, 'basic at 4 (fills the meter)'); });
     t.ok(stacks(m) === 5 && heals.length === 0 && m.hp === m.maxHp - 10, 'the skill that fills the meter heals nothing');
     // the tip
-    const tips = (DD.defs.narration.tips || []).filter(function (l) { return /MAGNIFICENT SURGE heals Marwyn 8 HP/.test(l); });
+    const tips = (DD.defs.narration.tips || []).filter(function (l) { return /MAGNIFICENT SURGE heals Marwyn 10 HP/.test(l); });
     t.ok(tips.length === 1 && tips[0].length <= 140, 'a loading tip: ' + tips[0]);
   });
 
@@ -505,7 +505,7 @@
 
   // ---- 4. LOOK AT MARWYN! ---------------------------------------------------------------------------------------
   T.suite('hero_marwyn: LOOK AT MARWYN! at every level (Taunt works on the foes\' own turns)', function (t) {
-    [[4, 2, 2], [6, 2, 2], [8, 3, 4]].forEach(function (e, i) {
+    [[6, 2, 2], [8, 2, 2], [10, 3, 4]].forEach(function (e, i) {
       const lv = i + 1;
       fight({ heroes: [{ x: 4, y: 4 }], enemies: [{ id: 'test_grunt', x: 4, y: 2 }, { id: 'test_grunt', x: 5, y: 3 }, { id: 'test_grunt', x: 6, y: 5 }, { id: 'test_grunt', x: 4, y: 7 }, { id: 'test_grunt', x: 8, y: 8 }] });
       const m = M();
@@ -533,7 +533,7 @@
     t.ok(calm.hits[calm.mage.id] > 0, 'control: without the shout the grunt goes for the wounded mage');
     t.ok(!loud.hits[loud.mage.id] && loud.mage.hp === 3, 'Taunted: on its turn it leaves the mage alone');
     t.eq(loud.hits[loud.m.id], 4, '... and stabs Marwyn instead');
-    t.ok(loud.block === 4 && loud.m.hp === loud.m.maxHp, 'his Block still stood on the grunt\'s turn and ate the stab');
+    t.ok(loud.block === 6 && loud.m.hp === loud.m.maxHp, 'his Block still stood on the grunt\'s turn and ate the stab');
     t.ok(DD.Combat.current() === loud.m && DD.Combat.state.round === 2 && loud.m.block === 0, 'his own next turn: the Block is gone');
     t.ok(!has(loud.g, 'taunt'), 'the Taunt ended with the grunt\'s turn');
   });
@@ -1099,7 +1099,7 @@
     });
     try { DD.Combat.endTurn(); } finally { off(); }
     t.ok(seen[e1.id] && seen[e1.id].stun && seen[e1.id].taunt && seen[e1.id].root && seen[e2.id].taunt && seen[e2.id].root, 'on the foes\' turns: Stun, Taunt and Root are up');
-    t.ok(seen[e1.id].block === 4 && seen[e2.id].block === 4, 'his Block stood through every enemy turn');
+    t.ok(seen[e1.id].block === 6 && seen[e2.id].block === 6, 'his Block stood through every enemy turn');
     t.ok(!has(e1, 'stun') && !has(e1, 'taunt') && !has(e1, 'root') && !has(e2, 'taunt') && !has(e2, 'root'), 'each debuff ended with that foe\'s turn');
     t.ok(DD.Combat.current() === m && m.block === 0 && has(m, 'thorns') && has(m, 'mrw_rage'), 'his next turn: Block gone, Thorns and Rage still up');
     m.ap = 0;
@@ -1530,8 +1530,8 @@
   T.suite('hero_marwyn: conditional heal (Nov 18)', function (t) {
     const p0 = DD.problems.length;
     const MW = DD.Marwyn;
-    t.ok(MW.SURGE_HEAL === 8 && MW.OVATION_PER === 2 && MW.OVATION_CAP === 6, 'DD.Marwyn: SURGE_HEAL 8, OVATION_PER 2, OVATION_CAP 6');
-    t.eq([0, 1, 2, 3, 4, 9].map(MW.ovationHeal).join(','), '8,10,12,14,14,14', 'ovationHeal: 8, +2 per Taunted foe, max +6');
+    t.ok(MW.SURGE_HEAL === 10 && MW.OVATION_PER === 2 && MW.OVATION_CAP === 6, 'DD.Marwyn: SURGE_HEAL 10 (v3.7 lift, was 8), OVATION_PER 2, OVATION_CAP 6');
+    t.eq([0, 1, 2, 3, 4, 9].map(MW.ovationHeal).join(','), '10,12,14,16,16,16', 'ovationHeal: 10, +2 per Taunted foe, max +6');
     /** The labelled surge heals while fn runs (real ones; previews' dry runs left out). */
     function lifts(fn) {
       const out = [], orig = DD.Act.heal;
@@ -1565,8 +1565,8 @@
       return { m: m, grunts: grunts };
     }
 
-    // 1. fires: 0 / 2 / 4 foes Taunted by him → 8 / 12 / 14 (once per surge, src Marwyn, via lift:marwyn)
-    [[0, 8], [1, 10], [2, 12], [3, 14], [4, 14]].forEach(function (c) {
+    // 1. fires: 0 / 2 / 4 foes Taunted by him → 10 / 14 / 16 (once per surge, src Marwyn, via lift:marwyn)
+    [[0, 10], [1, 12], [2, 14], [3, 16], [4, 16]].forEach(function (c) {
       const f = surgeFight(c[0]);
       t.eq(MW.tauntedBy(f.m), c[0], c[0] + ' Taunted: tauntedBy counts them');
       const hp = f.m.hp, h0 = healStat(f.m);
@@ -1579,12 +1579,12 @@
     let f = surgeFight(2, { heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 1, y: 1 }], by: function () { return hero('test_knight'); } });
     let hp = f.m.hp;
     tame(function () { use(t, f.m, f.m.basic, 3, 4, 'surge, foes Taunted by the knight'); });
-    t.eq(f.m.hp - hp, 8, 'foes Taunted by someone else: no bonus (8)');
+    t.eq(f.m.hp - hp, 10, 'foes Taunted by someone else: no bonus (10)');
     f = surgeFight(3);
     A().kill(f.grunts[0], f.m);
     hp = f.m.hp;
     tame(function () { use(t, f.m, f.m.basic, 3, 4, 'surge, one Taunted foe dead'); });
-    t.eq(f.m.hp - hp, 12, 'a dead Taunted foe is no audience: 3 Taunted, 1 dead → 12');
+    t.eq(f.m.hp - hp, 14, 'a dead Taunted foe is no audience: 3 Taunted, 1 dead → 14');
     // War Cry's fresh taunts count (the surge runs after the skill resolved)
     fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 3 }, { id: 'test_grunt', x: 2, y: 6, hpMult: 3 }, { id: 'test_grunt', x: 8, y: 8 }] });
     let m = M();
@@ -1594,12 +1594,12 @@
     hp = m.hp;
     tame(function () { use(t, m, wc, m.x, m.y, 'surging War Cry'); });
     t.eq(MW.tauntedBy(m), 2, 'War Cry taunted the two foes within 2');
-    t.eq(m.hp - hp, 12, 'the surge on War Cry sees its fresh taunts: 8 + 2 × 2 = 12');
+    t.eq(m.hp - hp, 14, 'the surge on War Cry sees its fresh taunts: 10 + 2 × 2 = 14');
     // full HP: still one labelled call (a fire for the sim), heals 0
     f = surgeFight(2);
     f.m.hp = f.m.maxHp;
     let calls = tame(function () { return lifts(function () { use(t, f.m, f.m.basic, 3, 4, 'surge at full HP'); }); });
-    t.ok(calls.length === 1 && calls[0].healed === 0 && calls[0].n === 12, 'full HP: one labelled call of 12 that heals 0');
+    t.ok(calls.length === 1 && calls[0].healed === 0 && calls[0].n === 14, 'full HP: one labelled call of 14 that heals 0');
     // 3. caps: the Hand Mirror's two effects still heal once
     f = surgeFight(2, { heroes: [{ x: 2, y: 4, items: ['mrw_hand_mirror'] }] });
     hp = f.m.hp;
@@ -1609,7 +1609,7 @@
       WM.apply = function (id) { fx++; return { id: id, good: true }; };
       try { use(t, f.m, f.m.basic, 3, 4, 'mirror surge, 2 Taunted'); } finally { WM.apply = ap; }
     });
-    t.ok(fx === 2 && calls.length === 1 && f.m.hp - hp === 12, 'Hand Mirror: two effects, one heal of 12 (' + fx + ', ' + calls.length + ', +' + (f.m.hp - hp) + ')');
+    t.ok(fx === 2 && calls.length === 1 && f.m.hp - hp === 14, 'Hand Mirror: two effects, one heal of 14 (' + fx + ', ' + calls.length + ', +' + (f.m.hp - hp) + ')');
     // 4. never revives: a downed Marwyn's surge heals nobody
     f = surgeFight(2, { heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 1, y: 1 }] });
     A().damage(null, f.m, 999, { cause: 'other' });
@@ -1619,14 +1619,14 @@
     // 5. desc == execute: passive, the MAXED meter and the tip carry the constants
     const h = DD.getHero('marwyn');
     t.eq(h.passive.desc, 'Each of his skills that reaches a foe adds 1 MAGNIFICENCE. At 5, his next skill also unleashes a MAGNIFICENT SURGE ' +
-      '(random good wild magic, +10 party Hype, and he heals 8 HP, +2 for each foe he has Taunted, max +6) and resets the meter.', 'the plan\'s exact passive');
+      '(random good wild magic, +10 party Hype, and he heals 10 HP, +2 for each foe he has Taunted, max +6) and resets the meter.', 'the plan\'s exact passive (v3.7 lift: 10)');
     const clause = 'he heals ' + MW.SURGE_HEAL + ' HP, +' + MW.OVATION_PER + ' for each foe he has Taunted, max +' + MW.OVATION_CAP + ')';
     t.ok(h.passive.desc.indexOf(clause) >= 0, 'passive: built from the constants');
     const maxed = DD.getStatus('mrw_magnificence').desc({ id: 'mrw_magnificence', stacks: 5, turns: -1, data: {} });
     t.ok(maxed.slice(-clause.length - 1) === clause + '.', 'MAXED line ends "... ' + clause + '.": ' + maxed);
     const tips = (DD.defs.narration.tips || []).filter(function (l) { return /MAGNIFICENT SURGE heals Marwyn/.test(l); });
     // [heal QA-6] the tip carries the cap, as the passive and the MAXED line do
-    t.ok(tips.length === 1 && tips[0] === 'Every MAGNIFICENT SURGE heals Marwyn 8 HP, +2 for each foe he has Taunted (max +6). Applause is a medical treatment. Ask him.', 'the tip: ' + tips[0]);
+    t.ok(tips.length === 1 && tips[0] === 'Every MAGNIFICENT SURGE heals Marwyn 10 HP, +2 for each foe he has Taunted (max +6). Applause is a medical treatment. Ask him.', 'the tip: ' + tips[0]);
     t.ok(tips[0].indexOf('(max +' + MW.OVATION_CAP + ')') >= 0, 'the tip\'s cap is built from OVATION_CAP');
     t.ok(tips[0].length <= 140, 'the tip fits (' + tips[0].length + ')');
 
@@ -1635,7 +1635,7 @@
     const pv = tame(function () { return DD.Combat.preview(f.m, f.m.basic, 3, 4); });
     const pe = pv.perUnit[f.m.id] || {};
     const lo = pe.healMin === undefined ? pe.heal : pe.healMin, hi = pe.healMax === undefined ? pe.heal : pe.healMax;
-    t.ok(lo === 12 && hi === 12, 'the surging Ginger Snap\'s preview shows +12 on him (' + pe.text + ')');
+    t.ok(lo === 14 && hi === 14, 'the surging Ginger Snap\'s preview shows +14 on him (' + pe.text + ')');
     // 7. barks
     // [heal QA-4] the two ovation lines claim a heal: their own key, never in the surge pool (which keeps its old four)
     const sb = h.barks.surge || [], ob = h.barks.ovation || [];
@@ -1677,5 +1677,36 @@
     t.ok(w.barks.indexOf('ovation') < 0 && !w.log.some(function (l) { return /Standing ovation/.test(l); }), 'full HP: no ovation bark, no ovation line');
     const errs = DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); });
     t.eq(errs.length, 0, 'no swallowed errors' + (errs.length ? ' — ' + errs[0].slice(0, 160) : ''));
+  });
+
+  // ---- v3.7 lift (Fair Fights, "the healers": lift the others, never lower anyone) ------------------------------------
+  T.suite('hero_marwyn: v3.7 lift — LOOK AT MARWYN! gives 6 / 8 / 10 Block, the MAGNIFICENT SURGE heals 10 (+2 per Taunted foe, max +6)', function (t) {
+    const p0 = DD.problems.length, MW = DD.Marwyn, d = DD.getSkill('mrw_war_cry');
+    const OLD = [4, 6, 8], NEW = [6, 8, 10];
+    NEW.forEach(function (b, i) {
+      const lv = i + 1, L = DD.skillLevel(d, lv);
+      t.ok(L.block === b && L.block > OLD[i], 'L' + lv + ': ' + b + ' Block (v3.6: ' + OLD[i] + ')');
+      t.eq(d.desc(L), 'Taunt every foe within ' + L.r + ' tiles and gain ' + b + ' Block.', 'L' + lv + ' desc says ' + b);
+      // execute and the HUD preview (the dry run AutoPlay reads) agree
+      fight({ enemies: [{ id: 'test_grunt', x: 4, y: 3 }, { id: 'test_grunt', x: 8, y: 8 }] });
+      const m = M(), sl = give(m, 'mrw_war_cry', lv);
+      const pv = DD.Combat.preview(m, sl, m.x, m.y), pe = (pv && pv.perUnit[m.id]) || {};
+      t.eq(pe.block, b, 'L' + lv + ': the preview shows +' + b + ' Block on him');
+      use(t, m, sl, m.x, m.y, 'War Cry L' + lv);
+      t.eq(m.block, b, 'L' + lv + ': he gains ' + b + ' Block');
+    });
+    // the surge: 10, +2 per foe he Taunted, max +6
+    t.ok(MW.SURGE_HEAL === 10 && MW.ovationHeal(0) === 10 && MW.ovationHeal(3) === 16 && MW.ovationHeal(9) === 16, 'ovationHeal: 10, 16 at the cap');
+    fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 3 }, { id: 'test_grunt', x: 2, y: 6, hpMult: 3 }, { id: 'test_grunt', x: 8, y: 8 }] });
+    const m = M(), wc = give(m, 'mrw_war_cry', 1);
+    m.hp = m.maxHp - 20;
+    setStacks(m, 5);
+    const WM = DD.WildMagic, ap = WM.apply, hp0 = m.hp;
+    WM.apply = function (id) { return { id: id, good: true }; };
+    try { use(t, m, wc, m.x, m.y, 'surging War Cry'); } finally { WM.apply = ap; }
+    t.eq(m.hp - hp0, 14, 'a surging War Cry that Taunts 2: 10 + 2 × 2 = 14 HP');
+    t.eq(m.block, 6, 'and its 6 Block');
+    t.ok(/heals 10 HP, \+2 for each foe he has Taunted, max \+6\)/.test(DD.getHero('marwyn').passive.desc), 'the passive says 10');
+    t.eq(DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); }).length, 0, 'no swallowed errors');
   });
 })();

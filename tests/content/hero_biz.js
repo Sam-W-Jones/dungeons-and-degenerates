@@ -201,7 +201,7 @@
     t.eq(h.color, '#3a86d4', 'blueprint blue');
     t.eq(h.unlock, null, 'available from the start (unlock: null)');
     t.eq(h.pronoun, 'he', 'pronoun he');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 22, ap: 3, mov: 4, armor: 0, init: -1 }), 'stats 22 HP / 3 AP / move 4 / armor 0 / init −1');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 24, ap: 3, mov: 4, armor: 0, init: -1 }), 'stats 24 HP (v3.7 lift: 22) / 3 AP / move 4 / armor 0 / init −1');
     t.eq(h.growth.hp, 3, '+3 HP a level');
     t.ok(h.stats.hp + 3 * h.growth.hp >= 29, 'L4 HP ' + (h.stats.hp + 3 * h.growth.hp) + ' ≥ the act-3 floor of 29');
     t.eq(JSON.stringify(h.flags), '{}', 'no flags');
@@ -1163,7 +1163,7 @@
     fight({ heroes: [{ x: 4, y: 4, items: ['biz_spare_tail'] }, { id: 'test_knight', x: 0, y: 0 }], enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 4, y: 5 }] });
     u = B();
     bots(t, [8, 8], [0, 8]);
-    t.eq(u.maxHp, 26, '+4 max HP (26)');
+    t.eq(u.maxHp, 28, '+4 max HP (28: 24 since the v3.7 lift)');
     let lines = [];
     const calls = healCalls(function () { lines = logged(/drops his tail/, function () { A().damage(at(5, 4), u, 999, { cause: 'skill' }); }); });
     t.ok(!u.downed && u.hp === 1, 'a hit that would down him: 1 HP');
@@ -1633,15 +1633,15 @@
     fight({ heroes: [{ x: 1, y: 4, level: 3, items: ['biz_spare_tail', 'biz_warranty'] }], enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
     let u = B();
     t.ok(u.hp === u.maxHp && u.block === 0, 'combat start: full HP, no Block (no shield)');
-    // the same bask at 21/22 and at 3/22 (no threshold)
-    [[21, 22], [3, 6]].forEach(function (c) {
+    // the same bask at 23/24 and at 3/24 (24 max HP since the v3.7 lift) (no threshold)
+    [[23, 24], [3, 6]].forEach(function (c) {
       fight({ heroes: [{ x: 1, y: 4 }], enemies: [{ id: 'test_grunt', x: 8, y: 8 }] });
       u = B();
       bots(t, [2, 4], [1, 5]);
       use(t, u, give(u, 'biz_overclock', 1), 2, 4, 'Overclock');
       u.hp = c[0];
       const calls = healCalls(function () { DD.Combat.endTurn(); });
-      t.ok(u.hp === c[1] && lifts(calls).length === 1 && lifts(calls)[0].n === 3, 'at ' + c[0] + '/22 the bask is the same 3 (→ ' + u.hp + ')');
+      t.ok(u.hp === c[1] && lifts(calls).length === 1 && lifts(calls)[0].n === 3, 'at ' + c[0] + '/24 the bask is the same 3 (→ ' + u.hp + ')');
     });
     // nothing else in the kit gives him HP; no Act.heal ever aims at a robot
     fight({ heroes: [{ x: 1, y: 1, items: ['biz_warranty', 'biz_spare_tail'] }], enemies: [{ id: 'test_grunt', x: 4, y: 4, hpMult: 6 }, { id: 'test_grunt', x: 6, y: 4, hpMult: 6 }] });

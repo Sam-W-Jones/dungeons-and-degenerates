@@ -1,16 +1,19 @@
 /* Dungeons and Degenerates — tests/content/enemies_act3.js
- * Suites "enemies_act3: …" for js/data/enemies/act3.js under v2 (initiative, enemies act at once on their turn, only the
- * elites' signature moves wind up): registry + sprites + initiative modifiers, every enemy skill fired as an action now
- * (damage and riders == desc), the gimmicks (imp blink + marks, fire floors, charm / confuse for the hero's next turn,
- * piercing beams with friendly fire and the overtime nap, dispel + silence, d20 tables, shield wall until each ally's
- * turn, hoard guarding + Block at the end of the dragon's turns / thieves / stolen gold, the three wind-ups and their
- * counterplay, monologue interrupt + yank-and-swing + intermission, compounding debt per own turn), every enemy's turns
- * (it acts, uses its gimmick, damage only inside its areas, no wind-ups for non-elites), v2 targeting and attacks of
- * opportunity (styles, who strikes a hero walking away and for how much, brutes stick / the imp dives / ranged back off,
- * custom planners price the reactions; the inspect-panel lines say all of it), previews vs reality, odd conditions (no
- * swallowed warnings), encounter objectives under initiative, no one-shots at the act's level band, and AutoPlay sims
- * with the fixture party at levels 4-6 (soft "winnable / it hurts" bands on the totals; per-encounter win rates and HP
- * lost logged with verbose=1; more seeds with sims=N).
+ * Suites "enemies_act3: …" for js/data/enemies/act3.js under v2 (initiative, enemies act at once on their turn; the
+ * elites' signature moves and, since v3.7, three normal enemies' moves wind up): registry + sprites + initiative modifiers,
+ * every enemy skill fired as an action now (damage and riders == desc), the gimmicks (imp blink + marks, fire floors,
+ * charm / confuse for the hero's next turn, piercing beams with friendly fire and the overtime nap, dispel + silence, d20
+ * tables, shield wall until each ally's turn, hoard guarding + Block at the end of the dragon's turns / thieves / stolen
+ * gold, the wind-ups and their counterplay, monologue interrupt + yank-and-swing + intermission, compounding debt per own
+ * turn), every enemy's turns (it acts, uses its gimmick, damage only inside its areas, wind-ups only the listed ones), v2
+ * targeting and attacks of opportunity (styles, who strikes a hero walking away and for how much, brutes stick / the imp
+ * dives / ranged back off, custom planners price the reactions; the inspect-panel lines say all of it), previews vs
+ * reality, odd conditions (no swallowed warnings), encounter objectives under initiative, no one-shots at the act's level
+ * band, and AutoPlay sims with the fixture party at levels 4-6 (soft "winnable / it hurts" bands on the totals;
+ * per-encounter win rates and HP lost logged with verbose=1; more seeds with sims=N).
+ * v3.7 "Fair Fights" (B2): move or shoot through every act-3 planner (bestWithin, plan's approach + re-aim, blinkSpot,
+ * impPlan, the dragon / Death Knight noMove paths), the three normal wind-ups (marked a turn ahead, a stun cancels them),
+ * the Bearded Devil from HR and the Minotaur Middle Manager, the two rosters, and the plan's ranges / line of sight table.
  */
 (function () {
   'use strict';
@@ -20,10 +23,12 @@
 
   const TEAM = ['test_knight', 'test_cleric', 'test_mage', 'test_rogue'];
   const ENEMIES = ['a3_imp_influencer', 'a3_hell_hound', 'a3_mind_flayer', 'a3_eyeball_intern', 'a3_rules_lawyer', 'a3_nat1_golem',
-    'a3_kobold_shield', 'a3_succubus_coach', 'a3_backup_dancer', 'a3_red_dragon', 'a3_death_knight', 'a3_pit_fiend'];
+    'a3_kobold_shield', 'a3_succubus_coach', 'a3_backup_dancer', 'a3_hr_devil', 'a3_mino_manager', 'a3_red_dragon', 'a3_death_knight', 'a3_pit_fiend'];
   const ELITES = ['a3_red_dragon', 'a3_death_knight', 'a3_pit_fiend'];
   // each elite's one announced wind-up (DESIGN §8 v2: everything else every enemy does happens at once on its turn)
   const SIGNATURE = { a3_red_dragon: 'a3_dragon_breath', a3_death_knight: 'a3_dk_monologue', a3_pit_fiend: 'a3_fiend_audit' };
+  // v3.7 (plan §2.1): three normal enemies wind one move up too (⏳, marked tiles, a stun cancels it)
+  const WINDUP = Object.assign({ a3_eyeball_intern: 'a3_eye_overtime', a3_nat1_golem: 'a3_golem_toss', a3_mino_manager: 'a3_mino_bull' }, SIGNATURE);
   const ENCOUNTERS = ['a3_hellhound_walkies', 'a3_influencer_collab', 'a3_self_help_seminar', 'a3_trial_by_combat', 'a3_cursed_dice_night',
     'a3_kobold_pep_rally', 'a3_snack_heist', 'a3_intern_orientation', 'a3_hoarders_lair', 'a3_very_dramatic_entrance', 'a3_tax_season'];
   const HP_BAND = { minion: [14, 18], normal: [28, 40], elite: [120, 150] };
@@ -103,10 +108,11 @@
         if (Lv.dmg) t.ok(new RegExp('(^|[^0-9])' + Lv.dmg + '(?![0-9])').test(d0), sid + ': desc shows its damage ' + Lv.dmg);
         if (Lv.r && s.target && typeof s.target.range === 'function') t.ok(new RegExp('up to ' + Lv.r + ' tiles').test(d0), sid + ': desc states its range ' + Lv.r);
         t.ok(['self', 'ground', 'unit'].indexOf(s.anchor) >= 0, sid + ': anchor');
-        // v2: no telegraph wording; only the elites' signature moves are wind-ups (and say so)
+        // v2: no telegraph wording; only the wind-ups (the elites' signatures, v3.7 three normal moves) say "Wind-up:"
         t.ok(!/telegraph|tracked|after a .*delay|charges for a round|for a round, then/i.test(d0), sid + ': no v1 telegraph wording: ' + d0);
-        const sig = SIGNATURE[id] === sid;
-        t.ok(/^Wind-up:/.test(d0) === sig, sid + (sig ? ': the signature desc starts with "Wind-up:"' : ': acts at once (no "Wind-up:")'));
+        const sig = WINDUP[id] === sid;
+        t.ok(/^(⏳ )?Wind-up:/.test(d0) === sig, sid + (sig ? ': the wind-up desc starts with "Wind-up:"' : ': acts at once (no "Wind-up:")'));
+        t.eq(DD.AI.windupOnly(s), sig, sid + (sig ? ': windupOnly' : ': not windupOnly'));
       });
       ['spawn', 'attack', 'hurt', 'death'].forEach(function (k) {
         const lines = e.barks && e.barks[k];
@@ -127,7 +133,7 @@
     // quick pests act early, lumbering brutes late (DESIGN §4.1)
     const init = function (id) { return DD.getEnemy(id).init; };
     t.ok(init('a3_imp_influencer') >= 3 && init('a3_hell_hound') >= 2 && init('a3_backup_dancer') >= 2, 'imps, hounds and dancers are quick');
-    t.ok(init('a3_nat1_golem') <= -2 && init('a3_death_knight') < 0, 'the golem lumbers, the Death Knight is fashionably late');
+    t.ok(init('a3_nat1_golem') <= -2 && init('a3_death_knight') < 0 && init('a3_mino_manager') < 0, 'the golem lumbers, the Death Knight is fashionably late, middle management is late to everything');
     ['a3_imp_influencer', 'a3_red_dragon', 'a3_death_knight', 'a3_pit_fiend'].forEach(function (id) { t.ok(!!DD.getEnemy(id).passive, id + ': its gimmick is an inspect-panel passive'); });
     // anchors are mixed across the roster, and silhouettes are distinct
     const anchors = {};
@@ -197,23 +203,28 @@
 
   // =========================================================================================================
   T.suite('enemies_act3: minions and normals hit for exactly what their desc says', function (t) {
-    // Imp: Go Live (fire + Mark, 6 tiles, no line of sight), Hot Take (consumes the Mark)
+    // Imp: Go Live (fire + Mark, v3.7: 4 tiles in line of sight), Hot Take (v3.7: point-blank; consumes the Mark)
     quiet({ w: 11, heroes: [H('test_mage', 4, 4)], enemies: [E('a3_imp_influencer', 1, 4)] });
     let imp = one('a3_imp_influencer'), mage = DD.Combat.heroes()[0], hp = mage.hp;
     t.ok(act(imp, 'a3_imp_golive', mage), 'Go Live! resolves at once');
     t.eq(hp - mage.hp, L('a3_imp_golive').dmg, 'Go Live deals ' + L('a3_imp_golive').dmg + ' fire');
     t.eq(st(mage, 'marked') && st(mage, 'marked').stacks, L('a3_imp_golive').mark, 'and Marks ' + L('a3_imp_golive').mark);
     hp = mage.hp;
+    t.ok(!act(imp, 'a3_imp_hottake', mage) && mage.hp === hp, 'Hot Take is point-blank: 3 tiles away it fizzles');
+    A().teleport(mage, 2, 4);
     act(imp, 'a3_imp_hottake', mage);
-    t.eq(hp - mage.hp, L('a3_imp_hottake').dmg + L('a3_imp_golive').mark, 'Hot Take ' + L('a3_imp_hottake').dmg + ' + the ' + L('a3_imp_golive').mark + ' Mark');
+    t.eq(hp - mage.hp, L('a3_imp_hottake').dmg + L('a3_imp_golive').mark, 'next to it: Hot Take ' + L('a3_imp_hottake').dmg + ' + the ' + L('a3_imp_golive').mark + ' Mark');
     t.ok(!has(mage, 'marked'), 'Mark consumed');
-    DD.Grid.tile(3, 4).t = 'wall';
     A().teleport(mage, 1 + L('a3_imp_golive').r, 4);
     hp = mage.hp;
-    t.ok(act(imp, 'a3_imp_golive', mage) && hp - mage.hp === L('a3_imp_golive').dmg, 'Go Live! reaches ' + L('a3_imp_golive').r + ' tiles, through a wall');
+    t.ok(act(imp, 'a3_imp_golive', mage) && hp - mage.hp === L('a3_imp_golive').dmg, 'Go Live! reaches ' + L('a3_imp_golive').r + ' tiles');
     A().teleport(mage, 2 + L('a3_imp_golive').r, 4);
     hp = mage.hp;
     t.ok(!act(imp, 'a3_imp_golive', mage) && mage.hp === hp, '...not ' + (L('a3_imp_golive').r + 1));
+    A().teleport(mage, 1 + L('a3_imp_golive').r, 4);
+    DD.Grid.tile(3, 4).t = 'wall';
+    hp = mage.hp;
+    t.ok(!act(imp, 'a3_imp_golive', mage) && mage.hp === hp, '...and not through a wall (v3.7: line of sight)');
 
     // Hell Hound: breath cone (friends too) + fire floor; bite (also objects)
     quiet({ heroes: [H('test_mage', 3, 4), H('test_rogue', 4, 5)], enemies: [E('a3_hell_hound', 2, 4), E('a3_imp_influencer', 4, 3)] });
@@ -275,8 +286,13 @@
     const flHp = fl.hp;
     A().damage(r3, fl, 6);
     t.eq(fl.hp, flHp, 'a charmed hero can\'t damage the charmer');
+    // v3.7: the advice needs line of sight
+    quiet({ w: 11, heroes: [H('test_mage', 5, 4)], enemies: [E('a3_mind_flayer', 1, 4)], terrain: function (tl) { if (tl.x === 3 && tl.y === 4) tl.t = 'wall'; } });
+    const fl2 = one('a3_mind_flayer'), m3b = DD.Combat.heroes()[0], hp3b = m3b.hp;
+    t.ok(!act(fl2, 'a3_flayer_advice', m3b) && m3b.hp === hp3b && !has(m3b, 'charmed'), 'Unsolicited Life Advice: not through a wall (v3.7: line of sight)');
 
-    // Eyeball Intern: piercing stare hits coworkers; the overtime beam fires at once down 8 tiles, then it passes out
+    // Eyeball Intern: piercing stare hits coworkers; the overtime beam (v3.7: wound up, landed here with useNow to check
+    // its numbers; the wind-up itself: "v3.7 wind-ups") hits 8 tiles down a line, then it passes out
     quiet({ w: 11, h: 9, heroes: [H('test_mage', 3, 4), H('test_rogue', 9, 4)], enemies: [E('a3_eyeball_intern', 1, 4), E('a3_imp_influencer', 5, 4)] });
     const eye = one('a3_eyeball_intern');
     imp = one('a3_imp_influencer');
@@ -296,7 +312,7 @@
     imp.hp = imp.maxHp;
     hp4 = [m4.hp, imp.hp, r4.hp];
     t.eq(area(eye, 'a3_eye_overtime', { x: 2, y: 4 }).length, L('a3_eye_overtime').len, 'overtime: an 8-tile line');
-    t.ok(act(eye, 'a3_eye_overtime', { x: 2, y: 4 }) && eye.intents.length === 0, 'overtime: fires at once (no charging, nothing pending)');
+    t.ok(act(eye, 'a3_eye_overtime', { x: 2, y: 4 }) && eye.intents.length === 0, 'overtime: the beam resolves (nothing left pending)');
     t.ok([hp4[0] - m4.hp, hp4[1] - imp.hp, hp4[2] - r4.hp].every(function (d) { return d === L('a3_eye_overtime').dmg; }), 'overtime: ' + L('a3_eye_overtime').dmg + ' to the mage, the coworker and the rogue 8 tiles out');
     t.ok(has(eye, 'stun') && DD.AI.reachOf(eye).tiles.size === 0, 'then it passes out: Stunned (no reach on its next turn)');
     t.ok(DD.AI.act(eye) === false, 'it loses that turn');
@@ -315,7 +331,9 @@
     A().removeStatus(m5, 'silenced');
     DD.Grid.tile(3, 4).t = 'wall';
     A().teleport(m5, 1 + L('a3_lawyer_objection').r, 4);
-    t.ok(act(law, 'a3_lawyer_objection', m5) && has(m5, 'silenced'), 'it reaches ' + L('a3_lawyer_objection').r + ' tiles, through a wall');
+    t.ok(!act(law, 'a3_lawyer_objection', m5) && !has(m5, 'silenced'), 'not through a wall (v3.7: line of sight)');
+    DD.Grid.tile(3, 4).t = 'stone';
+    t.ok(act(law, 'a3_lawyer_objection', m5) && has(m5, 'silenced'), 'it reaches ' + L('a3_lawyer_objection').r + ' tiles in the open');
     A().removeStatus(m5, 'silenced');
     A().teleport(m5, 2 + L('a3_lawyer_objection').r, 4);
     t.ok(!act(law, 'a3_lawyer_objection', m5) && !has(m5, 'silenced'), '...not further');
@@ -412,17 +430,17 @@
       t.ok(s.round === 3 && !has(mage, c[1]), c[0] + ': round 3: it covered exactly that one turn');
     });
 
-    // the overtime nap (applied on its own turn) costs the eyeball exactly its next turn
+    // v3.7: the overtime beam is wound up on its turn and lands at the start of its next one; the nap costs that turn
     live({ w: 11, h: 9, initiative: 'enemiesFirst', heroes: [H('test_mage', 2, 4), H('test_rogue', 4, 4)], enemies: [E('a3_eyeball_intern', 8, 4)] });
     const eye = one('a3_eyeball_intern');
     const [m2, r2] = DD.Combat.heroes();
-    t.ok(m2.hp === m2.maxHp - L('a3_eye_overtime').dmg && r2.hp === r2.maxHp - L('a3_eye_overtime').dmg, 'round 1: two heroes in its line: the overtime beam, at once');
-    t.ok(has(eye, 'stun') && eye.intents.length === 0, 'it passed out (nothing pending)');
+    t.ok(!!windup(eye, 'a3_eye_overtime') && m2.hp === m2.maxHp && r2.hp === r2.maxHp, 'round 1: two heroes in its line: the overtime beam is wound up, nothing lands yet');
+    let eyeDid = used(eye, function () { DD.Combat.endRound(); });
+    t.ok(m2.hp === m2.maxHp - L('a3_eye_overtime').dmg && r2.hp === r2.maxHp - L('a3_eye_overtime').dmg, 'round 2: it lands on both at the start of its turn (they stayed on the glow)');
+    t.ok(eyeDid.join(',') === 'a3_eye_overtime' && !windup(eye) && !has(eye, 'stun'), 'then it slept through that turn (nothing else: ' + eyeDid.join(', ') + ') and woke up after it');
     const hp2 = [m2.hp, r2.hp];
-    DD.Combat.endRound();
-    t.ok(m2.hp === hp2[0] && r2.hp === hp2[1] && !has(eye, 'stun'), 'round 2: it slept through its turn, then woke up');
-    DD.Combat.endRound();
-    t.ok(m2.hp + r2.hp < hp2[0] + hp2[1], 'round 3: it is back at work (a plain stare)');
+    eyeDid = used(eye, function () { DD.Combat.endRound(); });
+    t.ok(m2.hp + r2.hp < hp2[0] + hp2[1] && eyeDid.indexOf('a3_eye_stare') >= 0, 'round 3: it is back at work (a plain stare: ' + eyeDid.join(', ') + ')');
 
     // Inspired from the pep talk lasts for each ally's next 2 turns
     quiet({ heroes: [H('test_mage', 8, 8)], enemies: [E('a3_succubus_coach', 1, 4), E('a3_hell_hound', 2, 4)] });
@@ -492,17 +510,19 @@
     const ghp = gs.hp, hhp = hs.hp;
     act(gs, 'a3_golem_toss', hs);
     t.ok(gs.hp === ghp && hhp - hs.hp >= L('a3_golem_toss').dmg, 'the golem is inside the splash but never hits itself');
-    // its turn: a hero within a step → the d20 swing; far away → the dice lob (no wind-up either way)
+    // its turn: a hero within a step → the d20 swing at once; far away → (v3.7) the dice lob is wound up from where it stands
     quiet({ w: 11, h: 9, heroes: [H('test_mage', 3, 4)], enemies: [E('a3_nat1_golem', 4, 4)] });
     let g = one('a3_nat1_golem');
     let did = used(g, function () { DD.AI.act(g); });
     t.ok(did.length === 1 && did[0] === 'a3_golem_roll' && g.intents.length === 0, 'adjacent: Roll to Hit, at once (' + did.join(', ') + ')');
     quiet({ w: 11, h: 9, heroes: [H('test_mage', 1, 4)], enemies: [E('a3_nat1_golem', 8, 4)] });
     g = one('a3_nat1_golem');
+    const gAt = key(g);
     did = used(g, function () { DD.AI.act(g); });
-    t.ok(did.length === 1 && did[0] === 'a3_golem_toss', 'out of melee reach: the dice lob (' + did.join(', ') + ')');
+    t.ok(did.length === 0 && !!windup(g, 'a3_golem_toss') && key(g) === gAt, 'out of melee reach: the dice lob is wound up from where it stands (' + did.join(', ') + ')');
+    g.intents.length = 0;
     did = used(g, function () { DD.AI.act(g); });
-    t.ok(did.length <= 1 && did.indexOf('a3_golem_toss') < 0, 'the lob is on cooldown next turn: it lumbers closer instead');
+    t.ok(did.indexOf('a3_golem_toss') < 0 && !windup(g, 'a3_golem_toss') && key(g) !== gAt, 'the lob is on cooldown next turn: it lumbers closer instead');
   });
 
   // =========================================================================================================
@@ -516,8 +536,12 @@
     const did = used(imp, function () { DD.AI.act(imp); });
     const d = DD.Grid.dist(from, imp);
     t.ok(imp.x < 8 && d > 0 && d <= 5, 'blinked ' + d + ' tiles (≤ 5) across a wall it can\'t walk through');
-    t.ok(did.length === 1 && totalHp(DD.Combat.heroes()) < hp && imp.intents.length === 0, 'and shot a hero at once (' + did.join(', ') + ')');
+    // v3.7 move or shoot: no hero within a blink + a step for a Hot Take, and no Go Live! after a blink
+    t.ok(did.length === 0 && totalHp(DD.Combat.heroes()) === hp && imp.intents.length === 0, 'nothing fired after the blink (' + did.join(', ') + ')');
     t.ok(DD.Combat.foesOf(imp).every(function (h) { return DD.Grid.dist(h, imp) > 1; }), 'it keeps out of melee reach');
+    const hpB = totalHp(DD.Combat.heroes());
+    const did2 = used(imp, function () { DD.AI.act(imp); });
+    t.ok(did2.length === 1 && totalHp(DD.Combat.heroes()) < hpB, 'its next turn: it posts (' + did2.join(', ') + ')');
     quiet({ w: 11, h: 11, terrain: wallX, heroes: [H('test_knight', 1, 5)], enemies: [E('a3_imp_influencer', 9, 5)] });
     const imp2 = one('a3_imp_influencer');
     A().addStatus(imp2, 'root', { turns: 1 });
@@ -530,7 +554,7 @@
   // weak; attacks of opportunity: each enemy's first melee skill, and its inspect-panel line says which.
   const STYLE = { a3_imp_influencer: 'assassin', a3_mind_flayer: 'ranged', a3_eyeball_intern: 'ranged', a3_succubus_coach: 'ranged' };
   const AOO = { a3_hell_hound: 'a3_hound_bite', a3_rules_lawyer: 'a3_lawyer_motion', a3_nat1_golem: 'a3_golem_roll', a3_kobold_shield: 'a3_kobold_spear',
-    a3_death_knight: 'a3_dk_cleave', a3_pit_fiend: 'a3_fiend_smack' };
+    a3_hr_devil: 'a3_hr_glaive', a3_mino_manager: 'a3_mino_touchbase', a3_death_knight: 'a3_dk_cleave', a3_pit_fiend: 'a3_fiend_smack' };
   function passiveText(id, u) { const p = DD.getEnemy(id).passive; return p ? (typeof p.desc === 'function' ? p.desc(u || null) : p.desc) : ''; }
 
   T.suite('enemies_act3: targeting styles, attacks of opportunity and what the inspect panel says', function (t) {
@@ -539,7 +563,7 @@
       const u = one(id), want = STYLE[id] || 'melee';
       t.eq(DD.AI.styleOf(u).style, want, id + ': targeting style ' + want);
       t.eq(DD.AI.isDiver(u), want === 'assassin', id + (want === 'assassin' ? ': a diver (goes for the weak)' : ': not a diver'));
-      const sl = DD.Act.opportunitySlot(u);
+      const sl = u.flags && u.flags.noOpportunity ? null : DD.Act.opportunitySlot(u);   // flags.noOpportunity: it never strikes one
       t.eq(sl ? sl.id : null, AOO[id] || null, id + ': attack of opportunity = ' + (AOO[id] || 'none'));
       const pd = passiveText(id, u);
       t.ok(pd.length > 60 && !/undefined|NaN/.test(pd), id + ': an inspect-panel line for its turn: ' + pd.slice(0, 60) + '…');
@@ -549,6 +573,7 @@
       t.ok(!/telegraph/i.test(pd), id + ': no telegraph wording');
     });
     t.ok(DD.getEnemy('a3_imp_influencer').flags.noProvoke, 'imps blink (never provoke): flags.noProvoke says so');
+    t.ok(DD.getEnemy('a3_imp_influencer').flags.noOpportunity, 'v3.7: the point-blank Hot Take is no attack of opportunity (flags.noOpportunity)');
 
     // each attack of opportunity hits for its desc number when a hero walks away (test_mage: armor 0)
     Object.keys(AOO).forEach(function (id) {
@@ -565,7 +590,9 @@
       t.ok(DD.Combat.move(m, 4, 8), id + ': the mage walks away');
       off();
       t.ok(!!seen && seen.attacker === u && seen.skillId === AOO[id], id + ': it strikes as she leaves (' + (seen && seen.skillId) + ')');
-      t.eq(hp - m.hp, want, id + ': for ' + want + ' (the desc number)');
+      // the HR devil's glaive Bleeds: the rest of her walk is a move action, so it ends with the Bleed tick
+      const tick = id === 'a3_hr_devil' ? L(AOO[id]).bleed : 0;
+      t.eq(hp - m.hp, want + tick, id + ': for ' + want + ' (the desc number)' + (tick ? ' + the ' + tick + ' Bleed tick of her walk' : ''));
       if (id === 'a3_rules_lawyer') t.ok(m.y === 7, 'the Motion shoves her 2 tiles and her walk ends there (at y ' + m.y + ')');
       if (id === 'a3_pit_fiend') t.ok(has(m, 'a3_debt'), 'the smack adds its Debt too');
     });
@@ -589,20 +616,23 @@
     mg.hp = L('a3_hound_pounce').dmg - 2;
     DD.AI.act(one('a3_hell_hound'));
     t.ok(mg.downed, 'a sure kill still tempts it: it pounces on the mage');
-    // the imp dives: a full-HP knight right in front of it, a wounded mage further off → the mage
-    quiet({ w: 11, h: 11, heroes: [H('test_knight', 5, 6), H('test_mage', 2, 9)], enemies: [E('a3_imp_influencer', 5, 3)] });
+    // the imp dives: a full-HP knight it could go live on from where it hovers, a wounded mage a blink away → it blinks next
+    // to the mage and slides into her DMs (v3.7: Hot Take is point-blank)
+    quiet({ w: 11, h: 11, heroes: [H('test_knight', 5, 6), H('test_mage', 3, 7)], enemies: [E('a3_imp_influencer', 5, 3)] });
     [kn, mg] = DD.Combat.heroes();
     mg.hp = Math.ceil(mg.maxHp * 0.6);
     hp0 = [kn.hp, mg.hp];
-    DD.AI.act(one('a3_imp_influencer'));
-    t.ok(mg.hp < hp0[1] && kn.hp === hp0[0], 'the imp goes for the weakest hero it can reach (mage ' + hp0[1] + ' → ' + mg.hp + ', knight untouched)');
-    t.ok(DD.Combat.heroes().every(function (h) { return DD.Grid.dist(h, one('a3_imp_influencer')) >= 2; }), '...from a spot out of melee reach');
-    // ranged units keep their distance: the eyeball next to the mage (no melee basic: free to leave) backs off, then stares
+    did = used(one('a3_imp_influencer'), function () { DD.AI.act(one('a3_imp_influencer')); });
+    t.ok(mg.hp < hp0[1] && kn.hp === hp0[0], 'the imp goes for the weakest hero it can reach (mage ' + hp0[1] + ' → ' + mg.hp + ', knight untouched; ' + did.join(', ') + ')');
+    t.ok(did.join(',') === 'a3_imp_hottake' && DD.Grid.dist(mg, one('a3_imp_influencer')) === 1, '...blinking in next to her for a Hot Take');
+    // ranged units keep their distance: the eyeball next to the mage (no melee basic: free to leave) either backs off or
+    // stares from where it floats (v3.7 move or shoot: never both)
     quiet({ w: 11, h: 9, heroes: [H('test_mage', 3, 4)], enemies: [E('a3_eyeball_intern', 4, 4)] });
     mg = DD.Combat.heroes()[0];
     const eye = one('a3_eyeball_intern');
     DD.AI.act(eye);
-    t.ok(DD.Grid.dist(eye, mg) >= 2 && mg.hp < mg.maxHp, 'the eyeball steps back to ' + DD.Grid.dist(eye, mg) + ' tiles, then stares');
+    const backed = DD.Grid.dist(eye, mg) >= 2, stared = mg.hp < mg.maxHp;
+    t.ok(backed !== stared, 'the eyeball ' + (backed ? 'steps back to ' + DD.Grid.dist(eye, mg) + ' tiles (no stare after the float)' : 'stares from where it floats'));
 
     // custom planners price the attacks of opportunity too: a nearly dead Death Knight next to the knight never walks
     // to the better monologue spot through the knight's lethal reaction; he swings at the knight instead
@@ -647,7 +677,7 @@
   });
 
   // =========================================================================================================
-  T.suite('enemies_act3: every enemy takes sensible turns (acts at once, areas honest, no wind-ups but the elites\')', function (t) {
+  T.suite('enemies_act3: every enemy takes sensible turns (acts at once, areas honest, wind-ups only the listed ones)', function (t) {
     const watch = T.contentHelpers && T.contentHelpers.watchAreas;
     ENEMIES.forEach(function (id) {
       const run = function (w) {
@@ -658,12 +688,12 @@
         const winds = [], skills = [];
         let stray = 0;
         const offW = DD.Events.on('windup:start', function (e) { if (e.unit === u) winds.push(e.intent.skillId); });
-        const offE = DD.Events.on('turn:end', function (e) { if (e.unit === u && windup(u) && !SIGNATURE[id]) stray++; });
+        const offE = DD.Events.on('turn:end', function (e) { if (e.unit === u && windup(u) && !WINDUP[id]) stray++; });
         DD.Act.addRule({ id: 'a3t_sk', name: 'Skills', hooks: { onSkillUsed: function (ctx) { if (ctx.user === u) skills.push(ctx.skill.id); } } });
         try { for (let r = 0; r < 3 && !s.result && !u.dead; r++) DD.Combat.endRound(); } finally { offW(); offE(); }
         t.ok(skills.length > 0 || u.dead, id + ': used its skills within 3 rounds (' + skills.join(', ') + ')');
         t.ok(skills.every(function (sid) { return DD.getEnemy(id).skills.indexOf(sid) >= 0; }), id + ': only its own skills');
-        if (SIGNATURE[id]) t.ok(winds.every(function (sid) { return sid === SIGNATURE[id]; }), id + ': its only wind-up is ' + SIGNATURE[id] + ' (' + winds.join(', ') + ')');
+        if (WINDUP[id]) t.ok(winds.every(function (sid) { return sid === WINDUP[id]; }), id + ': its only wind-up is ' + WINDUP[id] + ' (' + winds.join(', ') + ')');
         else t.ok(!winds.length && !stray, id + ': never winds up (everything happens on its turn)');
       };
       if (watch) {
@@ -938,13 +968,15 @@
     const h3 = m3.hp;
     act(dk3, 'a3_dk_grip', m3);
     t.ok(h3 - m3.hp === L('a3_dk_grip').dmg && m3.x === 5 && m3.y === 4, 'Come Hither, Darling: frost damage and pulled 3 tiles next to him');
-    // the spectral chain needs no line of sight and reaches 6 (but not an adjacent hero)
+    // v3.7: the chain needs line of sight (the pull is kept) and reaches 6 (but not an adjacent hero)
     quiet({ heroes: [H('test_mage', 5, 4)], enemies: [E('a3_death_knight', 1, 2)], terrain: function (tl) { if (tl.x === 3 && tl.y === 3) tl.t = 'wall'; } });
     const dk4 = one('a3_death_knight'), m4 = DD.Combat.heroes()[0];
     t.ok(!DD.Grid.los(dk4, m4) && DD.Grid.dist(dk4, m4) === 6, 'a wall between them, 6 tiles apart');
     let h4 = m4.hp;
+    t.ok(!act(dk4, 'a3_dk_grip', m4) && m4.hp === h4 && DD.Grid.dist(dk4, m4) === 6, 'the chain can\'t reach round the wall (v3.7: line of sight)');
+    DD.Grid.tile(3, 3).t = 'stone';
     act(dk4, 'a3_dk_grip', m4);
-    t.ok(h4 - m4.hp === L('a3_dk_grip').dmg && DD.Grid.dist(dk4, m4) < 6, 'the chain still grabs and pulls (no line of sight needed)');
+    t.ok(h4 - m4.hp === L('a3_dk_grip').dmg && DD.Grid.dist(dk4, m4) < 6, 'in sight 6 tiles away: it grabs and pulls');
     A().teleport(m4, 2, 2);
     h4 = m4.hp;
     t.ok(!act(dk4, 'a3_dk_grip', m4) && m4.hp === h4, 'a hero hugging him is too close to reel in (it fizzles)');
@@ -1150,7 +1182,7 @@
             case 'stealth': DD.Combat.heroes().forEach(function (h) { A().addStatus(h, 'stealth', { turns: 2 }); }); break;
             case 'invuln': DD.Combat.heroes().forEach(function (h) { A().addStatus(h, 'invulnerable', { turns: 2 }); }); break;
           }
-          if (SIGNATURE[id] === sid) { DD.AI.windUp(u, sid, target, {}); (u.intents || []).forEach(function (it) { DD.AI.describe(u, it); DD.AI.intentTiles(u, it); }); }
+          if (WINDUP[id] === sid) { DD.AI.windUp(u, sid, target, {}); (u.intents || []).forEach(function (it) { DD.AI.describe(u, it); DD.AI.intentTiles(u, it); }); }
           DD.AI.useNow(u, sid, target, {});
           DD.AI.useNow(u, sid, target, {});
           DD.AI.act(u);
@@ -1294,7 +1326,7 @@
       a3_pit_fiend: Math.max(top('a3_fiend_smack'), top('a3_fiend_invoice')) + 1,              // one attack (+ the Debt it adds)
     };
     ENEMIES.forEach(function (id) {
-      const max = turnMax[id] || Math.max.apply(null, DD.getEnemy(id).skills.map(function (sid) { return SIGNATURE[id] === sid ? 0 : top(sid); }));
+      const max = turnMax[id] || Math.max.apply(null, DD.getEnemy(id).skills.map(function (sid) { return WINDUP[id] === sid ? 0 : top(sid); }));
       t.ok(max < frail, id + ': its biggest turn (' + max + ', wind-ups aside) leaves a full-HP level-4 hero standing (' + frail + ' HP)');
     });
     // and nothing lands in round 1 that was not visible: wind-ups need a turn first
@@ -1481,7 +1513,7 @@
   T.suite('enemies_act3: playtest fixes (Nov 12) — wind-ups are not instant reach, pronouns, the golem\'s articles', function (t) {
     const n0 = DD.problems.length;
     // robustness-3: the three elite wind-ups are windupOnly, so threat shading / AutoPlay never read them as an instant hit
-    Object.keys(SIGNATURE).forEach(function (id) { t.ok(DD.AI.windupOnly(DD.getSkill(SIGNATURE[id])), SIGNATURE[id] + ' is windupOnly'); });
+    Object.keys(WINDUP).forEach(function (id) { t.ok(DD.AI.windupOnly(DD.getSkill(WINDUP[id])), WINDUP[id] + ' is windupOnly'); });
     quiet({ w: 14, h: 12, heroes: [H('test_knight', 1, 5)], enemies: [E('a3_red_dragon', 9, 6)] });
     const far = DD.Combat.heroes()[0], dragon = one('a3_red_dragon');
     const reach = DD.AI.reachOf(dragon);
@@ -1519,5 +1551,392 @@
       t.ok(gol.indexOf('(' + Math.round(Lr.dmg * f) + ' to each foe; a 20 deals ' + Math.round(Lr.crit * f)) >= 0, diff + ' golem: ' + Math.round(Lr.dmg * f) + ' / ' + Math.round(Lr.crit * f) + ' — ' + gol);
     });
     t.eq(DD.problems.slice(n0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+
+  // =========================================================================================================
+  // v3.7 "Fair Fights" (plan §2.0-2.1, B2 enemies-3): move or shoot, line of sight, wind-ups for three normal enemies, two
+  // new kinds (Bearded Devil from HR, Minotaur Middle Manager), two rosters
+  // =========================================================================================================
+  function errorsSince(n) { return DD.problems.slice(n).filter(function (p) { return /^Error in /.test(p); }); }
+  function slotOf(u, id) { return DD.Combat.slotsOf(u).filter(function (s) { return s.id === id; })[0]; }
+  /** Land the unit's pending wind-ups now, as at the start of its next turn after the heroes' window (tests only). */
+  function land(u) { (u.intents || []).forEach(function (it) { it.window = 0; }); return DD.Combat._action(function () { return DD.AI.resolveWindups(u); }); }
+  /** Run fn with these skills flagged fromStand (restored after): drives a planner path with a skill that is not one. */
+  function asFromStand(ids, fn) {
+    const saved = ids.map(function (id) { const s = DD.getSkill(id); return [s, Object.prototype.hasOwnProperty.call(s, 'fromStand'), s.fromStand]; });
+    ids.forEach(function (id) { DD.getSkill(id).fromStand = true; });
+    try { return fn(); } finally { saved.forEach(function (p) { if (p[1]) p[0].fromStand = p[2]; else delete p[0].fromStand; }); }
+  }
+  /**
+   * One AI turn of `id`'s real planner, after a forced walk from `from` to `to` (then no move left) or standing on `to`
+   * from the start (no walk): { walked: { used, at }, still: { used, at } }. after(u) runs once it stands on `to`.
+   */
+  function afterWalk(cfg, id, from, to, after) {
+    const def = DD.getEnemy(id), real = def.ai;
+    const run = function (walk) {
+      quiet(Object.assign({ w: 11, h: 9 }, cfg, { enemies: [E(id, walk ? from.x : to.x, walk ? from.y : to.y)].concat(cfg.more || []) }));
+      const u = one(id);
+      def.ai = function (unit, api) {
+        if (walk) api.moveTo(unit, to.x, to.y);
+        unit.mov = 0;
+        if (after) after(unit);
+        return typeof real === 'function' ? real(unit, api) : api.defaultTurn(unit, real);   // a style: the default turn
+      };
+      let did;
+      try { did = used(u, function () { DD.AI.act(u); }); } finally { def.ai = real; }
+      return { used: did, at: key(u) };
+    };
+    return { walked: run(true), still: run(false) };
+  }
+
+  T.suite('enemies_act3: v3.7 move or shoot — after a walk or a blink no fromStand skill fires, in every act-3 planner', function (t) {
+    const n0 = DD.problems.length;
+    // the real fromStand skills, through the planner each enemy uses
+    const CASES = [
+      { id: 'a3_eyeball_intern', skill: 'a3_eye_stare', hero: { x: 7, y: 4 }, planner: 'eyePlan → default sniper turn' },
+      { id: 'a3_succubus_coach', skill: 'a3_succubus_line', hero: { x: 6, y: 4 }, planner: 'default kiter turn' },
+      { id: 'a3_hr_devil', skill: 'a3_hr_hook', hero: { x: 6, y: 4 }, planner: 'default brute turn' },
+      // Rooted once it stands on its tile: no blink, so Go Live! from there is its only option
+      { id: 'a3_imp_influencer', skill: 'a3_imp_golive', hero: { x: 6, y: 4 }, planner: 'impPlan (no blink: Rooted)',
+        after: function (u) { A().addStatus(u, 'root', { turns: 1 }); } },
+    ];
+    CASES.forEach(function (c) {
+      t.ok(DD.AI.fromStand(DD.getSkill(c.skill)), c.skill + ' is flagged fromStand');
+      const r = afterWalk({ heroes: [H('test_knight', c.hero.x, c.hero.y)] }, c.id, { x: 1, y: 4 }, { x: 3, y: 4 }, c.after);
+      t.ok(r.still.used.indexOf(c.skill) >= 0, c.id + ' (' + c.planner + '): standing on 3,4 it uses ' + c.skill + ' (' + r.still.used.join() + ')');
+      t.ok(r.walked.at === '3,4' && r.walked.used.indexOf(c.skill) < 0, c.id + ' (' + c.planner + '): walked there this turn, ' + c.skill + ' does not fire (' + r.walked.used.join() + ')');
+    });
+    // blinkSpot + impPlan: a hero 8 tiles off. Before v3.7 it blinked 5 and went live at once; now a blink is its move
+    quiet({ w: 11, h: 9, heroes: [H('test_knight', 9, 4)], enemies: [E('a3_imp_influencer', 1, 4)] });
+    let imp = one('a3_imp_influencer');
+    const kn = DD.Combat.heroes()[0], khp = kn.hp;
+    let did = used(imp, function () { DD.AI.act(imp); });
+    t.ok(key(imp) !== '1,4' && did.length === 0 && kn.hp === khp, 'the imp blinks in (to ' + key(imp) + ') and posts nothing that turn (' + did.join() + ')');
+    t.ok(DD.Grid.dist(imp, kn) >= 2 && DD.Grid.dist(imp, kn) <= 4, '...to a spot it can go live from next turn (' + DD.Grid.dist(imp, kn) + ' tiles)');
+    did = used(imp, function () { DD.AI.act(imp); });
+    t.ok(did.length === 1 && kn.hp < khp, 'next turn it posts (' + did.join() + ')');
+    // ...and a blink next to a hero only ever ends in a Hot Take (never Go Live! after the blink)
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 6, 4)], enemies: [E('a3_imp_influencer', 1, 4)] });
+    imp = one('a3_imp_influencer');
+    did = used(imp, function () { DD.AI.act(imp); });
+    const blinked = key(imp) !== '1,4';
+    t.ok(did.length === 1 && (blinked ? did[0] === 'a3_imp_hottake' && DD.Grid.dist(imp, DD.Combat.heroes()[0]) === 1 : did[0] === 'a3_imp_golive'),
+      (blinked ? 'it blinked next to the mage and slid into her DMs' : 'it went live from where it hovers') + ' (' + did.join() + ')');
+
+    // plan(): the approach walk and the re-aim from where it ended (golemPlan's roll, fiendPlan's invoice) — a skill
+    // flagged fromStand for the test never follows the walk; the same turn unflagged does
+    const golemTurn = function () {
+      quiet({ w: 11, h: 9, heroes: [H('test_knight', 5, 4)], enemies: [E('a3_nat1_golem', 1, 4)] });
+      const g = one('a3_nat1_golem');
+      A().setCooldown(g, 'a3_golem_toss', 3);
+      rig(function (r) { const v = r.int(1, 20); return v > 1 && v < 20; });
+      const d = used(g, function () { DD.AI.act(g); });
+      return { used: d, at: key(g) };
+    };
+    let ctl = golemTurn();
+    t.ok(ctl.at !== '1,4' && ctl.used.join() === 'a3_golem_roll', 'golem (control): it lumbers up and rolls (' + ctl.used.join() + ' at ' + ctl.at + ')');
+    let flg = asFromStand(['a3_golem_roll'], golemTurn);
+    t.ok(flg.at !== '1,4' && flg.used.length === 0, 'golem (roll flagged fromStand): it lumbers up, no roll after the walk (' + flg.used.join() + ' at ' + flg.at + ')');
+    const fiendTurn = function () {
+      quiet({ w: 12, h: 9, heroes: [H('test_knight', 10, 4)], enemies: [E('a3_pit_fiend', 1, 4)] });
+      const f = one('a3_pit_fiend');
+      A().setCooldown(f, 'a3_fiend_audit', 3);
+      const d = used(f, function () { DD.AI.act(f); });
+      return { used: d, at: key(f) };
+    };
+    ctl = fiendTurn();
+    t.ok(ctl.at !== '1,4' && ctl.used.join() === 'a3_fiend_invoice', 'fiend (control): 9 tiles off, he walks into range and invoices (' + ctl.used.join() + ')');
+    flg = asFromStand(['a3_fiend_invoice'], fiendTurn);
+    t.ok(flg.at !== '1,4' && flg.used.length === 0, 'fiend (invoice flagged): he walks, no invoice after it (' + flg.used.join() + ')');
+
+    // plan(): a walk cut short (a rule stops it after one tile) re-aims from where it ended; dkPlan then tries the chain
+    // with noMove: the chain (flagged for the test) never follows that walk
+    const dkTurn = function () {
+      quiet({ w: 11, h: 9, heroes: [H('test_knight', 6, 4)], enemies: [E('a3_death_knight', 2, 4)] });
+      const dk = one('a3_death_knight');
+      DD.Act.addRule({ id: 'a3t_halt1', name: 'Halt', hooks: { onEnterTile: function (u) { if (u === dk) DD.Act.stopMove(u); } } });
+      let d;
+      try { d = used(dk, function () { DD.AI.act(dk); }); } finally { DD.Act.removeRule('a3t_halt1'); }
+      return { used: d, at: key(dk) };
+    };
+    ctl = dkTurn();
+    t.ok(ctl.at === '3,4' && ctl.used[0] === 'a3_dk_grip', 'Death Knight (control): his walk is stopped on 3,4, then he chains the knight (' + ctl.used.join() + ')');
+    flg = asFromStand(['a3_dk_grip'], dkTurn);
+    t.ok(flg.at === '3,4' && flg.used.indexOf('a3_dk_grip') < 0, 'Death Knight (chain flagged): stopped on 3,4 after a walk, no chain (' + flg.used.join() + ')');
+
+    // bestWithin (the hoard-bound dragon): the knight is 5 tiles off (past the bite's 4-tile swoop), so it must walk inside
+    // its leash first to bite; flagged, no bite or tail after that walk. (The bite's own swoop moves it during the bite.)
+    const dragonTurn = function () {
+      quiet({ w: 11, h: 11, heroes: [H('test_knight', 5, 10)], enemies: [E('a3_red_dragon', 5, 5)],
+        objects: [{ x: 5, y: 4, id: 'a3_hoard_pile' }, { x: 6, y: 5, id: 'a3_hoard_pile' }] });
+      const dr = one('a3_red_dragon');
+      A().setCooldown(dr, 'a3_dragon_breath', 3);
+      const d = used(dr, function () { DD.AI.act(dr); });
+      return { used: d, at: key(dr) };
+    };
+    ctl = dragonTurn();
+    t.ok(ctl.at !== '5,5' && ctl.used.length === 1, 'dragon (control): it walks inside its leash and strikes (' + ctl.used.join() + ', ends on ' + ctl.at + ')');
+    flg = asFromStand(['a3_dragon_bite', 'a3_dragon_tail'], dragonTurn);
+    t.ok(flg.used.length === 0, 'dragon (bite and tail flagged): no strike after a walk (' + flg.used.join() + ', ends on ' + flg.at + ')');
+    t.eq(errorsSince(n0).length, 0, 'no swallowed errors');
+  });
+
+  T.suite('enemies_act3: v3.7 wind-ups — the eyeball\'s beam, the golem\'s bones and Bull Market mark their tiles a turn ahead, land next turn, a stun cancels them', function (t) {
+    const n0 = DD.problems.length;
+    // Unpaid Overtime Beam: the line is marked; whoever stays on it takes 12 when it lands; then the eye naps
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 2, 4), H('test_rogue', 4, 4)], enemies: [E('a3_eyeball_intern', 8, 4)] });
+    let eye = one('a3_eyeball_intern');
+    const [m1, r1] = DD.Combat.heroes();
+    let did = used(eye, function () { DD.AI.act(eye); });
+    const wu = DD.AI.windups().filter(function (x) { return x.unit === eye; })[0];
+    t.ok(did.length === 0 && !!wu && wu.skillId === 'a3_eye_overtime' && m1.hp === m1.maxHp && r1.hp === r1.maxHp, 'its turn: the beam is wound up (⏳), nothing lands yet');
+    const lane = wu ? wu.tiles.map(key) : [];
+    t.ok(lane.length === Math.min(L('a3_eye_overtime').len, eye.x) && lane.indexOf('2,4') >= 0 && lane.indexOf('4,4') >= 0,
+      'the marked line runs up to 8 tiles (to the table\'s edge) over both heroes (' + lane.join(' ') + ')');
+    t.ok(wu && wu.dmg === L('a3_eye_overtime').dmg, 'the marks say ' + L('a3_eye_overtime').dmg);
+    t.ok(slotOf(eye, 'a3_eye_overtime').cd > 0, 'its cooldown starts when it winds up');
+    A().teleport(r1, 4, 7);
+    land(eye);
+    t.ok(m1.hp === m1.maxHp - L('a3_eye_overtime').dmg && r1.hp === r1.maxHp, 'it lands: the mage stayed on the glow (−' + L('a3_eye_overtime').dmg + '), the rogue stepped off (untouched)');
+    t.ok(has(eye, 'stun') && !windup(eye), 'then it passes out (Stunned) for that turn');
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 2, 4), H('test_rogue', 4, 4)], enemies: [E('a3_eyeball_intern', 8, 4)] });
+    eye = one('a3_eyeball_intern');
+    DD.AI.act(eye);
+    A().addStatus(eye, 'stun', { turns: 1 }, DD.Combat.heroes()[0]);
+    t.ok(!windup(eye), 'a Stun cancels the beam at once');
+    land(eye);
+    t.ok(DD.Combat.heroes().every(function (h) { return h.hp === h.maxHp; }), '...and nothing lands');
+    // the stare is not wound up: one hero in sight, it stares (if it can from where it floats) or keeps its distance
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 4, 4)], enemies: [E('a3_eyeball_intern', 8, 4)] });
+    eye = one('a3_eyeball_intern');
+    DD.AI.act(eye);
+    t.ok(!windup(eye), 'a single hero in line: no beam wound up (it saves it for two)');
+
+    // Throw the Bones: wound up from where it stands at a hero up to 7 away; the hero's tile + the 4 next to it are marked
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 7, 4), H('test_rogue', 7, 5)], enemies: [E('a3_nat1_golem', 1, 4)] });
+    let g = one('a3_nat1_golem');
+    did = used(g, function () { DD.AI.act(g); });
+    const gw = windup(g, 'a3_golem_toss');
+    const gt = gw ? DD.AI.intentTiles(g, gw).map(key) : [];
+    t.ok(did.length === 0 && !!gw && key(g) === '1,4' && gt.length === 5, 'the golem winds up the bones from where it stands: 5 tiles marked (' + gt.join(' ') + ')');
+    const [m2, r2] = DD.Combat.heroes();
+    const aimed = gt.indexOf(key(m2)) >= 0 ? m2 : r2, other = aimed === m2 ? r2 : m2;
+    const onIt = gt.indexOf(key(other)) >= 0;
+    A().teleport(aimed, 9, 8);
+    t.ok(rig(function (r) { return r.int(1, 6) !== r.int(1, 6); }), 'rigged: no doubles');
+    const hpo = other.hp;
+    land(g);
+    t.ok(aimed.hp === aimed.maxHp && (onIt ? other.hp < hpo : other.hp === hpo),
+      'it lands: the hero who stepped off is untouched' + (onIt ? ', the one left on a marked tile is hit (' + (hpo - other.hp) + ')' : ''));
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 7, 4)], enemies: [E('a3_nat1_golem', 1, 4)] });
+    g = one('a3_nat1_golem');
+    DD.AI.act(g);
+    A().addStatus(g, 'stun', { turns: 1 }, DD.Combat.heroes()[0]);
+    land(g);
+    t.ok(!windup(g) && DD.Combat.heroes()[0].hp === DD.Combat.heroes()[0].maxHp, 'a Stun cancels the bones: nothing lands');
+
+    // Bull Market: a lane up to 4 tiles is marked; at the start of his next turn he charges it to the first unit on it
+    const bull = L('a3_mino_bull'), tb = L('a3_mino_touchbase');
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 5, 4)], enemies: [E('a3_mino_manager', 2, 4)] });
+    let mi = one('a3_mino_manager'), mg = DD.Combat.heroes()[0];
+    did = used(mi, function () { DD.AI.act(mi); });
+    let mw = windup(mi, 'a3_mino_bull');
+    let mt = mw ? DD.AI.intentTiles(mi, mw).map(key) : [];
+    t.ok(did.length === 0 && !!mw && key(mi) === '2,4', 'a hero 3 tiles down a straight line: he winds up Bull Market (' + did.join() + ')');
+    t.eq(mt.join(' '), '3,4 4,4 5,4 6,4', 'the marked lane: 4 tiles straight out from him, through the hero');
+    let hp = mg.hp;
+    land(mi);
+    t.ok(hp - mg.hp === bull.dmg && key(mi) === '4,4' && key(mg) === '7,4', 'it lands: he charges to the hero, ' + bull.dmg + ' damage and pushed ' + bull.push + ' (mage at ' + key(mg) + ', he at ' + key(mi) + ')');
+    did = used(mi, function () { DD.AI.act(mi); });
+    t.eq(did.length, 0, 'then he is winded: nothing else that turn');
+    // the hero steps off the lane: he runs the whole lane, nobody hit
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 5, 4)], enemies: [E('a3_mino_manager', 2, 4)] });
+    mi = one('a3_mino_manager'); mg = DD.Combat.heroes()[0];
+    DD.AI.act(mi);
+    A().teleport(mg, 5, 7);
+    land(mi);
+    t.ok(mg.hp === mg.maxHp && key(mi) === '6,4', 'the hero stepped off: he runs the whole lane (to ' + key(mi) + '), nobody hit');
+    // a coworker on the lane stops him short; knocked off his tile, he calls it off; a stun cancels it
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 5, 4)], enemies: [E('a3_mino_manager', 2, 4), E('a3_kobold_shield', 8, 8)] });
+    mi = one('a3_mino_manager'); mg = DD.Combat.heroes()[0];
+    DD.AI.act(mi);
+    A().teleport(one('a3_kobold_shield'), 4, 4);
+    hp = mg.hp;
+    land(mi);
+    t.ok(mg.hp === hp && key(mi) === '3,4' && one('a3_kobold_shield').hp === one('a3_kobold_shield').maxHp, 'a coworker stepped onto the lane: he stops next to it, nobody hit');
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 5, 4)], enemies: [E('a3_mino_manager', 2, 4)] });
+    mi = one('a3_mino_manager'); mg = DD.Combat.heroes()[0];
+    DD.AI.act(mi);
+    A().teleport(mi, 2, 6);
+    hp = mg.hp;
+    land(mi);
+    t.ok(mg.hp === hp && key(mi) === '2,6', 'shoved off his starting tile: he calls the charge off');
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 5, 4)], enemies: [E('a3_mino_manager', 2, 4)] });
+    mi = one('a3_mino_manager'); mg = DD.Combat.heroes()[0];
+    DD.AI.act(mi);
+    A().addStatus(mi, 'stun', { turns: 1 }, mg);
+    land(mi);
+    t.ok(!windup(mi) && mg.hp === mg.maxHp && key(mi) === '2,4', 'a Stun cancels Bull Market');
+    // next to a hero he touches base at once instead (no wind-up)
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 3, 4)], enemies: [E('a3_mino_manager', 2, 4)] });
+    mi = one('a3_mino_manager'); mg = DD.Combat.heroes()[0];
+    did = used(mi, function () { DD.AI.act(mi); });
+    t.ok(did.join() === 'a3_mino_touchbase' && mg.maxHp - mg.hp === tb.dmg && !windup(mi), 'a hero next to him: Let\'s Touch Base, ' + tb.dmg + ' at once');
+    // the real turn flow: wound up on his turn, the heroes get theirs, it lands at the start of his next one
+    quiet({ w: 11, h: 9, enemyAi: true, initiative: 'enemiesFirst', heroes: [H('test_mage', 6, 4)], enemies: [E('a3_mino_manager', 2, 4)] });
+    mi = one('a3_mino_manager'); mg = DD.Combat.heroes()[0];
+    t.ok(!!windup(mi, 'a3_mino_bull') && mg.hp === mg.maxHp, 'round 1 (he acts first): Bull Market wound up, nothing lands');
+    t.ok(/start of Minotaur Middle Manager's next turn/.test(DD.AI.describe(mi, windup(mi)).text), 'the wind-up says when it lands');
+    DD.Combat.endRound();
+    t.ok(mg.maxHp - mg.hp === bull.dmg && !windup(mi), 'round 2: it lands at the start of his turn (the mage stayed on the lane)');
+    // windupOnly: none is an instant strike in the reach shading (their marks show them)
+    ['a3_eye_overtime', 'a3_golem_toss', 'a3_mino_bull'].forEach(function (id) { t.ok(DD.AI.windupOnly(DD.getSkill(id)), id + ' is windupOnly'); });
+    quiet({ w: 11, h: 9, heroes: [H('test_mage', 6, 4)], enemies: [E('a3_mino_manager', 2, 4)] });
+    const rch = DD.AI.reachOf(one('a3_mino_manager'));
+    t.ok(!(rch.tiles.get('6,4') >= bull.dmg), 'the shading shows no instant ' + bull.dmg + ' on a hero 4 tiles down his lane');
+    t.eq(errorsSince(n0).length, 0, 'no swallowed errors');
+  });
+
+  T.suite('enemies_act3: v3.7 Bearded Devil from HR — a reach-2 glaive brute (Exit Interview: 8 + Bleed 2 on 2 tiles) and the office hook', function (t) {
+    const n0 = DD.problems.length;
+    const def = DD.getEnemy('a3_hr_devil'), Lg = L('a3_hr_glaive'), Lh = L('a3_hr_hook');
+    t.ok(def.tier === 'normal' && def.hp >= 28 && def.hp <= 40 && def.aiStyle && def.aiStyle.style === 'melee', 'a normal-tier brute (' + def.hp + ' HP, melee style)');
+    // the glaive: both tiles in front, foes only, Bleed on each
+    quiet({ heroes: [H('test_mage', 4, 4), H('test_rogue', 5, 4)], enemies: [E('a3_hr_devil', 3, 4)] });
+    let hr = one('a3_hr_devil');
+    const [a, b] = DD.Combat.heroes();
+    const ha = a.hp, hb = b.hp;
+    t.ok(act(hr, 'a3_hr_glaive', { x: 4, y: 4 }), 'Exit Interview resolves');
+    t.ok(ha - a.hp === Lg.dmg && hb - b.hp === Lg.dmg, 'Exit Interview: ' + Lg.dmg + ' to each foe on the 2 tiles in front');
+    t.ok(st(a, 'bleed') && st(a, 'bleed').stacks === Lg.bleed && st(b, 'bleed') && st(b, 'bleed').stacks === Lg.bleed, '...and Bleed ' + Lg.bleed + ' on each');
+    quiet({ heroes: [H('test_mage', 5, 4)], enemies: [E('a3_hr_devil', 3, 4), E('a3_kobold_shield', 4, 4)] });
+    hr = one('a3_hr_devil');
+    const m2 = DD.Combat.heroes()[0], h2 = m2.hp, k = one('a3_kobold_shield');
+    act(hr, 'a3_hr_glaive', { x: 4, y: 4 });
+    t.ok(h2 - m2.hp === Lg.dmg && k.hp === k.maxHp, 'it reaches over a coworker, sparing it');
+    // the hook: 2-3 tiles in sight, pulls 1
+    quiet({ heroes: [H('test_mage', 6, 4)], enemies: [E('a3_hr_devil', 3, 4)] });
+    hr = one('a3_hr_devil');
+    const m3 = DD.Combat.heroes()[0], h3 = m3.hp;
+    t.ok(act(hr, 'a3_hr_hook', m3) && h3 - m3.hp === Lh.dmg && key(m3) === '5,4', 'Can I See You in My Office?: ' + Lh.dmg + ' and pulled ' + Lh.pull + ' tile (to ' + key(m3) + ')');
+    // his turn: a hero 2 tiles off in a straight line → the glaive from where he stands (reach 2), no walk
+    quiet({ w: 10, heroes: [H('test_mage', 5, 4)], enemies: [E('a3_hr_devil', 3, 4)] });
+    hr = one('a3_hr_devil');
+    let did = used(hr, function () { DD.AI.act(hr); });
+    t.ok(did.join() === 'a3_hr_glaive' && DD.Combat.heroes()[0].hp < DD.Combat.heroes()[0].maxHp, 'a hero 2 tiles down a line: Exit Interview (' + did.join() + ')');
+    // a hero 5 tiles off: he walks up and sweeps (the glaive follows a walk: it is no fromStand skill)
+    quiet({ w: 10, heroes: [H('test_mage', 7, 4)], enemies: [E('a3_hr_devil', 2, 4)] });
+    hr = one('a3_hr_devil');
+    did = used(hr, function () { DD.AI.act(hr); });
+    t.ok(did.join() === 'a3_hr_glaive' && key(hr) !== '2,4', 'a hero 5 tiles off: he walks up and sweeps (' + did.join() + ' from ' + key(hr) + ')');
+    // AoO: the glaive (the adjacent tile)
+    t.eq((DD.Act.opportunitySlot(hr) || {}).id, 'a3_hr_glaive', 'walking away from him provokes Exit Interview');
+    // threat shading: walk 3 + reach 2
+    quiet({ w: 12, h: 9, heroes: [H('test_mage', 10, 4)], enemies: [E('a3_hr_devil', 1, 4)] });
+    const r = DD.AI.reachOf(one('a3_hr_devil'));
+    t.ok(r.tiles.has('6,4') && !r.tiles.has('7,4'), 'his reach shades 5 tiles out along a line (move 3 + glaive 2), not 6');
+    const pd = DD.getEnemy('a3_hr_devil').passive.desc(null);
+    t.ok(/2 tiles in front/.test(pd) && /Bleed/.test(pd) && /can't move|from where he stands/.test(pd + DD.skillDesc(DD.getSkill('a3_hr_hook'), 1, null)), 'the inspect line says reach 2, Bleed and that the hook is from where he stands');
+    t.eq(errorsSince(n0).length, 0, 'no swallowed errors');
+  });
+
+  T.suite('enemies_act3: v3.7 rosters — Intern Orientation (2 eyeballs + a hound, the minotaur at round 3), the Self-Help Seminar (1 succubus + the HR devil)', function (t) {
+    const count = function (list, id) { return (list || []).filter(function (e) { return e.id === id; }).reduce(function (a, e) { return a + e.n; }, 0); };
+    const io = DD.getEncounter('a3_intern_orientation'), sh = DD.getEncounter('a3_self_help_seminar'), ic = DD.getEncounter('a3_influencer_collab');
+    t.ok(count(io.enemies, 'a3_eyeball_intern') === 2 && count(io.enemies, 'a3_hell_hound') === 1, 'Intern Orientation: 2 eyeballs (was 3) + a hell hound');
+    t.ok(count(io.reinforcements[0].enemies, 'a3_mino_manager') === 1 && io.reinforcements[0].round === 3, '...and middle management arrives at round 3');
+    t.ok(/Two eyeball interns/.test(io.intro) && /hound/.test(io.intro), 'its intro counts them right');
+    t.ok(count(sh.enemies, 'a3_succubus_coach') === 1 && count(sh.enemies, 'a3_hr_devil') === 1, 'Self-Help Seminar: 1 succubus (was 2) + the Bearded Devil from HR');
+    t.eq(count(ic.enemies, 'a3_imp_influencer'), 2, 'the Influencer Collab keeps its 2 imps');
+    // the new kinds show up in fights: each builds and plays
+    const n0 = DD.problems.length;
+    ['a3_intern_orientation', 'a3_self_help_seminar'].forEach(function (id) {
+      const setup = DD.Encounter.build(id, bandParty(5), { seed: id + ':v37', difficulty: 'normal', act: 3 });
+      DD.Combat.start(setup, { seed: 5, headless: true, difficulty: 'normal', kind: 'normal' });
+      const res = DD.AutoPlay.runBattle(30);
+      t.ok(!!res && !res.timeout, id + ': an AutoPlay fight plays out (' + (res && res.result) + ', ' + (res && res.rounds) + ' rounds)');
+    });
+    t.eq(errorsSince(n0).length, 0, 'no swallowed errors');
+  });
+
+  T.suite('enemies_act3: v3.7 numbers — ranges, line of sight, move or shoot and wind-ups as the plan\'s table says (data, targeting, descs)', function (t) {
+    const n0 = DD.problems.length;
+    // [user, skill, max range, line of sight needed, fromStand, windupOnly, cooldown]
+    const TABLE = [
+      ['a3_imp_influencer', 'a3_imp_golive', 4, true, true, false, 1],
+      ['a3_imp_influencer', 'a3_imp_hottake', 1, true, false, false, 0],
+      ['a3_eyeball_intern', 'a3_eye_stare', 5, true, true, false, 0],
+      ['a3_mind_flayer', 'a3_flayer_advice', 5, true, false, false, 1],
+      ['a3_rules_lawyer', 'a3_lawyer_objection', 6, true, false, false, 2],
+      ['a3_succubus_coach', 'a3_succubus_line', 4, true, true, false, 1],
+      ['a3_nat1_golem', 'a3_golem_toss', 7, false, false, true, 1],
+      ['a3_hr_devil', 'a3_hr_hook', 3, true, true, false, 2],
+      ['a3_death_knight', 'a3_dk_grip', 6, true, false, false, 2],
+      ['a3_pit_fiend', 'a3_fiend_invoice', 6, true, false, false, 2],
+    ];
+    /** Can `id` standing on 1,4 target a hero d tiles east of it (a pillar on 2,4 if asked)? */
+    const canHit = function (id, sk, d, pillar) {
+      quiet({ w: 11, h: 9, heroes: [H('test_knight', 1 + d, 4)], enemies: [E(id, 1, 4)], objects: pillar ? [{ x: 2, y: 4, id: 'pillar' }] : [] });
+      const u = one(id);
+      return DD.Targeting.validTargets(u, slotOf(u, sk)).some(function (p) { return p.x === 1 + d && p.y === 4; });
+    };
+    TABLE.forEach(function (r) {
+      const s = DD.getSkill(r[1]), d = DD.skillDesc(s, 1, null), Lv = DD.skillLevel(s, 1);
+      const rg = typeof s.target.range === 'function' ? s.target.range(Lv) : s.target.range;
+      t.ok(rg[1] === r[2] && (s.target.los !== false) === r[3], r[1] + ': range ' + r[2] + ', line of sight ' + (r[3] ? 'needed' : 'not needed'));
+      t.ok(DD.AI.fromStand(s) === r[4] && DD.AI.windupOnly(s) === r[5] && (s.cooldown || 0) === r[6], r[1] + ': fromStand ' + r[4] + ', windupOnly ' + r[5] + ', cooldown ' + r[6]);
+      t.ok(canHit(r[0], r[1], r[2]) && !canHit(r[0], r[1], r[2] + 1), r[1] + ': a hero ' + r[2] + ' tiles off is a target, ' + (r[2] + 1) + ' tiles off is not');
+      if (r[2] >= 2) t.eq(canHit(r[0], r[1], 2, true), !r[3], r[1] + ': a pillar in the way ' + (r[3] ? 'blocks it' : 'does not block it'));
+      if (r[2] >= 2) t.ok(d.indexOf(r[2] + ' tiles') >= 0 && (/line of sight/.test(d) === r[3] || (!r[3] && /no line of sight needed/.test(d))), r[1] + ': the desc names the range and ' + (r[3] ? 'line of sight' : 'no line of sight'));
+      else t.ok(/next to it/.test(d), r[1] + ': the desc says point-blank');
+      if (r[4]) t.ok(/can't (move|blink) and (use it|go live) in the same turn/.test(d), r[1] + ': the desc says it never follows a walk: ' + d);
+      if (r[5]) t.ok(/^⏳ Wind-up/.test(d) && /next turn/.test(d) && /Stun/.test(d), r[1] + ': the desc says it is a wind-up that lands next turn and a Stun stops it');
+    });
+    // the eyeball's beam and the minotaur's charge (directional: no range of their own)
+    t.ok(DD.AI.windupOnly(DD.getSkill('a3_eye_overtime')) && L('a3_eye_overtime').len === 8, 'a3_eye_overtime: windupOnly, 8 tiles');
+    t.ok(DD.AI.windupOnly(DD.getSkill('a3_mino_bull')) && L('a3_mino_bull').len === 4 && DD.getSkill('a3_mino_bull').cooldown === 2, 'a3_mino_bull: windupOnly, 4 tiles, cooldown 2');
+    // no act-3 enemy skill skips line of sight but the dice lob and the fiend's marked audit line
+    const noLos = [];
+    ENEMIES.forEach(function (id) { DD.getEnemy(id).skills.forEach(function (sid) { const s = DD.getSkill(sid); if (s.target && s.target.los === false) noLos.push(sid); }); });
+    t.eq(noLos.sort().join(), 'a3_fiend_audit,a3_golem_toss', 'only the dice lob and the audit line skip line of sight (' + noLos.join() + ')');
+    t.eq(errorsSince(n0).length, 0, 'no swallowed errors');
+  });
+
+  // [v3.7 review] the wind-ups' turn bookkeeping through the real round flow, and Bull Market's "moved off his tile"
+  T.suite('enemies_act3: v3.7 review — Bull Market is called off once he is moved off his tile (any direction) or Rooted; the eye loses only the landing turn; the charge every third turn', function (t) {
+    const n0 = DD.problems.length;
+    // he winds up on 2,4 toward the mage on 5,4 (lane 3,4-6,4); then a hero moves him: sideways, onto the lane, back
+    [[3, 3, 'shoved diagonally next to the lane'], [2, 5, 'shoved sideways'], [4, 4, 'pulled onto the lane'], [1, 4, 'shoved back'], [2, 4, 'Rooted', true]]
+      .forEach(function (c) {
+        quiet({ w: 11, h: 9, heroes: [H('test_mage', 5, 4)], enemies: [E('a3_mino_manager', 2, 4)] });
+        const mi = one('a3_mino_manager'), mg = DD.Combat.heroes()[0];
+        DD.AI.act(mi);
+        const wound = !!windup(mi, 'a3_mino_bull');
+        if (c[3]) A().addStatus(mi, 'root', { turns: 1 }, mg); else A().teleport(mi, c[0], c[1]);
+        const hp = mg.hp;
+        land(mi);
+        t.ok(wound && mg.hp === hp && key(mg) === '5,4' && key(mi) === c[0] + ',' + c[1] && !windup(mi) && mi.data.a3_winded === undefined,
+          c[2] + ' (' + c[0] + ',' + c[1] + '): he calls the charge off, nobody hit, he stays put and is not winded (mage ' + (hp - mg.hp) + ' lost, at ' + key(mg) + ')');
+      });
+    // Unpaid Overtime Beam, real rounds: wound up in round 1, lands at the start of its round-2 turn and the eye loses that
+    // turn only (no stare); in round 3 it stares again
+    live({ w: 11, h: 9, initiative: 'enemiesFirst', heroes: [H('test_mage', 2, 4), H('test_rogue', 4, 4)], enemies: [E('a3_eyeball_intern', 8, 4)] });
+    const eye = one('a3_eyeball_intern');
+    t.ok(!!windup(eye, 'a3_eye_overtime'), 'round 1: the beam is wound up');
+    let did = used(eye, function () { DD.Combat.endRound(); });
+    t.eq(did.join(), 'a3_eye_overtime', 'round 2: the beam lands at the start of its turn and it passes out for that turn (nothing else)');
+    did = used(eye, function () { DD.Combat.endRound(); });
+    t.eq(did.join(), 'a3_eye_stare', 'round 3: awake again, it stares (it lost one turn, not two)');
+    // Bull Market's cooldown: wound up in round 1 → charges in round 2 → not ready in round 3 → ready in round 4
+    live({ w: 14, h: 9, initiative: 'enemiesFirst', heroes: [H('test_knight', 6, 4)], enemies: [E('a3_mino_manager', 2, 4)] });
+    const mi = one('a3_mino_manager');
+    t.ok(!!windup(mi, 'a3_mino_bull'), 'round 1: Bull Market wound up');
+    DD.Combat.endRound();
+    t.ok(mi.data.a3_winded === 2 && !windup(mi), 'round 2: he charged and is winded');
+    DD.Combat.endRound();
+    t.ok(slotOf(mi, 'a3_mino_bull').cd > 0 && !windup(mi), 'round 3: the charge is not ready (cooldown ' + slotOf(mi, 'a3_mino_bull').cd + ')');
+    DD.Combat.endRound();
+    t.eq(slotOf(mi, 'a3_mino_bull').cd, 0, 'round 4: ready again (every third turn at most, as his passive says)');
+    t.eq(errorsSince(n0).length, 0, 'no swallowed errors');
   });
 })();

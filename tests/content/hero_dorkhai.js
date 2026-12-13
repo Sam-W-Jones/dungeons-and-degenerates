@@ -295,7 +295,7 @@
     t.eq(its.map(function (it) { return it.slot + '/' + it.rarity; }).join(','), 'weapon/legendary,armor/rare,trinket/rare', 'legendary weapon, rare armor, rare trinket');
     t.ok(its.every(function (it) { return !it.stats.block && !it.stats.heal; }), 'no starting Block, no healing stat');
     t.eq(DD.getItem('dor_grandfather').desc, '+10% damage. Guild Seals Master Dorkhai pays stack up to 4, not 3. The fourth is Employee of the Month.', 'Grandfather Clause desc');
-    t.eq(DD.getItem('dor_guild_coat').desc, '+5 max HP. The Admin Fee heals Master Dorkhai 2 more HP (6 in all).', 'Guild Coat desc');
+    t.eq(DD.getItem('dor_guild_coat').desc, '+5 max HP. The Admin Fee heals Master Dorkhai 3 more HP (7 in all).', 'Guild Coat desc (v3.7 lift: 2 more, 6 in all)');
     t.eq(DD.getItem('dor_good_pen').desc, 'The first job Master Dorkhai posts each fight costs 0 AP.', 'Good Pen desc');
     // names unique
     const names = {};
@@ -852,7 +852,7 @@
     t.near(Dz().sealWorth(k5, 1, u5, DD.Combat.state), 2 * Dz().sealWorth(k5, 1, Object.assign({}, u5, { level: 1 }), DD.Combat.state), 1e-9, 'sealWorth doubles with the giver\'s level 5');
   });
 
-  T.suite('hero_dorkhai: the Admin Fee (Nov 18, D9) — his one conditional heal: +4 via lift:dorkhai when an ally finishes a job (6 with the coat; h21:balance it1: FEE 3 -> 4), once a round; never otherwise; no threshold; no shield; no revive', function (t) {
+  T.suite('hero_dorkhai: the Admin Fee (Nov 18, D9) — his one conditional heal: +4 via lift:dorkhai when an ally finishes a job (7 with the coat since the v3.7 lift, was 6; h21:balance it1: FEE 3 -> 4), once a round; never otherwise; no threshold; no shield; no revive', function (t) {
     if (!ready(t)) return;
     function arena(items, hp) {
       fight({ heroes: [{ x: 2, y: 4, items: items || [], hp: hp === undefined ? 10 : hp }, { id: 'test_knight', x: 4, y: 4 }, { id: 'test_cleric', x: 3, y: 5 }],
@@ -877,11 +877,11 @@
     t.eq(lifts(calls).length, 1, 'the next round: another fee');
     // the coat
     u = arena(['dor_guild_coat']);
-    t.eq(Dz().feeOf(u), 6, 'the Moth-Eaten Guild Coat: 6');
-    t.ok(/heals him 6 HP/.test(DD.getHero(HERO).passive.liveDesc(u)), 'the live passive text says 6');
+    t.eq(Dz().feeOf(u), 7, 'the Moth-Eaten Guild Coat: 7 (v3.7 lift: was 6)');
+    t.ok(/heals him 7 HP/.test(DD.getHero(HERO).passive.liveDesc(u)), 'the live passive text says 7');
     post(t, u, 'dor_days_work', hero('test_knight'), 1);
     calls = healCalls(function () { A().damage(hero('test_knight'), foe('test_grunt'), 10); });
-    t.ok(lifts(calls).length === 1 && lifts(calls)[0].healed === 6, '6 with the coat');
+    t.ok(lifts(calls).length === 1 && lifts(calls)[0].healed === 7, '7 with the coat');
     // never on expiry, void, withdrawal, Sweeten, PAYDAY!, while downed
     u = arena();
     calls = healCalls(function () {
@@ -1011,7 +1011,7 @@
   });
 
   // ---- 15. items --------------------------------------------------------------------------------------------------
-  T.suite('hero_dorkhai: items — the Grandfather Clause (+10%, cap 4, live texts), the Moth-Eaten Guild Coat (+5 HP, the fee 6), the Good Pen (first job post free once a fight, Briefing too, never Sweeten or PAYDAY!, previews pure)', function (t) {
+  T.suite('hero_dorkhai: items — the Grandfather Clause (+10%, cap 4, live texts), the Moth-Eaten Guild Coat (+5 HP, the fee 7), the Good Pen (first job post free once a fight, Briefing too, never Sweeten or PAYDAY!, previews pure)', function (t) {
     if (!ready(t)) return;
     t.eq(DD.getItem('dor_grandfather').stats.dmg, 0.1, 'the Grandfather Clause: +10% damage');
     fight({ heroes: [{ x: 2, y: 4, items: ['dor_grandfather', 'dor_guild_coat'] }] });

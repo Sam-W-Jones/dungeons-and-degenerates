@@ -616,3 +616,32 @@ Replacement:
 - Plan §4.12 put the two ovation lines in the `surge` pool and gave the tip without "(max +6)". QA-4 (the lead decides)
   and QA-6: the lines moved to their own key `ovation` (so a surge with nobody Taunted never claims applause), and the
   tip says the cap the passive and the MAXED line already say.
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 BIG)
+The user (Dec 7): the healers are outliers; "bring other characters up rather than nerf winrate across the board". Every
+number below goes up; nothing of his goes down.
+### What changed
+- **LOOK AT MARWYN! gives 6 / 8 / 10 Block (was 4 / 6 / 8)**: `mrw_war_cry` levels (`js/data/heroes/marwyn.js` 356); the
+  desc reads `L.block` ("Taunt every foe within 2 tiles and gain 6 Block."), radius 2 / 2 / 3 unchanged.
+- **The MAGNIFICENT SURGE heals 10 (was 8), still +2 for each foe he has Taunted, max +6**: `SURGE_HEAL` 8 -> 10 (19);
+  `ovationHeal` (10 / 12 / 14 / 16), `ovationText` (the passive and the MAXED meter line) and the loading tip read it.
+  Still his one conditional heal (via 'lift:marwyn'), once per surge, self only.
+- HUD preview, AutoPlay, DD.AI.estimate: both resolve with the skill (the surge in onSkillUsed), so the preview shows the
+  Block and the surge heal on him and AutoPlay's exact pass reads that dry run. DD.AI.estimate is "after armor, before Block" by
+  contract, so nothing there changes.
+### Why (lifts plan §1)
+The most healer-dependent hero (0.19: 45.7% with a healer, 8.7% without in v3.6), 0.69x the median in v3.6 no-healer
+parties, 37.5% no-healer on P+Q: a taunting tank taking 20.1 a fight that nobody heals without a healer. Expected: +2
+Block on ~1.8 cries a fight (~+3.5) and +2 on ~0.8 surges a fight (~+1.6): ~+5 a fight, spent holding taunts off the
+squishies.
+### Tests
+`tests/content/hero_marwyn.js`: the old pins (SURGE_HEAL 8, the 8 / 10 / 12 / 14 ovation row, the surge log and tip,
+War Cry's 4 / 6 / 8 and the Block that stood on the grunts' turns) and the suite "hero_marwyn: v3.7 lift — LOOK AT
+MARWYN! gives 6 / 8 / 10 Block, the MAGNIFICENT SURGE heals 10 (+2 per Taunted foe, max +6)": the desc at each level,
+the preview's Block equals the Block he gains at each level, ovationHeal 10 / 16 at the cap, a surging War Cry that
+Taunts 2 heals 14 and gives its 6 Block, the passive says 10.
+### Deviations
+- None.
+### Requests
+- Lift integrator / lead: `docs/notes/v2-digest.md` §2 still quotes LOOK AT MARWYN! "4/6/8 Block" and the surge's 8:
+  regenerate the kit lines once (plan §5).

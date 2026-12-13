@@ -1,19 +1,24 @@
 /* Dungeons and Degenerates — js/data/bosses/goats.js
  * Act IV's fifth door (V3, plan .tmp/v3/design.md §3.7; the normative spec is .tmp/v3/addendum-goats.md): THE RAPPING
  * GOATS, encounter 'boss_goats' (theme a4_barn, "The Barn Burner", 15 × 14). The crew calls itself Herd Mentality, all he:
- * (Numbers below are N's as shipped after the author sims; docs/notes/boss-goats.md has the table.)
- *   Billy Bleatz (the MC; holds the Golden Mic) — Catchy Hook (9 + knockback 2), Gruff Talk (a diss, 10, sight);
+ * (Numbers below are N's as of v3.7 "Fair Fights"; docs/notes/boss-goats.md has the table and the history.)
+ *   Billy Bleatz (the MC; holds the Golden Mic) — Catchy Hook (6 + knockback 2), Gruff Talk (a diss, 4, sight);
  *     Headliner: +2 to a foe next to the Mic Stand.
- *   Lil' Kid (the hype goat) — Kid Stuff (9), WHAT?! (a diss, 8, range 6, no line of sight needed: he yells from cover).
- *   DJ Turnip — Scratch That (a diss, 9, sight); Turnip the Bass (a wind-up on one colour of the dance floor, every other
+ *   Lil' Kid (the hype goat) — Kid Stuff (6), WHAT?! (a diss, 3, range 6, sight: v3.7, he yells from the least exposed
+ *     spot that still sees his mark).
+ *   DJ Turnip — Scratch That (a diss, 4, sight); Turnip the Bass (a wind-up on one colour of the dance floor, every other
  *     turn while a Speaker Stack stands and a hero is on the floor). Never holds the mic.
  *   Ursa Verse, the Paw-et Laureate (the bear lyricist) — wakes in the hay when the three goats' COMBINED HP falls to half:
- *     Writer's Block (11 + Root), Big Words (11, a whole bar on its own); takes the Golden Mic (Bar None II).
+ *     Writer's Block (7 + Root), Big Words (5, a whole bar on its own); takes the Golden Mic (Bar None II).
+ * v3.7 (plan §2.2): the disses are words (small at-once hits that build the verse); the verse's closer, Bar None, and the
+ * bass carry the crew's threat, telegraphed a turn ahead.
  * The Verse (a fight rule, rap_verse): one shared verse about the Called-Out hero. A diss at him or her starts a bar; a diss
  * from a DIFFERENT crew member finishes it (+3, mirrored in estimateDealt; +1 bar). An open bar hangs when its starter's
  * next turn begins, when he falls, or when the Called-Out hero changes. At 3 bars the Golden Mic holder winds up Bar None
- * (22 / 26 psychic + Weakened, no line of sight needed). The Mic Stand's Clap Back moves the verse onto the clapper (and
- * re-points a pending Bar None). Each fallen member adds a bar (the Tribute). Every member is an elite on his own
+ * (22 / 25 psychic + Weakened, no line of sight needed) on the Called-Out hero's TILE, marked a turn ahead (v3.7 fix, the
+ * lead's call: a hero who steps off the mark hears nothing and the Verse resets). The Mic Stand's Clap Back moves the
+ * verse onto the clapper (and a pending Bar None's mark onto the clapper's tile). Each fallen member adds a bar (the
+ * Tribute). Every member is an elite on his own
  * initiative entry, with no boss field (squad rules). No crew healing at all.
  * All fight state lives in state.data.rap (previews and dry runs copy it); cosmetic picks use DD.rng only, never in a
  * dry run. Every rap line is original; the goats' tone guard (no dialect, never the fur colour) is linted by the suite.
@@ -40,8 +45,13 @@
   const N = {
     // retuned by the author sims (L5.5: the addendum's 105 / 70 / 80, hits 8 / 6 / 7 / 10 and Bar None 18 / 22 won 100%)
     billy: 110, kid: 85, turnip: 90, ursa: 110,
-    hook: 9, hookKb: 2, gruff: 10, gruffRange: 5, kidStuff: 9, what: 8, whatRange: 6, scratch: 9, scratchRange: 5,
-    bass: 10, block: 11, words: 11, wordsRange: 5, punch: 3, micGuard: 2, barNone: [22, 26],
+    // v3.7 "Fair Fights" (plan §2.2; docs/notes/boss-goats.md "v3.7"): the at-once hits down (disses 10 / 8 / 9 / 11 →
+    // 4 / 3 / 4 / 5, melee 9 / 9 / 11 → 6 / 6 / 7; WHAT?! needs sight), the bass up (10 → 24). Bar None 22 / 26 → 32 / 36,
+    // then (the doors fix, the lead's call: a wind-up a hero can escape, never a one-shot) a mark on the hero's tile at
+    // 22 / 25: its biggest hit at a ×1.2 act-4 row (Billy's 22 + Headliner 2 → 29, the bear's 25 → 30) stays near 60% of a
+    // ~50-HP act-4 hero
+    hook: 6, hookKb: 2, gruff: 4, gruffRange: 5, kidStuff: 6, what: 3, whatRange: 6, scratch: 4, scratchRange: 5,
+    bass: 24, block: 7, words: 5, wordsRange: 5, punch: 3, micGuard: 2, barNone: [22, 25],
     verseMax: 3, tribute: 1, bearAt: 0.5, stirAt: 0.65, clapHype: 10, syllaminClap: 6, speakerHp: 12, baleHp: 6,
     unionRules: false,
     // cosmetic pacing (never read by the rules)
@@ -172,7 +182,8 @@
       'finishes it (+' + N.punch + ' damage, +1 bar). An open bar hangs, unfinished, when its starter\'s next turn begins, when he falls, or when the ' +
       'Called-Out hero changes. At ' + N.verseMax + ' bars the Golden Mic holder winds up Bar None at the end of his turn; no bars are added while the ' +
       'Verse is full or Bar None is pending. Bar None landing resets the Verse and calls out the hero who hurt the crew most since the last ' +
-      'call-out; interrupting it, killing its holder, or Bar None missing (the hero stealthed, or a skewed landing on an empty tile) resets the ' +
+      'call-out; interrupting it, killing its holder, or Bar None missing (it lands on the tile it marked: nobody there, the Called-Out hero ' +
+      'stepped off it, or a skewed landing on an empty tile) resets the ' +
       'Verse. If the Called-Out hero goes down, the Verse resets and the goats call out someone else. When a crew member falls, the rest add a bar ' +
       'in his memory.';
     if (!R) return base;
@@ -183,11 +194,14 @@
       (o ? ' ' + o.name + '\'s bar is open (another crew member can finish it).' : ' no bar open.') +
       ' Golden Mic: ' + (h ? h.name : 'nobody') + '.';
   }
-  /** The unit a pending Bar None tracks now (the Called-Out hero, or a clapper); null once it has lost its mark. */
+  /**
+   * The hero a pending Bar None would land on now: whoever stands on its marked tile (v3.7 fix: the mark is a tile, so the
+   * Called-Out hero who steps off it is safe); null when nobody is there.
+   */
   function pendingOn(R) {
-    const it = R && R.pending ? windupOf(byId(R.pending), SK.barNone) : null;
-    const v = it && it.unitId ? byId(it.unitId) : null;
-    return active(v) && !has(v, 'stealth') ? v : null;
+    const h = R && R.pending ? byId(R.pending) : null;
+    const it = h ? windupOf(h, SK.barNone) : null;
+    return it ? intentVictim(h, it) : null;
   }
   function verseName(R) {
     if (!R) return '📝 Verse 0/' + N.verseMax;
@@ -423,8 +437,9 @@
     if (unit.id !== R.holder || R.verse < N.verseMax || R.pending || !canSing(unit)) return;
     const m = markUnit(s);
     if (!active(m)) return;
-    const it = DD.AI.windUp(unit, SK.barNone, m, { anchor: 'unit', track: true, level: barNoneLevel(unit), label: 'Bar None',
-      data: { hint: 'Bar None → ' + m.name } });
+    // v3.7 fix (the lead's call): a fixed mark on the Called-Out hero's tile, not a tracked hit that follows a hero who walks away
+    const it = DD.AI.windUp(unit, SK.barNone, { x: m.x, y: m.y }, { anchor: 'ground', level: barNoneLevel(unit), label: 'Bar None',
+      data: { hint: 'Bar None → ' + m.name + '\'s tile' } });
     if (!it) return;
     R.pending = unit.id;
     R.landed = false;
@@ -644,8 +659,9 @@
       onTurnStart: function (unit) {
         const s = S(), R = RD(s);
         if (!R) return;
-        // a pending Bar None's hero can come back without a hook firing (Help Up, stealth broken by an attack): the chip
-        // re-reads whom it tracks at every turn boundary, so it never says "nobody" about a hero it will hit
+        // a hero can come back onto a pending Bar None's mark without a hook firing (Help Up): the chip re-reads who
+        // stands on the marked tile at every turn boundary (and every step: onEnterTile), so it never says "nobody" about
+        // a hero it will hit
         if (R.pending && !quiet()) sync(s);
         if (!isCrew(unit)) return;
         if (R.open && R.open.by === unit.id) { hang(s); sync(s); }
@@ -656,11 +672,15 @@
         if (isCrew(unit)) holderTurnEnd(s, unit);
         if (R.pending && !quiet()) sync(s);
       },
+      // v3.7 fix: a step on or off a pending Bar None's mark changes whom it would hit: the chip follows at once
+      onEnterTile: function () {
+        const R = RD();
+        if (R && R.pending && !quiet()) sync();
+      },
       onStatusApplied: function (unit, st) {
         const s = S(), R = RD(s);
         if (!R || !unit || !st || st.id === ST.called || st.id === ST.mic) return;
         if (isCrew(unit)) { checkCut(s, unit); return; }
-        if (R.pending && st.id === 'stealth') sync(s);   // the chip shows a Bar None that has lost its hero
         if (unit.kind !== 'hero' || quiet()) return;
         if (st.id === 'bas_wolf') moment(s, 'wolf');
         else if (st.id === 'ben_dragon') moment(s, 'dragon');
@@ -668,7 +688,6 @@
       onStatusRemoved: function (unit, st, reason) {
         const s = S(), R = RD(s);
         if (!R || !unit || !st || reason === 'rap' || !active(unit)) return;
-        if (R.pending && st.id === 'stealth') sync(s);   // the hero is trackable again: the chip names it again
         if (st.id === ST.called && R.mark === unit.id) addToken(unit, ST.called);
         else if (st.id === ST.mic && R.holder === unit.id) addToken(unit, ST.mic);
       },
@@ -775,8 +794,8 @@
       ctx.foes.forEach(function (f) { if (active(f)) A().damage(ctx.user, f, ctx.L.dmg); });
     } });
   eskill({ id: SK.what, name: 'WHAT?!', icon: '📣', kind: 'attack', tags: ['ranged', 'psychic', 'diss'], anchor: 'unit',
-    levels: [{ dmg: N.what, r: N.whatRange }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: false },
-    desc: function (L) { return 'Yell at a foe within ' + L.r + ', no line of sight needed: ' + L.dmg + ' psychic damage. ' + RIDER; },
+    levels: [{ dmg: N.what, r: N.whatRange }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
+    desc: function (L) { return 'Yell at a foe within ' + L.r + ' he can see: ' + L.dmg + ' psychic damage. ' + RIDER; },
     flavor: 'Volume is a flow. Lil\' Kid has a lot of flow.',
     telegraphFlat: crewTelegraph(SK.what),
     aiScore: dissScore,
@@ -842,12 +861,13 @@
     const v = p ? G().unitAt(p.x, p.y) : null;
     return active(v) && v.side === 'hero' ? v : null;
   }
-  eskill({ id: SK.barNone, name: 'Bar None', icon: '🎤', kind: 'attack', tags: ['psychic', 'verse', 'windup'], anchor: 'unit', windupOnly: true,
+  // v3.7 fix (the lead's call): the mark is the Called-Out hero's tile (anchor 'ground'), so stepping off it escapes
+  eskill({ id: SK.barNone, name: 'Bar None', icon: '🎤', kind: 'attack', tags: ['psychic', 'verse', 'windup'], anchor: 'ground', windupOnly: true,
     levels: [{ dmg: N.barNone[0] }, { dmg: N.barNone[1] }],
     target: { type: 'unit', range: [1, 30], filter: 'enemy', los: false },
     desc: function (L) {
-      return 'Wind-up: next turn the verse lands on the Called-Out hero, wherever it stands: ' + L.dmg + ' psychic damage, and it is Weakened ' +
-        'through its next turn. The Verse resets.';
+      return 'Wind-up: marks the Called-Out hero\'s tile. Next turn the verse lands there: ' + L.dmg + ' psychic damage to the hero or hero summon on it, and it is ' +
+        'Weakened through its next turn. Nobody on the tile: it misses. Either way the Verse resets.';
     },
     flavor: 'Three bars and a closer. The closer is about you. Everybody goes OOOH.',
     // Headliner rides on Billy's Bar None too: the wind-up number shows it (a hero next to the Mic Stand)
@@ -900,7 +920,8 @@
       const n = R ? R.verse : 0;
       const dmg = h ? barNoneDmg(h) : Math.round(N.barNone[0] * fightDmg());
       return 'The goats\' verse is about you (' + n + '/' + N.verseMax + '). Their disses at you build it; at ' + N.verseMax + ' bars the Golden Mic ' +
-        'winds up Bar None on you (' + dmg + ' psychic damage). Another hero can clap back at the Mic Stand to take the heat.';
+        'winds up Bar None on your tile (' + dmg + ' psychic damage next turn): step off it and it misses. Another hero can clap back at the Mic ' +
+        'Stand to take the heat.';
     } });
   DD.registerStatus({ id: ST.mic, name: 'Golden Mic', icon: '🎙️', color: C.gold, type: 'buff', stacking: 'none', maxStacks: 1,
     decay: 'never', defaultTurns: -1,
@@ -1046,7 +1067,7 @@
   }
   DD.registerObject({ id: OBJ.mic, name: 'The Mic Stand', blocksMove: true, blocksLos: false, hp: 0, height: 1.1, color: '#9aa3ad', targetable: false,
     desc: 'Clap Back (1 AP, next to the stand, once per round, while the goats have a verse going; not the Called-Out hero): you become the ' +
-      'Called-Out hero, the open bar hangs, a Bar None being wound up turns on you, and the crowd tips the party ' + N.clapHype + ' Hype. ' +
+      'Called-Out hero, the open bar hangs, a Bar None being wound up moves its mark to your tile, and the crowd tips the party ' + N.clapHype + ' Hype. ' +
       'Syllamin\'s clap back also deals ' + N.syllaminClap + ' psychic damage to each crew member who can see him.',
     available: clapAvailable,
     interact: { ap: 1, label: 'Clap Back', fn: function (unit) { clapBack(unit); } },
@@ -1223,13 +1244,17 @@
     });
     return v;
   }
-  /** Lil' Kid: WHAT?! needs no sight ("Can't see me? Can still HEAR me!"), so he yells from where the heroes can't see him. */
+  /** Lil' Kid: he yells WHAT?! from the least exposed spot that still sees his mark (v3.7: it needs sight; it used to
+   *  carry through walls). */
   function kidTurn(unit, api) {
     if (incapacitated(unit)) return;
     const b = api.bestAttack(unit, { skills: [SK.what, SK.kidStuff], style: KITER });
     if (b && b.skillId === SK.what && !has(unit, 'charmed') && !DD.AI.activeTaunter(unit) && !A().cantMove(unit)) {
       const tu = G().unitAt(b.target.x, b.target.y), r = DD.Targeting.range(unit, DD.getSkill(SK.what), 1);
-      const spot = active(tu) ? bestSpot(unit, api, function (p) { const d = dist(p, tu); return d >= r[0] && d <= r[1] ? -exposure(p) : -Infinity; }) : null;
+      const spot = active(tu) ? bestSpot(unit, api, function (p) {
+        const d = dist(p, tu);
+        return d >= r[0] && d <= r[1] && G().los(p, tu) ? -exposure(p) : -Infinity;
+      }) : null;
       if (spot) {
         walkTo(unit, spot);
         if (incapacitated(unit)) return;
@@ -1730,14 +1755,14 @@
     skills: [SK.what, SK.kidStuff], ai: kidTurn, aiStyle: KITER, xp: 6, gold: [3, 6],
     passive: { name: 'Ad-Lib Kid', icon: '📣', desc: function (u) {
       const Lw = liveLvl(SK.what, u), Lk = liveLvl(SK.kidStuff, u);
-      return 'His WHAT?! needs no line of sight: hiding from him doesn\'t work. Takes the Golden Mic only when Billy Bleatz and the bear are gone. ' +
+      return 'His WHAT?! needs line of sight like every diss: he yells from the spot the heroes can see least. Takes the Golden Mic only when Billy Bleatz and the bear are gone. ' +
         'On his turn: WHAT?! (' + Lw.dmg + ', a diss, within ' + Lw.r + ') at the Called-Out hero when it builds the verse, else Kid Stuff (' + Lk.dmg +
         ') on a hero next to him, else WHAT?! at the weakest hero in reach. He keeps 2 tiles from the heroes. ' + FALL;
     } },
     hooks: crewHooks(),
     barks: {
       spawn: ['WHAT! WHAT! ...What are we doing? WHAT!', 'Lil\' Kid in the house! The barn! The house barn!', 'Hype goat reporting for hype!'],
-      attack: ['WHAT?!', 'Say it LOUDER! I\'LL say it louder!', 'Can\'t see me? Can still HEAR me!', 'Kid stuff!'],
+      attack: ['WHAT?!', 'Say it LOUDER! I\'LL say it louder!', 'Look at me! LOOK AT ME! ...WHAT?!', 'Kid stuff!'],
       hurt: ['Ow! OW! ...Yeah! No. Ow.', 'That\'s not hype! That\'s the opposite of hype!', 'I\'m telling Billy!'],
       death: ['Was that... a good verse...? WHAT...?', 'Hype... goat... down...'],
       named: ['Betty knows who I am? BETTY KNOWS WHO I AM!', 'Hjalmar! A menace! I love him! I mean: BOO!', 'Pebbles! Good boy! WHO\'S A GOOD BOY! ...Wrong crowd.'],

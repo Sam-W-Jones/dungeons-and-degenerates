@@ -177,7 +177,7 @@
     t.eq(h.complexity, 2, 'complexity ★★');
     t.eq(h.color, '#a64d79', 'claret');
     t.eq(h.unlock, null, 'available from the start (unlock: null)');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 32, ap: 3, mov: 4, armor: 0, init: -1 }), 'stats 32 HP (h19:balance it2: 30 → 32) / 3 AP / move 4 / armor 0 / init −1');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 32, ap: 3, mov: 4, armor: 1, init: -1 }), 'stats 32 HP (h19:balance it2: 30 → 32) / 3 AP / move 4 / armor 1 ([v3.7]: 0 → 1) / init −1');
     t.eq(h.growth.hp, 4, '+4 HP a level');
     t.eq(h.stats.hp + 3 * h.growth.hp, 44, 'L4 HP 44 (the act-3 floor is 29)');
     t.eq(JSON.stringify(h.flags), '{}', 'no flags (heroes pass heroes, the swap works)');
@@ -629,7 +629,8 @@
     st(u, 'ras_frost').stacks = 1;
     use(t, u, give(u, 'ras_touche', 1), u.x, u.y, 'Touché');
     calls = healCalls(function () { foeHits(foes()[0], 2, 4); });
-    t.ok(lifts(calls).length === 1 && u.hp === 20 - 4 + AG && !blade(u), 'a riposte that spends the last charge heals ' + AG + ' (20 − 4 + ' + AG + ' = ' + u.hp + ')');
+    // [v3.7] his armor 1 takes 1 off the stab
+    t.ok(lifts(calls).length === 1 && u.hp === 20 - (4 - u.armor) + AG && !blade(u), 'a riposte that spends the last charge heals ' + AG + ' (20 − (4 − ' + u.armor + ' armor) + ' + AG + ' = ' + u.hp + ')');
     // Do Keep the Change spends every charge: the afterglow fires
     fight({ heroes: [{ x: 2, y: 4, skills: [{ id: 'ras_keep_change', level: 1 }] }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 6 }] });
     u = U();
@@ -692,7 +693,7 @@
     [9, 11, 13].forEach(function (n, i) {
       fight({ heroes: [{ x: 2, y: 4, skills: [{ id: 'ras_due_respect', level: i + 1 }] }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 4 }] });
       const u = U(), g = foes()[0], sl = give(u, 'ras_due_respect', i + 1), g0 = g.hp;
-      t.eq(desc('ras_due_respect', i + 1), 'Sword strike: deal ' + n + ' damage to an adjacent foe.', 'Respect L' + (i + 1) + ' desc');
+      t.eq(desc('ras_due_respect', i + 1), 'Sword strike: deal ' + n + ' damage to a foe within 2, stepping 1 tile in first if needed (no attack of opportunity).', 'Respect L' + (i + 1) + ' desc ([v3.7] the lunge)');
       use(t, u, sl, 3, 4, 'Respect L' + (i + 1));
       t.ok(g0 - g.hp === n && sl.cd === 1 && DD.getSkill('ras_due_respect').ap === 2, 'Respect L' + (i + 1) + ': ' + n + ', 2 AP, cooldown 1');
     });
@@ -955,7 +956,7 @@
     t.eq(g0 - g.hp, hit(5, 1.1, BONUS[0]), '+10% then +' + BONUS[0] + ': ' + hit(5, 1.1, BONUS[0]));
     fight({ heroes: [{ x: 2, y: 4, items: ['ras_waistcoat'] }], enemies: [{ id: 'test_grunt', x: 3, y: 4 }] });
     u = U();
-    t.ok(u.maxHp === 36 && u.armor === 1 && u.hp === 36, 'Waistcoat: 36 HP (32 + 4), armor 1 at L1');
+    t.ok(u.maxHp === 36 && u.armor === 2 && u.hp === 36, 'Waistcoat: 36 HP (32 + 4), armor 2 at L1 (his 1 + 1)');
     fight({ heroes: [{ x: 2, y: 4, items: ['ras_spare_monocle'], skills: [{ id: 'ras_cold_shoulder', level: 1 }, { id: 'ras_shocking', level: 1 }] }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 4 }] });
     u = U();
     const cs = give(u, 'ras_cold_shoulder', 1), sh = give(u, 'ras_shocking', 1);
@@ -1665,6 +1666,107 @@
     const g = foes()[0], g0 = g.hp;
     DD.Combat.useSkill(u, u.basic, 3, 4);
     t.eq(g0 - g.hp, 5 + BONUS[0], 'a charm strike at level I: 5 + ' + BONUS[0]);
+  });
+
+  // ---- v3.7 (Fair Fights): the lunge, armor 1 ----------------------------------------------------------------------------
+  T.suite('hero_rasma: v3.7 With All Due Respect lunges (reach 2, a skill dash: no attack of opportunity); armor 1', function (t) {
+    if (!ready(t)) return;
+    const ID = 'ras_due_respect', def = DD.getSkill(ID), KIT = [{ id: ID, level: 1 }];
+    function slot(u) { return DD.Combat.slotsOf(u).filter(function (s) { return s.id === ID; })[0]; }
+    function why(u, x, y) { return def.target.canTarget(ctxOf(u, ID, { x: x, y: y })); }
+    t.eq(JSON.stringify(def.target.range), '[1,2]', 'reach 1-2');
+    // 1. the lunge: a foe 2 tiles away; preview = reality (he moves, it takes 9)
+    fight({ heroes: [{ x: 2, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 4, y: 4, hpMult: 4 }] });
+    let u = U(), g = foes()[0];
+    t.eq(u.armor, 1, '[v3.7] armor 1 in a fight');
+    fresh(u, 3);
+    t.ok(valid(u, slot(u), 4, 4), 'a foe 2 tiles away is a valid target');
+    t.eq(why(u, 4, 4), true, 'canTarget: true');
+    t.eq(JSON.stringify(R().lungePath(u, g)), '[{"x":3,"y":4}]', 'the step: the one tile next to both');
+    const prev = previewMatches(t, u, slot(u), 4, 4, 'lunge');
+    t.ok(prev && prev.perUnit[u.id] && prev.perUnit[u.id].moved && prev.perUnit[u.id].moved.x === 3 && prev.perUnit[u.id].moved.y === 4,
+      'the preview shows him moved to (3,4)');
+    t.ok(prev && prev.perUnit[g.id] && prev.perUnit[g.id].dmg === 9 - (g.armor || 0), 'the preview shows the 9 damage (' + (prev && prev.perUnit[g.id] ? prev.perUnit[g.id].dmg : '?') + ')');
+    t.ok(u.x === 3 && u.y === 4 && g.maxHp - g.hp === 9 - (g.armor || 0) && u.ap === 1, 'he stepped to (3,4) and struck for 9 (AP 3 → ' + u.ap + ')');
+    // a foe 3 away: out of reach
+    fight({ heroes: [{ x: 2, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 5, y: 4 }] });
+    u = U();
+    t.ok(!valid(u, slot(u), 5, 4), 'a foe 3 tiles away: out of reach');
+    // 2. no attack of opportunity: a foe next to him watches him lunge away (a plain walk would provoke it)
+    const aoo = { heroes: [{ x: 2, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 4, y: 4, hpMult: 4 }, { id: 'test_grunt', x: 2, y: 5, hpMult: 4 }] };
+    fight(aoo);
+    u = U();
+    fresh(u, 3);
+    let hp0 = u.hp;
+    DD.Combat.move(u, 3, 4);
+    t.ok(u.x === 3 && u.y === 4 && u.hp < hp0, 'control: a plain step away from the grunt at (2,5) provokes it (' + hp0 + ' → ' + u.hp + ')');
+    fight(aoo);
+    u = U();
+    fresh(u, 3);
+    hp0 = u.hp;
+    t.ok(use(t, u, slot(u), 4, 4, 'lunge past a watcher'), 'lunged');
+    t.ok(u.x === 3 && u.y === 4 && u.hp === hp0, 'the lunge leaves the grunt at (2,5) without an attack of opportunity (HP ' + u.hp + ')');
+    t.ok(foes()[0].hp < foes()[0].maxHp && foes()[1].hp === foes()[1].maxHp, 'only the target was struck');
+    // 3. adjacent foes: no step
+    fight({ heroes: [{ x: 2, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 4 }] });
+    u = U();
+    fresh(u, 3);
+    t.ok(use(t, u, slot(u), 3, 4, 'adjacent'), 'adjacent strike');
+    t.ok(u.x === 2 && u.y === 4, 'an adjacent foe: he stays put');
+    // 4. Rooted: adjacent only
+    fight({ heroes: [{ x: 2, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 4, y: 4 }, { id: 'test_grunt', x: 2, y: 5 }] });
+    u = U();
+    A().addStatus(u, 'root', { turns: 1 }, foes()[0]);
+    t.ok(!valid(u, slot(u), 4, 4) && valid(u, slot(u), 2, 5), 'Rooted: the adjacent foe only');
+    t.eq(why(u, 4, 4), 'Can\'t move! No lunge.', 'Rooted: the reason');
+    t.eq(R().lungeReach(u), 1, 'Rooted: lungeReach 1');
+    // 5. no room: the one tile between them is taken (an ally), a pit, or a wall
+    fight({ heroes: [{ x: 2, y: 4, skills: KIT }, { id: 'test_knight', x: 3, y: 4 }], enemies: [{ id: 'test_grunt', x: 4, y: 4 }] });
+    u = U();
+    t.ok(!valid(u, slot(u), 4, 4), 'an ally on the only step tile: not valid');
+    t.eq(why(u, 4, 4), 'No room to lunge at it.', 'no room: the reason');
+    fight({ heroes: [{ x: 2, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 4, y: 4 }], terrain: function (tl) { if (tl.x === 3 && tl.y === 4) tl.t = 'pit'; } });
+    u = U();
+    t.ok(!valid(u, slot(u), 4, 4), 'a pit on the only step tile: not valid');
+    // diagonal: two step tiles, either will do
+    fight({ heroes: [{ x: 2, y: 4, skills: KIT }, { id: 'test_knight', x: 3, y: 4 }], enemies: [{ id: 'test_grunt', x: 3, y: 5, hpMult: 4 }] });
+    u = U();
+    fresh(u, 3);
+    t.ok(use(t, u, slot(u), 3, 5, 'diagonal lunge'), 'a diagonal foe with one step tile taken: lunged');
+    t.ok(u.x === 2 && u.y === 5, 'he took the free one (2,5)');
+    // 6. AutoPlay: 2 AP, a foe 2 away: the lunge (9) beats a step + Pardon Me (5)
+    fight({ heroes: [{ x: 2, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 4, y: 4, hpMult: 4 }] });
+    u = U();
+    u.ap = 2;
+    let seq = [];
+    t.tryRun('AutoPlay turn', function () { seq = usedBy(u, function () { DD.AutoPlay.takeTurn(); }); });
+    t.ok(seq[0] === ID && dist(u, foes()[0]) === 1, 'AutoPlay, 2 AP, a foe 2 away: lunges (' + seq.join(', ') + ')');
+    // strikeableNow (the enchantments' model): a move + the lunge reaches move + 2 with 3 AP left
+    fight({ heroes: [{ x: 0, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 6, y: 4 }] });
+    u = U();
+    const mov = DD.Combat.effectiveMov(u);
+    t.eq(dist(u, foes()[0]), mov + 2, 'premise: the foe is move + 2 away');
+    t.ok(R().strikeableNow(u, foes()[0], 3) && !R().strikeableNow(u, foes()[0], 2), 'strikeableNow: a move + the lunge with 3 AP, not with 2');
+    slot(u).cd = 1;
+    t.ok(!R().strikeableNow(u, foes()[0], 3) && R().lungeReach(u) === 1, 'Respect on cooldown: out of reach');
+    // 7. a +range item (rangeBonus 1): reach 3, a 2-tile lunge, and the desc says so; Dazzled: adjacent only
+    fight({ heroes: [{ x: 1, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 4, y: 4, hpMult: 4 }] });
+    u = U(); g = foes()[0];
+    t.ok(!valid(u, slot(u), 4, 4), 'no item: a foe 3 away is out of reach');
+    u.rangeBonus = 1;
+    t.eq(DD.Targeting.range(u, def, 1)[1], 3, '+1 range: reach 3');
+    t.eq(DD.skillDesc(def, 1, u), 'Sword strike: deal 9 damage to a foe within 3, stepping up to 2 tiles in first if needed (no attack of opportunity).',
+      '+1 range: the desc gives reach 3 and the 2-tile lunge');
+    t.eq(JSON.stringify(R().lungePath(u, g)), '[{"x":2,"y":4},{"x":3,"y":4}]', '+1 range: the path, 2 tiles');
+    fresh(u, 3);
+    const prev3 = previewMatches(t, u, slot(u), 4, 4, '2-tile lunge');
+    t.ok(prev3 && prev3.perUnit[u.id] && prev3.perUnit[u.id].moved && prev3.perUnit[u.id].moved.x === 3, 'the preview shows him at (3,4)');
+    t.ok(u.x === 3 && u.y === 4 && g.maxHp - g.hp === 9 - (g.armor || 0), '+1 range: he lunged 2 tiles and struck');
+    fight({ heroes: [{ x: 2, y: 4, skills: KIT }], enemies: [{ id: 'test_grunt', x: 4, y: 4 }, { id: 'test_grunt', x: 2, y: 5 }] });
+    u = U();
+    A().addStatus(u, 'dazzled', { turns: 1 }, foes()[0]);
+    t.ok(!valid(u, slot(u), 4, 4) && valid(u, slot(u), 2, 5), 'Dazzled (reach − 1): the adjacent foe only');
+    t.eq(DD.skillDesc(def, 1, u), 'Sword strike: deal 9 damage to an adjacent foe.', 'Dazzled: the desc says adjacent');
   });
 
   T.suite('hero_rasma: zz balance sim (sim=1 only)', function (t) {

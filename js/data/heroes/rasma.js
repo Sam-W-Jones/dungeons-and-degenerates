@@ -261,15 +261,27 @@
     const L = DD.skillLevel(DD.getSkill('ras_regards'), sl.level || 1);
     return reach(u, 'ras_regards', L, L.range);
   }
-  function swordReach(u) { return Math.max(1, regardsReach(u)); }
-  /** Can he land a sword strike on f this turn with apAfter AP: adjacent, Sending My Regards ready, or a step + a strike. */
+  /** [v3.7] With All Due Respect's target reach for u: 2 (a +range item adds, Dazzled takes off; DD.Targeting.range). */
+  function respectReach(u) {
+    const d = DD.getSkill('ras_due_respect');
+    return d ? DD.Targeting.range(u, d, 1)[1] : 1;
+  }
+  /** [v3.7] The lunge: a sword strike that reaches respectReach when it is off cooldown and he can move (else 1). */
+  function lungeReach(u) {
+    const sl = slotOf(u, 'ras_due_respect');
+    return sl && !(sl.cd > 0) && !A().cantMove(u) ? Math.max(1, respectReach(u)) : 1;
+  }
+  function swordReach(u) { return Math.max(lungeReach(u), regardsReach(u)); }
+  /** Can he land a sword strike on f this turn with apAfter AP: adjacent, Sending My Regards ready, a step + a strike, or a move + the lunge. */
   function strikeableNow(u, f, apAfter) {
     if (!(apAfter >= 1)) return false;
     const d = dist(u, f);
     if (d === 1) return true;
     const rg = slotOf(u, 'ras_regards');
     if (rg && !(rg.cd > 0) && apAfter >= 2 && d <= regardsReach(u)) return true;
-    return apAfter >= 2 && !A().cantMove(u) && d - 1 <= DD.Combat.effectiveMov(u);
+    if (apAfter >= 2 && !A().cantMove(u) && d - 1 <= DD.Combat.effectiveMov(u)) return true;
+    const lr = lungeReach(u);
+    return apAfter >= 2 + DD.Combat.moveApCost(u) && lr >= 2 && d - lr <= DD.Combat.effectiveMov(u);
   }
   function avgTop2(list, fn) {
     const v = list.map(fn).sort(function (a, b) { return b - a; });
@@ -827,17 +839,72 @@
     flavor: 'A smile, a bow, a blade that makes you feel underdressed.',
   });
 
-  // With All Due Respect (starter): the big polite one
+  /**
+   * [v3.7] With All Due Respect's lunge: aimed at a foe d tiles away (2 ≤ d ≤ his reach), the d − 1 tiles he steps
+   * along first, each one closer to the foe: free, no drop, the height rule; the path that crosses the fewest tiles that
+   * would hurt him (then DIRS order). Null: none, or he can't move. Pure.
+   */
+  function lungePath(u, f) {
+    if (!u || !f || A().cantMove(u)) return null;
+    const d = dist(u, f);
+    if (d < 2 || d > respectReach(u)) return null;
+    const G = DD.Grid;
+    let best = null, bh = 0;
+    const path = [];
+    (function walk(from, h) {
+      if (path.length === d - 1) {
+        if (!best || h < bh) { best = path.slice(); bh = h; }
+        return;
+      }
+      DD.util.DIRS.forEach(function (dd) {
+        const q = { x: from.x + dd.x, y: from.y + dd.y };
+        if (dist(q, f) !== dist(from, f) - 1 || !G.isFree(q.x, q.y, u) || (G.isDrop(q.x, q.y) && !G.isFlying(u)) || !G.canStep(u, from, q)) return;
+        path.push(q);
+        walk(q, h + (G.hazardAt(q.x, q.y, u) ? 1 : 0));
+        path.pop();
+      });
+    })({ x: u.x, y: u.y }, 0);
+    return best;
+  }
+
+  // With All Due Respect (starter): the big polite one. [v3.7] A lunge: from 2 tiles away he steps in first (a skill dash:
+  // no attack of opportunity), so it reaches 2 (a +range item: further, a step more per tile)
   skill({
     id: 'ras_due_respect', name: 'With All Due Respect', icon: '🫡', kind: 'attack', tags: ['melee', 'sword'],
     ap: 2, cooldown: 1,
     levels: [{ dmg: 9 }, { dmg: 11 }, { dmg: 13 }],   // h19:balance it1: 8 / 10 / 12 → 9 / 11 / 13
-    target: { type: 'unit', range: [1, 1], filter: 'enemy' },
-    desc: function (L, user) { return 'Sword strike: deal ' + L.dmg + ' damage to an adjacent foe.' + bladeNote(user); },
+    target: {
+      type: 'unit', range: [1, 2], los: false, filter: 'enemy',
+      canTarget: function (ctx) {
+        const u = ctx.user, f = ctx.targetUnit;
+        if (!u || !f) return 'Pick a foe.';
+        if (dist(u, f) <= 1) return true;
+        if (A().cantMove(u)) return 'Can\'t move! No lunge.';
+        return lungePath(u, f) ? true : 'No room to lunge at it.';
+      },
+    },
+    // the tiles he lunges along show in the aim (preview: the dry run moves him there)
+    area: { shape: 'custom', fn: function (ctx) {
+      const tg = ctx.target, f = tg && DD.Grid.unitAt(tg.x, tg.y);
+      const path = ctx.user && f ? lungePath(ctx.user, f) : null;
+      return tg ? [{ x: tg.x, y: tg.y }].concat(path || []) : [];
+    } },
+    desc: function (L, user) {
+      const n = reach(user, 'ras_due_respect', L, 2), head = 'Sword strike: deal ' + L.dmg + ' damage to ';
+      return (n >= 2 ? head + 'a foe within ' + n + ', stepping ' + (n === 2 ? '1 tile' : 'up to ' + (n - 1) + ' tiles') +
+        ' in first if needed (no attack of opportunity).' : head + 'an adjacent foe.') + bladeNote(user);
+    },
     flavor: 'Nothing good has ever followed the words "with all due respect".',
     execute: function (ctx) {
       const u = ctx.user, f = ctx.targetUnit;
       if (!active(f) || f === u) return;
+      if (dist(u, f) >= 2) {
+        // the lunge: a skill dash (moveAlong without provoke: no attack of opportunity)
+        const path = lungePath(u, f);
+        if (!path) return;
+        A().moveAlong(u, path);
+        if (!active(u) || !active(f) || dist(u, f) !== 1) return;
+      }
       DD.FX.lunge(u, f);
       DD.FX.shake(3, 160);
       strike(u, f, ctx.L.dmg, ctx, ['melee', 'sword']);
@@ -1052,7 +1119,7 @@
       'each. He has never once raised his voice, only his sword.',
     color: CLARET,
     unlock: null,
-    stats: { hp: 32, ap: 3, mov: 4, armor: 0, init: -1 },   // h19:balance it2: HP 30 → 32
+    stats: { hp: 32, ap: 3, mov: 4, armor: 1, init: -1 },   // h19:balance it2: HP 30 → 32; [v3.7] armor 0 → 1
     growth: { hp: 4 },
     flags: {},
     sprite: RASMA_SPRITE,
@@ -1172,6 +1239,7 @@
     arcTarget: arcTarget, strikeGain: strikeGain, enchantScore: enchantScore, teaScore: teaScore, lookScore: lookScore,
     toucheScore: toucheScore, changeScore: changeScore, thousandScore: thousandScore, bladeNote: bladeNote,
     lastEnchantWarning: lastEnchantWarning, threatOf: threatOf, strikeableNow: strikeableNow, syncBlade: syncBlade,
+    lungePath: lungePath, lungeReach: lungeReach, respectReach: respectReach,
     painters: { rasOverlay: rasOverlay, bladeRot: bladeRot, paintedBlade: paintedBlade },
   };
 })();

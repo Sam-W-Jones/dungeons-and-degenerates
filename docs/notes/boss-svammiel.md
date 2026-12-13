@@ -413,3 +413,121 @@ assertions, 0 failures, 0 "Error in" lines** (`.tmp/qafix-content/test_full2.txt
   Act 4 alone (seeds 21000-21099): CAUGHT 41% → 75% of his wins, Master Dice broken 1.43 → 2.22 a fight, Svammiel
   72% → 81%. His campaign row is BAL's lever.
 - Tests: `boss_svammiel: the Radio Edit never bleeps a skill that heals …` (new), the twist suite's sandbox case.
+
+## v3.7 "Fair Fights" (Dec 8) — A3 `v37:bosses-34` (plan §2.2, W5; gates G13-G17, G21: docs/notes/v37-contract.md)
+His threat moves out of at-once hits into his wind-ups and the floor. Every phase, cheat, twist, bark and joke stays.
+- **Natural Twenty (Allegedly) is a Snap Cheat** (`svam_nat20`, `svammiel.js:1579`): `canUse` needs a Fudge token and no
+  snap yet this round (`snapReady`); using it spends both through `spendSnap(…, 'svam_snap20')` (`:1592`), so it is
+  announced like Reroll! and That's a 1 Now ("Svammiel cheats: Natural Twenty (Allegedly). His d20, rolled where nobody
+  can see it, is a 20."), with the cheat's quip and the DM's whispered counter. Its own cheat id `svam_snap20` (`:693`;
+  `svam_nat20` stays the phase cheat "Initiative? Natural 20."), stats `nat20`. **12 → 10** (what an honest 20 deals), cd
+  1. His AI cheats a Twenty only while he holds 2+ tokens (`actOnce`, `:1409`: the last one he keeps for Reroll! /
+  That's a 1 Now), or when there is nobody to name for the honest d20.
+- **The honest d20 is his everyday roll, announced a turn ahead** (`svam_honest`, `:1641`, `windupOnly`, `canUse:
+  scripted`; in `KIT.normal` and `KIT.caught`, `:73`, so the inspect panel lists it). His action (`actOnce`): Wing Buffet
+  when crowded or a hero stands at the edge next to him, a Natural Twenty as above, else `windHonest` (`:1493`): a
+  tracked mark (`anchor: 'unit'`, label "The Honest d20 (out loud)") on the best foe within `N.honestRange` 12 he can see
+  now; it follows them cover or no cover (`target.los: false`) and lands with his other wind-ups (`windTurns`: on his
+  first turn after every hero has had one); out of range by then it fizzles ("Lost track of them!"); a stun / sleep /
+  frozen / sheep interrupts it. At most `N.honestCalls` 2 pending, on different heroes (a second action, I Go Twice or
+  Bonus Action, names a second hero); else the Pitchfork. It doesn't block his Floor Collapse / Hellfire Rain (`:1540`).
+  When it lands: a d20 from `ctx.rng`, the damage half the roll, rounded down (`honestDmg`; `N.honest` 10 = what
+  a 20 deals, a damage key, so the row and the fight level scale it: under a row it is the roll's share of the row's top,
+  see "Review (v3.7)"); the roll floats over his head ("🎲 13", "(in
+  public!)" on a 1, "(a REAL one!)" on a 20), the log reads it ("Svammiel rolls the honest d20 out loud: 13, for 6
+  damage."; a 1 keeps the "asks the floor to swallow him" line) and he barks a line by the band
+  (`honestBark`, `:1564`: `svam_honest_1` / `_low` (2-9) / `_high` (10-19) / `_20`, `svammiel_lines.js:440`). Tag
+  `random` + `markUncertain` (previews and dry runs say "uncertain"); stats `honest` counts the calls.
+- **Pitchfork 10 → 6**, **Wing Buffet 6 → 3** (push 2 kept), **Hellfire Rain 14 → 26 on up to 4 crosses (3)** (`N`,
+  `:40-48`; the rain desc reads `N.rainCenters`).
+- **The long way down** (`fallRule`, `:1221`; added once at his combat start `:1234`, removed with his rules `:1337`): a
+  whole-fight rule chip *It's a Long Way Down*: on his floor a hero's fall costs `N.fallShare` 30% of max HP (the
+  engine's pit: 25%), so Floor Collapse lands 20% harder. A `modifyFinalDamage` rule (heroes only, cause `fall`): the
+  engine's 25% becomes `fallDmg(t)`; a fall something else already changed (an item, a passive) scales by 30/25.
+  `fallDmg` / `threatAt` / the descs (`fallText()`, `:130`: Floor Collapse, the void, the rule) read the knob. His own
+  fall stays a flat 30 (`N.fall`).
+- Inspect line (`passiveText`, `:1142`): his action is "usually the honest d20, announced a turn ahead on a hero he can
+  see (it lands with his wind-ups; a second action names a second hero)"; CAUGHT: "an honest d20 (announced a turn
+  ahead) … no other wind-ups, no cheats". The Fudge status names Natural Twenty among the snap cheats.
+
+### Numbers (v3.7; `tools/sim.sh` act 4 alone, normal, `fair=1&tgmiss=0.33`, `bal=encounters.boss_svammiel.dmg:0.92`)
+`act[4]` ×1.3 × 0.92 = ×1.196 (G16 ≤ 1.2). Shares of party max a fight (party max ~200), the gates G13 at once ≤ 30%,
+G14 biggest ≤ 15%, G15 mechanic share ≥ 50%; n = the runs that reached him:
+
+| page (seeds) | numbers | at once | wind-up | positional | biggest | mechanic share | rounds | Svammiel won by the party |
+|---|---|---|---|---|---|---|---|---|
+| sv1 (412400-499) | the plan's first cut: honest d20 at once, Twenty 12 snap, pitchfork 6, buffet 4, rain 18 | 35.2% ✗ | 12.9% | 2.2% | honest d20 14.7% | 29.8% ✗ | 11.7 | 98% (56/57) |
+| sv2 (412400-499) | the honest d20 announced (range 6, needs sight when it lands), Twenty 10, buffet 3 | 20.5% | 14.8% | 0.7% | Twenty 9.0% | 42.8% ✗ | 11.1 | 100% (57/57) |
+| sv4 (412400-499) | + range 12, the mark ignores cover | 21.7% | 17.5% | 1.4% | Twenty 8.3% | 46.1% ✗ | 11.5 | 100% (60/60) |
+| sv5 (412400-499) | + two calls at once, rain 22 | 17.1% | 18.1% | 1.7% | Twenty 8.1% | 53.1% | 11.1 | 100% (60/60) |
+| sv6 (412600-699, fresh) | + the Twenty only on 2+ tokens | 12.1% | 24.5% | 1.6% | Wing Buffet 6.2% | 67.8% | 11.7 | 100% (67/67) |
+| **sv7 (412600-699)** | **as landed: + rain 26 on up to 4 crosses** | **14.2%** | **28.5%** | **1.1%** | **Wing Buffet 7.5%** | **67.2%** | 12.0 | **100% (61/61)** |
+
+sv7: all of his damage 46.4% of party max a fight (statuses 0.2%, adds 1.0%, friendly 1.3% apart); per fight (HP):
+Hellfire Rain 33.4, the honest d20 18.0, Wing Buffet 15.3 (its void pushes included), Pitchfork 8.3, Floor Collapse 7.0,
+Natural Twenty 5.5; wind-ups 22.2 started / 18.8 landed a fight, 29% of the landings hit a hero; CAUGHT in 74%, snap
+cheats 1.52 a fight, hero falls 0.57, HP lost 16%, downs 0.72. Act 4 cleared 61% (the doors are the other lanes').
+**For the tuner**: at ×1.196 he is a walkover (100%, n 61; G6 wants 84-88% of arrivals). G16 caps his damage row, so
+the levers are his HP row and these knobs, all with headroom under the gates (at once 14% of 30%, biggest 7.5% of 15%,
+mechanic share 67% of 50%): `N.rain` / `N.rainCenters`, `N.honestCalls`, `N.p3Acts` (2 = the plan's two actions in
+phase 3, now mostly a second honest call), `N.fallShare`, `N.windsPerRound`; the at-once ones (`pitchfork`, `buffet`,
+`nat20`) have room too. A longer fight (HP) raises each skill's per-fight share (Wing Buffet ~0.6 points a round).
+
+### Deviations (v3.7)
+- **The honest d20 is a wind-up** (the plan: "otherwise an honest d20 … rolled out loud"; its damage, roll / 2 rounded
+  down, the log line, the floating roll and the line in his voice are as asked). At once it was 14.7% of party max a
+  fight by itself and his mechanic share 29.8% (sv1): G15 can't hold with an everyday at-once roll. Announced, it is
+  telegraphed (a turn ahead, a stun cancels it, G21) and honest in its own way: he even tells you who he's rolling at.
+- Numbers past the plan's first cuts: Natural Twenty 12 → 10 (not kept at 12), Wing Buffet 6 → 3 (not 4), Hellfire Rain
+  14 → 26 on up to 4 crosses (not +25% = 18, 3 crosses); the AI's two-token rule for the Twenty. "Floor Collapse +25%":
+  its damage is the fall, 25% → 30% of max HP (`N.fallShare`), for every hero fall on his floor (rule chip above).
+- `js/data/svammiel_lines.js`: besides the honest d20's lines (`svam_honest_*`), `CHEATS.svam_snap20` (two quips + the
+  DM's counter, `:419`): the lines suite requires them for every cheat in the registry, and the snap Twenty is one.
+- `tests/content/boss_svammiel.js`: the registry / desc / fall pins follow the knobs (`N.fallShare`, `N.honestRange`,
+  `N.rainCenters`) instead of literal 25% / 6 / 3.
+
+### Requests (v3.7)
+- **BAL (`js/data/balance.js`, the tuner's file)**: `encounters.boss_svammiel.dmg` 1.5 → **0.92** (× `act[4]` 1.3 =
+  1.196 ≤ 1.2, G16; everything above was measured at 0.92). His rate (100%) needs the HP row and the knobs above.
+- **BAL / DOCS**: DESIGN §5's balance-rows bullet and §9 item 11's row text ("campaign row ×1.15 HP / ×1.5 damage, ×1.95
+  damage with `act[4]`", checked by `tests/docs_tests.js` against balance.js) change with the row.
+- **DOCS**: the old Requests item (DESIGN §5's Svammiel row "480 / 14-18 / 22") is done: the row and §9 item 11 give the v3.7
+  numbers.
+- **HUD (optional)**: a tracked wind-up of a `random` skill shows its top roll (the honest d20: what a 20 deals, never
+  understated); "up to N" on its marker would read better.
+
+### Tests (v3.7)
+New suite `boss_svammiel: v3.7 — Natural Twenty needs a Fudge token, the honest d20 is announced a turn ahead and deals
+half the roll out loud, a fall costs the knob` (the snap spend and its log, one snap a round, the at-once reach without
+a token, his turn naming a hero in range and sight beside his Floor Collapse, a second action naming a second hero and
+never more than two, landing out loud, fizzling out of range, a stun interrupting it, rolls 1/2/7/10/13/19/20 → half
+rounded down with the log line and the band's bark, the rule chip and the void's text, a push into the void costing
+30%); the registry / desc / Floor Collapse / R5 suites follow the knobs.
+Iterated with `tools/test.sh "suite=boss_svammiel&isolate=svammiel,dm"`; final full `bash tools/test.sh`
+(`.tmp/bal-v37/bosses-34/full.txt`): 1654 suites, 208,287 assertions ok, 1 failure (another lane's: `bosses_act1: rat
+king autoplay sims`), 0 "Error in" lines; every `boss_svammiel`, `boss_dm`, `svammiel_lines` and `docs` suite passes.
+
+### Review (v3.7, `v37:bosses-34:review`, Dec 8)
+Re-ran the suites, harness fights through the real engine (sandbox and the real path with his campaign row) and two
+shots. Found and fixed (svammiel.js, the suite):
+- **The honest d20's text lied under a damage row.** Its desc said "half the roll, rounded down" with the top from
+  `DD.AI.fightLevel` (the HUD's number), while execute took half the raw roll and the engine then multiplied it by the
+  row. At today's ×1.95 the inspect panel read "half the roll, rounded down (a 1 deals nothing, a 20 deals 20)" and a 13
+  logged "Half of it, rounded down, is the damage." and dealt 12; at the requested ×1.196 a 20 read 12 and the log was off
+  by one on many rolls. Now the damage is the roll's share of the HUD's top, `honestDmg(roll, top)` = ⌊roll × top ÷ 20⌋
+  with `top = DD.AI.fightLevel(...).dmg`, handed to `DD.Act.damage` as `n / row` (+1e-9, so a .5 tie such as 6 on a
+  Vulnerable hero rounds as a plain 6 does). The desc says the rule for its top (`honestRule`): "half the roll, rounded
+  down" at 10 (unchanged at ×1, so the plan's roll / 2 holds in content numbers), "the roll × 12 ÷ 20, rounded down" at
+  12, "the roll" at 20, and "a 1 deals 1" when it does. The log names the number: "Svammiel rolls the honest d20 out
+  loud: 13, for 7 damage." (a 1: ", for nothing." + the swallow line). Average at ×1.196: 5.9 a landing (was 6.0), so the
+  sv7 numbers stand.
+- Tests: the v3.7 suite now pins the AI's two-token rule (2 tokens: a Natural Twenty; the last token: kept, the honest
+  d20 instead) and the honest d20 under ×1.2 and ×1.95 (the HUD desc, the wind-up badge, every roll's hit and log line, a
+  Vulnerable tie).
+Checked, no change needed: the snap spend and canUse read the fight in dry runs (deep copies), the two-call cap, the
+mark's tiles listed a turn ahead (`DD.AI.windups()`), a stun cancelling it, the fall rule (env cause: the row never
+touches a fall), pronouns and the lines' rules. Still open (not in this grant): the wind-up badge of a `random` skill
+shows its top as a plain number (`DD.AI.describe` says `uncertain: false`), see Requests (HUD).
+Note for the lead / tuner: his wind-ups were raised assuming `encounters.boss_svammiel.dmg` 1.5 → 0.92 (Requests). Until
+that row lands (×1.95 today), Hellfire Rain hits for 51 on each of up to 4 crosses (v3.6: 27 on 3) and a fall costs 30%:
+the svammiel.js numbers and the row change must ship together.

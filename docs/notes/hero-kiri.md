@@ -443,3 +443,20 @@ fires stay under T8's 0.4 (structural: reported to the lead in the balance notes
   grunt by name; none at full HP). No number changed.
 - **[heal QA-3]** her Step's aim hint now names the heal ("💚 you heal N") next to "Click an empty tile"
   (js/ui/combat_hud.js `previewSummary`).
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 SMALL)
+The user (Dec 7): the healers are outliers; "bring other characters up rather than nerf winrate across the board".
+### What changed
+- **Max HP 24 -> 26** (`js/data/heroes/kiri.js` 570), growth +4 a level as before: 26 / 30 / 34 / 38 / 42 at levels 1-5.
+  The Name Tag now gives 30 and the Cloak of Elsewhere 32 at level 1. Nothing else of hers changes.
+- HUD preview, AutoPlay, DD.AI.estimate: max HP only.
+### Why (lifts plan §1)
+1.10x overall but 50.0% no-healer; her Ethereal Step heal fires 0.21 times a fight, so there is no lever there.
+Expected: ~+1.5 a fight.
+### Tests
+`tests/content/hero_kiri.js`: the stats pin (26), the Name Tag (30) and Cloak (32) pins, and the suite "hero_kiri: v3.7
+lift — 26 max HP (was 24), +4 a level as before" (levels 1-5 against v3.6, a fight starts at 26 / 26).
+### Deviations
+- None.
+### Requests
+- Lift integrator / lead: regenerate her `docs/notes/v2-digest.md` §2 HP line (plan §5).

@@ -228,7 +228,7 @@
     t.ok(words(h.passive.desc) <= 45, 'passive ≤ 45 words (' + words(h.passive.desc) + ')');
     t.eq(h.passive.name, 'The Woods Provide', 'passive: The Woods Provide');
     t.eq(h.passive.desc, 'An acorn falls into Phat Gus\'s cheeks at the start of each of his turns (they hold 3; he starts with 1). Stress eating: once per turn, ' +
-      'if a foe is next to him after he eats, he heals 3 HP.', 'passive desc, word for word');
+      'if a foe is next to him after he eats, he heals 4 HP.', 'passive desc, word for word (v3.7 lift: 4, was 3)');
     t.eq(JSON.stringify(Object.keys(h.passive.hooks).sort()), JSON.stringify(['modifyOpportunity', 'onCombatStart', 'onCostPaid', 'onSkillUsed', 'onStatusRemoved', 'onTurnStart']),
       'passive hooks: the six on the known list');
     // barks: 13 standard keys with 3-6 lines, the custom keys, every bubble ≤ 70, swap with {ally} naming no hero
@@ -261,7 +261,7 @@
     t.ok(its.every(function (it) { return !it.stats.block && !it.stats.heal; }), 'no starting Block, no healing stat');
     t.eq(DD.getItem('gus_nomnomicon').desc, '+10% damage. Whenever Phat Gus eats, the book reads the recipe aloud: after that skill, the nearest awake foe within 3 takes 2 psychic damage per acorn eaten.', 'Nomicon desc');
     t.eq(DD.getItem('gus_cheeks_of_holding').desc, 'Phat Gus\'s cheeks hold 4 acorns, and he starts each fight with 2.', 'Cheeks of Holding desc');
-    t.eq(DD.getItem('gus_winter_coat').desc, '+5 max HP. Stress eating heals Phat Gus 2 more HP (5 in all).', 'Winter Coat desc');
+    t.eq(DD.getItem('gus_winter_coat').desc, '+5 max HP. Stress eating heals Phat Gus 2 more HP (6 in all).', 'Winter Coat desc (v3.7 lift: 6 in all)');
     // display names: unique against every hero-side, item, consumable, Blessing, scar, status and enemy name
     const names = {};
     function add(kind, id, nm) { if (/^test_/.test(id)) return; const k = norm(nm); (names[k] = names[k] || []).push(kind + ':' + id); }
@@ -319,7 +319,7 @@
     t.eq(n(u), 4, 'setCheeks clamps to the cap (4)');
     t.ok(logged(/bonks/, function () { Gs().drop(u); }).length === 1 && n(u) === 4, 'at 4 of 4 the next one bonks');
     t.eq(DD.Gus.passiveDesc(u), 'An acorn falls into Phat Gus\'s cheeks at the start of each of his turns (they hold 4; he starts with 2). Stress eating: once per turn, ' +
-      'if a foe is next to him after he eats, he heals 3 HP.', 'the live passive text with the trinket');
+      'if a foe is next to him after he eats, he heals 4 HP.', 'the live passive text with the trinket');
     // downed: the engine clears his cheeks; no drop while down; revived: 0 until his next turn start
     fight({ heroes: [{ id: 'test_knight', x: 0, y: 0 }, { x: 2, y: 4 }], order: ['test_knight'], enemies: [{ id: 'test_grunt', x: 3, y: 4 }] });
     u = Gu();
@@ -415,14 +415,14 @@
     Gs().setCheeks(u, 1);
     const pv = DD.Combat.preview(u, sl, 3, 4);
     const me = pv.perUnit[u.id] || {};
-    t.ok(me.heal === 3 && (me.removed || []).indexOf('gus_cheeks') >= 0, 'the preview shows the last acorn going and the stress heal (+3)');
+    t.ok(me.heal === 4 && (me.removed || []).indexOf('gus_cheeks') >= 0, 'the preview shows the last acorn going and the stress heal (+4)');
     t.ok(n(u) === 1 && u.hp === 10, 'the real count and HP never moved');
     const dry = DD.Targeting.simulate(function () {
       const su = DD.Combat.byId(u.id);
       DD.Combat.resolveSkill(su, su.skills[0], { x: 3, y: 4 }, { pay: true });
       return { left: Gs().cheeks(su), hp: su.hp };
     });
-    t.ok(dry && dry.left === 0 && dry.hp === 13 && n(u) === 1 && u.hp === 10, 'a dry run (pay: true) eats on the copy only');
+    t.ok(dry && dry.left === 0 && dry.hp === 14 && n(u) === 1 && u.hp === 10, 'a dry run (pay: true) eats on the copy only');
     // the party's pockets never change through a fight of eating (the run's Bucket of Ice Water is safe)
     fight({ heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 2, y: 5 }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 8 }, { id: 'test_grunt', x: 4, y: 3, hpMult: 8 }],
       consumables: ['con_ice_bucket', 'con_ice_bucket'] });
@@ -457,8 +457,8 @@
   // ---- 4. stress eating ---------------------------------------------------------------------------------------------------
   T.suite('hero_gus: stress eating (Nov 18) — his one conditional heal, after he eats with a foe next to him, once a turn; the D9 guard', function (t) {
     if (!ready(t)) return;
-    t.eq(Gs().STRESS_HEAL, 3, 'STRESS_HEAL 3');
-    // fires: Root Canal on the grunt next to him → +3 through one labelled call, src and target him
+    t.eq(Gs().STRESS_HEAL, 4, 'STRESS_HEAL 4 (v3.7 lift, was 3)');
+    // fires: Root Canal on the grunt next to him → +4 through one labelled call, src and target him
     fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
     let u = Gu();
     u.hp = 10;
@@ -466,18 +466,18 @@
     Gs().setCheeks(u, 3);
     let calls = healCalls(function () { use(t, u, sl, 3, 4, 'Root Canal next to a grunt'); });
     let l = lifts(calls);
-    t.ok(u.hp === 13 && l.length === 1 && l[0].src === u && l[0].target === u && l[0].n === 3, 'one DD.Act.heal(Gus, Gus, 3, { via: \'lift:gus\' }): 10 → 13');
+    t.ok(u.hp === 14 && l.length === 1 && l[0].src === u && l[0].target === u && l[0].n === 4, 'one DD.Act.heal(Gus, Gus, 4, { via: \'lift:gus\' }): 10 → 14');
     t.ok(calls.filter(function (x) { return !x.sim; }).length === 1, 'and no other heal');
     // once per turn: a second eat this turn heals nothing; next turn it does again
     u.ap = 3; sl.cd = 0;
     calls = healCalls(function () { use(t, u, sl, 3, 4, 'Root Canal again'); });
-    t.ok(lifts(calls).length === 0 && u.hp === 13, 'once per turn: the second eat heals nothing');
+    t.ok(lifts(calls).length === 0 && u.hp === 14, 'once per turn: the second eat heals nothing');
     toHisTurn(u);
     sl.cd = 0;
     calls = healCalls(function () { use(t, u, sl, 3, 4, 'Root Canal next turn'); });
-    t.ok(lifts(calls).length === 1 && u.hp === 16, 'his next turn: +3 again (16)');
-    // two acorns at once (The Hollow Hungers): one heal; the Winter Coat makes it 5
-    [[[], 3], [['gus_winter_coat'], 5]].forEach(function (c) {
+    t.ok(lifts(calls).length === 1 && u.hp === 18, 'his next turn: +4 again (18)');
+    // two acorns at once (The Hollow Hungers): one heal; the Winter Coat makes it 6
+    [[[], 4], [['gus_winter_coat'], 6]].forEach(function (c) {
       fight({ heroes: [{ x: 2, y: 4, items: c[0] }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
       const v = Gu();
       v.hp = 10;
@@ -512,7 +512,7 @@
     t.ok(!!minion, 'an enemy minion appears next to him');
     u.ap = 3;
     calls = healCalls(function () { use(t, u, give(u, 'gus_whispers', 1), u.x, u.y, 'Don\'t Listen with a minion next to him'); });
-    t.ok(!minion || (lifts(calls).length === 1 && u.hp === 13), 'an enemy minion next to him counts (+3)');
+    t.ok(!minion || (lifts(calls).length === 1 && u.hp === 14), 'an enemy minion next to him counts (+4)');
     // Down the Squirrel Hole: into a crowd heals, out of one doesn't (not Kiri's heal)
     fight({ heroes: [{ x: 1, y: 4 }], enemies: [{ id: 'test_grunt', x: 2, y: 4, hpMult: 5 }, { id: 'test_grunt', x: 4, y: 6, hpMult: 5 }] });
     u = Gu();
@@ -523,7 +523,7 @@
     toHisTurn(u);
     const s2 = give(u, 'gus_hole', 1);
     calls = healCalls(function () { use(t, u, s2, 4, 7, 'the Hole into a crowd'); });
-    t.ok(lifts(calls).length === 1 && u.hp === 13, 'tunnelling next to a foe heals (+3)');
+    t.ok(lifts(calls).length === 1 && u.hp === 14, 'tunnelling next to a foe heals (+4)');
     // a skill that kills the only adjacent foe: the danger is gone, no heal; not Betty: no heal on a kill or a death
     fight({ heroes: [{ x: 2, y: 4 }, { id: 'test_knight', x: 7, y: 7 }], enemies: [{ id: 'test_grunt', x: 3, y: 4 }, { id: 'test_grunt', x: 6, y: 7 }] });
     u = Gu();
@@ -546,7 +546,7 @@
     t.ok(lifts(calls).length === 0 && u.hp === 10 && n(u) === 2, 'a crate with a foe next to him: still eats (3 → 2), no heal');
     u.ap = 3; rc.cd = 0;
     calls = healCalls(function () { use(t, u, rc, 2, 3, 'Root Canal at the grunt next to him, same turn'); });
-    t.ok(lifts(calls).length === 1 && u.hp === 13, 'the crate did not use up the turn\'s stress eating: the next eat at a foe heals 3');
+    t.ok(lifts(calls).length === 1 && u.hp === 14, 'the crate did not use up the turn\'s stress eating: the next eat at a foe heals 4');
     // [QA gus-stress-spent-at-full-hp; fix:polish, Nov 21] the code follows the addendum's text, "once per turn, if a foe
     // is next to him after he eats, he heals 3 HP": the once a turn is the heal itself. A meal at full HP makes the 0-HP
     // call (no threshold) and leaves the turn's stress eating unused; a later meal that turn, once he is hurt, heals 3;
@@ -557,25 +557,25 @@
     rc = give(u, 'gus_root_canal', 1);
     t.eq(u.hp, u.maxHp, 'full HP');
     calls = healCalls(function () { use(t, u, rc, 3, 4, 'Root Canal at full HP'); });
-    t.ok(lifts(calls).length === 1 && lifts(calls)[0].healed === 0 && lifts(calls)[0].n === 3, 'a meal at full HP with a foe next to him: one 0-HP lift:gus call of 3');
+    t.ok(lifts(calls).length === 1 && lifts(calls)[0].healed === 0 && lifts(calls)[0].n === 4, 'a meal at full HP with a foe next to him: one 0-HP lift:gus call of 4');
     t.ok(Gs().stressQuick({ user: u, skill: DD.getSkill('gus_root_canal'), target: { x: 3, y: 4 } }) === 0, 'AutoPlay\'s quick price at full HP: 0');
     u.hp -= 6;
     t.ok(Gs().stressQuick({ user: u, skill: DD.getSkill('gus_root_canal'), target: { x: 3, y: 4 } }) > 0, 'hurt: the quick price sees the heal still to come this turn');
     u.ap = 3; rc.cd = 0;
     let hpv = DD.Combat.preview(u, rc, 3, 4);
-    t.eq((hpv && hpv.perUnit[u.id] || {}).heal || 0, 3, 'the preview of the second meal shows "you heal 3"');
+    t.eq((hpv && hpv.perUnit[u.id] || {}).heal || 0, 4, 'the preview of the second meal shows "you heal 4"');
     calls = healCalls(function () { use(t, u, rc, 3, 4, 'Root Canal again, hurt'); });
-    t.ok(lifts(calls).length === 1 && lifts(calls)[0].healed === 3 && u.hp === u.maxHp - 3, 'the second meal that turn, hurt: +3 (the turn\'s one heal)');
+    t.ok(lifts(calls).length === 1 && lifts(calls)[0].healed === 4 && u.hp === u.maxHp - 2, 'the second meal that turn, hurt: +4 (the turn\'s one heal)');
     u.hp -= 4;
     u.ap = 3; rc.cd = 0;
     hpv = DD.Combat.preview(u, rc, 3, 4);
     t.ok(!((hpv && hpv.perUnit[u.id] || {}).heal > 0), 'after the heal, the preview of a third meal shows no heal');
     calls = healCalls(function () { use(t, u, rc, 3, 4, 'Root Canal a third time'); });
-    t.ok(lifts(calls).length === 0 && u.hp === u.maxHp - 7, 'a third meal that turn heals nothing: once per turn');
+    t.ok(lifts(calls).length === 0 && u.hp === u.maxHp - 6, 'a third meal that turn heals nothing: once per turn');
     toHisTurn(u);
     rc.cd = 0;
     calls = healCalls(function () { use(t, u, rc, 3, 4, 'Root Canal next turn'); });
-    t.ok(lifts(calls).length === 1 && lifts(calls)[0].healed === 3, 'his next turn: +3 again');
+    t.ok(lifts(calls).length === 1 && lifts(calls)[0].healed === 4, 'his next turn: +4 again');
     // at 29 of 30 the heal restores 1 and is the turn's heal (no threshold: the same call, capped at his max HP)
     fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
     u = Gu();
@@ -589,7 +589,7 @@
     calls = healCalls(function () { use(t, u, rc, 3, 4, 'Root Canal again'); });
     t.ok(lifts(calls).length === 0 && u.hp === u.maxHp - 6, 'that +1 was the turn\'s heal: the next meal heals nothing');
     const pdesc = DD.getHero(HERO).passive.desc;
-    t.ok(/Stress eating: once per turn, if a foe is next to him after he eats, he heals 3 HP\.$/.test(pdesc), 'the passive says "once per turn, if a foe is next to him after he eats" (the addendum)');
+    t.ok(/Stress eating: once per turn, if a foe is next to him after he eats, he heals 4 HP\.$/.test(pdesc), 'the passive says "once per turn, if a foe is next to him after he eats" (the addendum)');
     t.ok(!/first time/.test(pdesc) && DD.defs.narration.tips.some(function (l) { return /^Phat Gus heals when he eats with a foe next to him, once a turn\./.test(l); }),
       'no "first time" left; the tip says "once a turn"');
     // the actions that never heal: Fine, Have One, the signature's refill, the drop, The Tree, Hangry, the basic, a kill
@@ -618,14 +618,14 @@
     u = Gu();
     const k = hero('test_knight');
     k.hp = 5;
-    [[1, 4], [29, 30], [30, 30]].forEach(function (c, i) {
+    [[1, 5], [29, 30], [30, 30]].forEach(function (c, i) {
       if (i) toHisTurn(u);
       u.hp = c[0];
       Gs().setCheeks(u, 3);
       const s3 = give(u, 'gus_root_canal', 1);
       const cl = healCalls(function () { use(t, u, s3, 3, 4, 'Root Canal at ' + c[0] + ' HP'); });
       const lf = lifts(cl);
-      t.ok(lf.length === 1 && lf[0].n === 3 && u.hp === c[1] && lf[0].target === u, 'at ' + c[0] + ' HP: one call of 3 → ' + u.hp + ' (no threshold)');
+      t.ok(lf.length === 1 && lf[0].n === 4 && u.hp === c[1] && lf[0].target === u, 'at ' + c[0] + ' HP: one call of 4 → ' + u.hp + ' (no threshold)');
     });
     t.eq(k.hp, 5, 'the knight next to him is never healed');
     A().damage(at(3, 4), u, 200, { cause: 'other' });
@@ -981,7 +981,7 @@
   });
 
   // ---- 16. items -------------------------------------------------------------------------------------------------------------------------------
-  T.suite('hero_gus: items — the Nom-Nom-Nomicon (after the meal, the nearest awake foe within 3), Cheeks of Holding (4 / 2), Winter Coat (+5 HP, stress 5)', function (t) {
+  T.suite('hero_gus: items — the Nom-Nom-Nomicon (after the meal, the nearest awake foe within 3), Cheeks of Holding (4 / 2), Winter Coat (+5 HP, stress 6)', function (t) {
     if (!ready(t)) return;
     // the Nomicon: 2 per acorn to the nearest awake foe within 3, after the skill; never a sleeper; once per use
     fight({ heroes: [{ x: 2, y: 4, items: ['gus_nomnomicon'] }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }, { id: 'test_grunt', x: 2, y: 2, hpMult: 5 }, { id: 'test_grunt', x: 5, y: 4, hpMult: 5 }] });
@@ -1023,11 +1023,11 @@
     Gs().setCheeks(u, 4);
     t.eq(Gs().shownCheeks({ unit: u }), 4, 'the sprite reads 4 (its fifth cheek size)');
     t.ok(/\(now: 4 acorns, 12 each\)/.test(DD.skillDesc(DD.getSkill('gus_binge'), 1, u)), 'the live binge desc: 4 acorns, 12 each');
-    // Winter Coat (Built In): +5 max HP, stress 5
+    // Winter Coat (Built In): +5 max HP, stress 6 (v3.7 lift: 4 + 2)
     fight({ heroes: [{ x: 2, y: 4, items: ['gus_winter_coat'] }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
     u = Gu();
-    t.ok(u.maxHp === 35 && Gs().stressOf(u) === 5, 'the Winter Coat: 35 max HP, stress eating heals 5');
-    t.ok(/he heals 5 HP\.$/.test(Gs().passiveDesc(u)), 'the live passive text says 5');
+    t.ok(u.maxHp === 35 && Gs().stressOf(u) === 6, 'the Winter Coat: 35 max HP, stress eating heals 6');
+    t.ok(/he heals 6 HP\.$/.test(Gs().passiveDesc(u)), 'the live passive text says 6');
   });
 
   // ---- 17. HUD previews -------------------------------------------------------------------------------------------------------------------------
@@ -1109,7 +1109,7 @@
     Gs().setCheeks(u, 2);
     u.hp = 10;
     use(t, u, give(u, 'gus_root_canal', 1), o.x, o.y, 'Root Canal while charmed');
-    t.ok(n(u) === 1 && u.hp === 13, 'charmed: he still eats and stress-eats');
+    t.ok(n(u) === 1 && u.hp === 14, 'charmed: he still eats and stress-eats');
     // deaths mid-skill: no riders on corpses
     fight({ heroes: [{ x: 2, y: 4 }], enemies: [{ id: 'test_grunt', x: 3, y: 4 }] });
     u = Gu();
@@ -1562,7 +1562,7 @@
   });
 
   // ---- fix:polish (Nov 21): gus-passive-live-numbers --------------------------------------------------------------------------------------------------------------------
-  T.suite('hero_gus: polish — the passive\'s liveDesc prints his live numbers (Cheeks of Holding 4 / 2, the Winter Coat 5) where a hero is known; desc stays the base text', function (t) {
+  T.suite('hero_gus: polish — the passive\'s liveDesc prints his live numbers (Cheeks of Holding 4 / 2, the Winter Coat 6) where a hero is known; desc stays the base text', function (t) {
     if (!ready(t)) return;
     const pv = DD.getHero(HERO).passive;
     const text = function (cap, start, heal) {
@@ -1570,10 +1570,10 @@
         '). Stress eating: once per turn, if a foe is next to him after he eats, he heals ' + heal + ' HP.';
     };
     t.ok(typeof pv.liveDesc === 'function', 'the passive has a liveDesc');
-    t.eq(pv.desc, text(3, 1, 3), 'desc: the base text (party select, the Hall, recruit)');
-    t.eq(pv.liveDesc(null), text(3, 1, 3), 'liveDesc(null): the base text');
+    t.eq(pv.desc, text(3, 1, 4), 'desc: the base text (party select, the Hall, recruit)');
+    t.eq(pv.liveDesc(null), text(3, 1, 4), 'liveDesc(null): the base text');
     // RunHeroes (the party sheet) and combat units (the HUD), with and without his items
-    [[[], [3, 1, 3]], [['gus_cheeks_of_holding'], [4, 2, 3]], [['gus_winter_coat'], [3, 1, 5]], [['gus_cheeks_of_holding', 'gus_winter_coat'], [4, 2, 5]]].forEach(function (c) {
+    [[[], [3, 1, 4]], [['gus_cheeks_of_holding'], [4, 2, 4]], [['gus_winter_coat'], [3, 1, 6]], [['gus_cheeks_of_holding', 'gus_winter_coat'], [4, 2, 6]]].forEach(function (c) {
       const rh = DD.Combat.makeRunHero({ id: HERO, items: c[0] });
       const want = text(c[1][0], c[1][1], c[1][2]);
       t.eq(pv.liveDesc(rh), want, 'RunHero with [' + c[0].join(', ') + ']: ' + c[1].join(' / '));
@@ -1592,7 +1592,7 @@
     Gs().setCheeks(u, 3);
     const calls = healCalls(function () { use(t, u, give(u, 'gus_root_canal', 1), 3, 4, 'Root Canal next to a grunt, Winter Coat on'); });
     const shown = DD.UI && DD.UI.passiveText ? DD.UI.passiveText(pv, u) : pv.liveDesc(u);
-    t.ok(lifts(calls).length === 1 && u.hp === 15 && /he heals 5 HP\.$/.test(shown), 'the text says 5 and he heals 5 (' + u.hp + ')');
+    t.ok(lifts(calls).length === 1 && u.hp === 16 && /he heals 6 HP\.$/.test(shown), 'the text says 6 and he heals 6 (' + u.hp + ')');
     t.ok(pure(function () { pv.liveDesc(u); pv.liveDesc(DD.Combat.makeRunHero({ id: HERO })); }), 'liveDesc is pure (no bookkeeping created or changed)');
     function pure(fn) {
       const before = JSON.stringify(u.data || {}) + '|' + Gs().cheeks(u);
@@ -1715,7 +1715,7 @@
       Gs().setCheeks(u, 2);
       const g0 = g.hp, l0 = low.hp;
       let cl = healCalls(function () { use(t, u, give(u, 'gus_root_canal', 1), 2, 7, 'Root Canal at a far grunt, a sleeper next to him'); });
-      t.ok(lifts(cl).length === 1 && u.hp === 13, 'a sleeping foe next to him is still in his face: +3');
+      t.ok(lifts(cl).length === 1 && u.hp === 14, 'a sleeping foe next to him is still in his face: +4 (v3.7 lift, was 3)');
       t.ok(g.hp === g0 && has(g, 'sleep'), 'the Nomicon leaves the sleeper asleep');
       t.eq(l0 - low.hp, Math.round(5 * 1.1) + Math.round(2 * 1.1), 'the recipe goes to the nearest awake foe within 3 (the roots\' own target): 6 + 2');
       toHisTurn(sy);
@@ -1881,5 +1881,29 @@
       t.eq(tot.problems, 0, ids.join(',') + ': no warnings or swallowed errors');
     });
     t.eq(issues.slice(0, 12).join(' || '), '', 'no rule of his broken in ' + fights + ' AutoPlay battles (' + issues.length + ')');
+  });
+
+  // ---- v3.7 lift (Fair Fights, "the healers": lift the others, never lower anyone) ----------------------------------
+  T.suite('hero_gus: v3.7 lift — stress eating heals 4 (was 3; 6 with the Winter Coat, was 5)', function (t) {
+    if (!ready(t)) return;
+    const p0 = DD.problems.length;
+    t.eq(Gs().STRESS_HEAL, 4, 'STRESS_HEAL 4');
+    t.ok(/he heals 4 HP\.$/.test(DD.getHero(HERO).passive.desc), 'the passive says 4');
+    t.ok(/\(6 in all\)\.$/.test(DD.getItem('gus_winter_coat').desc), 'the Winter Coat says 6 in all');
+    [[[], 4], [['gus_winter_coat'], 6]].forEach(function (c) {
+      fight({ heroes: [{ x: 2, y: 4, items: c[0] }], enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
+      const u = Gu();
+      u.hp = 10;
+      Gs().setCheeks(u, 3);
+      const sl = give(u, 'gus_root_canal', 1), lb = c[0].length ? 'Winter Coat' : 'no item';
+      // AutoPlay's quick price and the HUD preview (the exact pass's dry run) both see the bigger heal
+      const q = Gs().stressQuick({ user: u, skill: DD.getSkill('gus_root_canal'), target: { x: 3, y: 4 } });
+      t.ok(Math.abs(q - DD.AutoPlay.healWorth(u, c[1])) < 1e-9, lb + ': the quick price is healWorth(Gus, ' + c[1] + ')');
+      const pv = DD.Combat.preview(u, sl, 3, 4);
+      t.eq((pv && pv.perUnit[u.id] || {}).heal, c[1], lb + ': the preview shows +' + c[1]);
+      const calls = healCalls(function () { use(t, u, sl, 3, 4, 'Root Canal next to a grunt (' + lb + ')'); });
+      t.ok(lifts(calls).length === 1 && u.hp === 10 + c[1], lb + ': he heals ' + c[1] + ' (' + u.hp + ')');
+    });
+    t.eq(DD.problems.slice(p0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
   });
 })();

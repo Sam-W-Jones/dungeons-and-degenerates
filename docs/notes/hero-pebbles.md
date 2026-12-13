@@ -377,3 +377,37 @@ read it on its 600-run pages before touching the neighbour heal. 0 errors, 0 DD.
   first: the two never add up), "Pebbles curls up in the flames. So cozy." New pure helper `burningFoeNear(u, x, y)`
   (the first such foe; `burningNear` reads it). Test: "hero_pebbles: conditional heal (Nov 18)" (both lines after the heal
   line; none at full HP). No number changed.
+
+## v3.7 (Fair Fights, Dec 7; v37:heroes, plan §2.5 W7, rank I)
+### What changed
+- **Hot Zoomies' stop tile burns too** (`js/data/heroes/pebbles.js` 328-372): after the dash, the tile he stopped on
+  takes the same fire (`execute` 366), with This Is Fine's guard (`ownTileBurns` 174: never the ice he stands on; a wet
+  or watery tile reacts as `ignite` always did). Hot Dog then heals him 3 at his turn end there, unless he walks off.
+  Allies' tiles stay unburnt as before.
+- Desc (≤ 18 words): "Dash up to N tiles, leaving fire (R rounds) on every tile his paws touch, except under allies."
+  ("every tile he leaves" → "every tile his paws touch").
+- AutoPlay (`aiScore` 345-350, quick pass only; 0 in the exact pass, whose dry run reads the burning end tile):
+  `healWorth(u, cozyHeal(u))` when the stop tile will burn (`takesFire` 176), he feels the floor and isn't cosy there
+  already.
+- Tests: `tests/content/hero_pebbles.js` 395 (the old "no fire under his own feet" pin now reads the fire there, with the
+  level's rounds) and the suite at 1240 ("v3.7 Hot Zoomies — the tile he stops on burns…": desc word for word, the stop
+  tile, Hot Dog's 3 at the turn end, ice, an ally's tile, the preview, the aiScore cases). 23 suites pass.
+
+### Numbers
+- Measure (`.tmp/bal-v37/v37-heroes/m37_a.txt` / `m37_b.txt`, 100 runs, seeds 411000-411099, normal; Pebbles only where
+  he was drawn): 137 zooms, the stop tile on fire after it **98.5%** (135; the rest: ice or water). After the fix pass
+  (`m37_a2.txt`): 94 zooms, 95.7%. [v37:heroes:fix, Dec 8] Re-measure (`.tmp/bal-v37/heroes-fix/m37f.txt`, 50 runs,
+  seeds 411000-411049): 92 zooms, 98.9% (91). No Pebbles change in the fix pass.
+- Hot Dog: the heal is the existing 3 (`COZY_HEAL`), at most once a turn end; no new heal source (his one conditional
+  self-heal), no number down.
+
+### Deviations
+- None.
+
+### Requests
+- None.
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 NONE)
+No lift beyond A2's Hot Zoomies (above): 1.01x over the four v3.7 pages, 50.0% no-healer, and his own heal is already
+the largest (7.4 a fight). Written reserve, used only if the post-lift check puts him under 0.9x: Hot Dog heals 4
+(`COZY_HEAL` 3 -> 4, `js/data/heroes/pebbles.js` 27; the Dog Bed stays 5). Not applied in this build.

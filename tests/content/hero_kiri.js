@@ -129,7 +129,7 @@
     t.ok(h.epithet && h.race === 'Half-Elf' && h.cls === 'Ranger' && h.role && h.blurb.length > 60, 'identity + blurb');
     t.ok(h.complexity >= 1 && h.complexity <= 3 && /^#[0-9a-f]{6}$/i.test(h.color), 'complexity + colour');
     t.eq(h.unlock, null, 'available from the start (unlock: null, DESIGN v2)');
-    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 24, ap: 3, mov: 4, armor: 0, init: 3 }), 'L1 stats: 24 HP, 3 AP, move 4, initiative +3');
+    t.eq(JSON.stringify(h.stats), JSON.stringify({ hp: 26, ap: 3, mov: 4, armor: 0, init: 3 }), 'L1 stats: 26 HP (v3.7 lift, was 24), 3 AP, move 4, initiative +3');
     t.eq(h.growth.hp, 4, 'growth +4 HP per level');
     t.eq(JSON.stringify(h.startingSkills), JSON.stringify(['kir_phase', 'kir_step']), 'starting skills: Phase Shot + Ethereal Step (arrows and steps through the ethereal plane)');
     t.eq(JSON.stringify(h.skillPool), JSON.stringify(POOL), 'pool of 9 (DESIGN v2: 8-10 besides basic and signature)');
@@ -622,9 +622,9 @@
     use(t, bow.k, bow.slot('kir_phase'), 7, 4, 'bow phase shot');
     t.eq(bow.foes[0].hp, 14 - 6 - Math.round(4 * 1.1), 'Longbow: Phase Shot hits the foe 6 tiles away (4 +10% → ' + Math.round(4 * 1.1) + ')');
     const tag = arena({ at: [1, 4], items: ['kir_name_tag'] });
-    t.ok(tag.k.init === 5 && tag.k.maxHp === 28, 'Name Tag: initiative +3 → +5, 28 max HP');
+    t.ok(tag.k.init === 5 && tag.k.maxHp === 30, 'Name Tag: initiative +3 → +5, 30 max HP (26 + 4; v3.7 lift)');
     const cl = arena({ at: [1, 4], items: ['kir_cloak_elsewhere'], skills: [['kir_step', 1], ['kir_phase', 1]] });
-    t.ok(cl.k.maxHp === 30 && cl.k.armor === 1, 'Cloak: +6 max HP, +1 armor');
+    t.ok(cl.k.maxHp === 32 && cl.k.armor === 1, 'Cloak: +6 max HP (26 + 6; v3.7 lift), +1 armor');
     t.eq(DD.Combat.costOf(cl.k, sk('kir_step'), 1).ap, 0, 'Cloak: Ethereal Step costs 0 AP');
     t.eq(DD.Combat.costOf(cl.k, sk('kir_phase'), 1).ap, 1, 'Cloak: other skills cost as usual (Phase Shot 1)');
     use(t, cl.k, cl.slot('kir_step'), 4, 4, 'free step');
@@ -1101,5 +1101,23 @@
     const lp = DD.skillLevel(DD.getSkill('kir_phase'), 1).len;
     t.ok(d('kir_phase').indexOf('straight line of ' + (lp + 1) + ' tiles') >= 0, 'Phase Shot: a line of ' + (lp + 1));
     t.ok(/a foe within 5,/.test(DD.skillDesc(DD.getSkill('kir_basic'), 1, null)), 'no user (shop, codex): the listed 5');
+  });
+})();
+
+// ---- v3.7 lift (Fair Fights, "the healers": lift the others, never lower anyone) ----------------------------------------
+(function () {
+  'use strict';
+  const T = window.DD_TEST, DD = window.DD;
+  if (!T || !DD || !DD.getHero('kiri')) return;
+  T.suite('hero_kiri: v3.7 lift — 26 max HP (was 24), +4 a level as before', function (t) {
+    const h = DD.getHero('kiri');
+    t.ok(h.stats.hp === 26 && h.growth.hp === 4, 'stats.hp 26, growth +4');
+    [1, 2, 3, 4, 5].forEach(function (lv) {
+      const st = DD.Combat.heroStats(DD.Combat.makeRunHero({ id: 'kiri', level: lv }));
+      t.eq(st.maxHp, 26 + 4 * (lv - 1), 'level ' + lv + ': ' + (26 + 4 * (lv - 1)) + ' max HP (v3.6: ' + (24 + 4 * (lv - 1)) + ')');
+    });
+    const s = DD.Combat.sandbox({ w: 7, h: 7, seed: 3, enemyAi: false, heroes: [{ id: 'kiri', x: 1, y: 1, level: 1 }], enemies: [{ id: 'test_grunt', x: 5, y: 5 }] });
+    const u = s.units.filter(function (x) { return x.defId === 'kiri'; })[0];
+    t.ok(u && u.maxHp === 26 && u.hp === 26, 'in a fight: 26 / 26');
   });
 })();

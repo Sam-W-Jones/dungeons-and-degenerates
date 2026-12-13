@@ -391,7 +391,9 @@
       const lit = [1].concat(Array.from({ length: Lv.len - 2 }, function (_, i) { return 3 + i; }));
       t.ok(lit.every(function (x) { return surf(x, 4) === 'fire' && surfTurns(x, 4) === Lv.turns; }), 'L' + lv + ': fire (' + Lv.turns + ' rounds) on ' + lit.join(',') + ' (row 4)');
       t.eq(surf(2, 4), null, 'L' + lv + ': the knight he zoomed past keeps his feet unburnt');
-      t.eq(surf(1 + Lv.len, 4), null, 'L' + lv + ': no fire under his own feet');
+      // [v3.7] the tile he stops on burns too (This Is Fine's guard), so Hot Dog pays when he ends his turn there
+      t.ok(surf(1 + Lv.len, 4) === 'fire' && surfTurns(1 + Lv.len, 4) === Lv.turns, 'L' + lv + ': [v3.7] fire under his own feet too (' + Lv.turns + ' rounds)');
+      t.eq(p.hp, 26, 'L' + lv + ': which can\'t hurt him (Hot Dog)');
       // the fire lasts L.turns rounds, the cooldown 2 of his turns
       for (let r = 1; r < Lv.turns; r++) DD.Combat.endRound();
       t.eq(surf(1, 4), 'fire', 'L' + lv + ': still burning in round ' + Lv.turns);
@@ -1232,5 +1234,45 @@
       t.ok(DD.Grid.dist(m.p, burning) === 1, 'one move between two stunned grunts (the Burning one at ' + hot.join(',') + '): he ends next to it (' + m.p.x + ',' + m.p.y + ')');
     });
     t.eq(DD.problems.slice(p0).filter(function (p) { return /^Error in /.test(p); }).length, 0, 'no swallowed errors');
+  });
+
+  // ---- [v3.7] Hot Zoomies: the tile he stops on burns too ----------------------------------------------------------
+  T.suite('hero_pebbles: v3.7 Hot Zoomies — the tile he stops on burns (This Is Fine\'s guard), and Hot Dog pays there', function (t) {
+    const p0 = DD.problems.length;
+    [1, 2, 3].forEach(function (lv) {
+      const Lv = L('peb_zoomies', lv);
+      const a = arena({ at: [1, 4], skills: [['peb_zoomies', lv]], enemies: [E(8, 8)], hp: 10 });
+      t.eq(DD.skillDesc(sk('peb_zoomies'), lv, a.p), 'Dash up to ' + Lv.len + ' tiles, leaving fire (' + Lv.turns + ' rounds) on every tile his paws touch, except under allies.', 'L' + lv + ': desc says so (start, trail and stop tile)');
+      const hp0 = a.p.hp;
+      use(t, a.p, a.slot('peb_zoomies'), 4, 4, 'L' + lv);
+      t.ok(surf(4, 4) === 'fire' && surfTurns(4, 4) === Lv.turns && surf(1, 4) === 'fire', 'L' + lv + ': the start, the trail and the stop tile burn (' + Lv.turns + ' rounds)');
+      t.eq(a.p.hp, hp0, 'L' + lv + ': no harm to him');
+      t.ok(DD.Pebbles.inFire(a.p) && DD.Pebbles.cozyAt(a.p, a.p.x, a.p.y), 'L' + lv + ': he stands in his own fire (cosy)');
+      DD.Combat.endTurn();
+      t.eq(a.p.hp, hp0 + DD.Pebbles.COZY_HEAL, 'L' + lv + ': Hot Dog heals ' + DD.Pebbles.COZY_HEAL + ' at his turn end there');
+    });
+    // the guard: never the ice he stops on (fire can't lie on it, and ice that was deep water would sink him)
+    const ice = arena({ at: [1, 4], skills: [['peb_zoomies', 1]], enemies: [E(8, 8)], terrain: { '3,4': 'ice' } });
+    use(t, ice.p, ice.slot('peb_zoomies'), 3, 4, 'onto ice');
+    t.ok(ice.p.x === 3 && DD.Grid.terrain(DD.Grid.tile(3, 4)).id === 'ice' && surf(3, 4) !== 'fire', 'stopped on ice: the ice stays');
+    // a zoom that goes nowhere lights nothing; allies he passes stay unburnt; flying, he still lights his stop tile (no Hot Dog: no floor)
+    const al = arena({ at: [1, 4], skills: [['peb_zoomies', 1]], enemies: [E(8, 8)], heroes: [{ id: 'test_knight', x: 2, y: 4 }] });
+    use(t, al.p, al.slot('peb_zoomies'), 3, 4, 'past the knight');
+    t.ok(surf(2, 4) === null && surf(3, 4) === 'fire', 'the knight\'s tile stays clear, his own stop tile burns');
+    // previews: the dry run shows the same (no HP change for him; the fire is no damage)
+    const pv = arena({ at: [1, 4], skills: [['peb_zoomies', 1]], enemies: [E(8, 8)] });
+    const prev = DD.Combat.preview(pv.p, pv.slot('peb_zoomies'), 4, 4);
+    t.ok(!(prev.perUnit[pv.p.id] && prev.perUnit[pv.p.id].dmg > 0), 'preview: no damage to him');
+    // AutoPlay's quick look prices the Hot Dog heal on the stop tile (not twice: 0 where it is already cosy, 0 in the exact pass)
+    const ap = arena({ at: [1, 4], skills: [['peb_zoomies', 1]], enemies: [E(8, 8)], hp: 10, surfaces: [{ x: 5, y: 4, id: 'fire', turns: 3 }] });
+    const ctx = function (x, y) { return DD.Targeting.buildCtx(ap.p, ap.slot('peb_zoomies'), { x: x, y: y }); };
+    const want = DD.AutoPlay.healWorth(ap.p, DD.Pebbles.COZY_HEAL);
+    t.ok(want > 0 && Math.abs(sk('peb_zoomies').aiScore(ctx(3, 4)) - want) < 1e-9, 'aiScore: a plain stop tile is worth the Hot Dog heal (' + want + ')');
+    t.eq(sk('peb_zoomies').aiScore(ctx(5, 4)), 0, 'aiScore: already on fire there: 0 (the landing value counts it)');
+    const c2 = ctx(3, 4);
+    c2.autoplay = { preview: null };
+    t.eq(sk('peb_zoomies').aiScore(c2), 0, 'aiScore with ctx.autoplay (exact pass): 0 (the dry run\'s end tile counts it)');
+    const problems = DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); });
+    t.eq(problems.length, 0, 'no swallowed errors' + (problems.length ? ': ' + problems[0] : ''));
   });
 })();

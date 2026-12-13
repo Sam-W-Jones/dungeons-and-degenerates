@@ -1301,7 +1301,7 @@
 
   T.suite('hero_buga: conditional heal (Nov 18)', function (t) {
     const h = DD.getHero('buga'), B = DD.Buga;
-    t.ok(!!B && B.APPLAUSE_HEAL === 2 && B.CREDIT_GOLD === 2 && B.CHAIN_GOLD === 3, 'DD.Buga: APPLAUSE_HEAL 2 (gold 2, Chain 3 unchanged)');
+    t.ok(!!B && B.APPLAUSE_HEAL === 3 && B.CREDIT_GOLD === 2 && B.CHAIN_GOLD === 3, 'DD.Buga: APPLAUSE_HEAL 3 (v3.7 lift, was 2; gold 2, Chain 3 unchanged)');
     t.eq(h.passive.desc, 'Whenever an ally (or a foe he bribed) defeats an enemy while Buga stands, he takes the credit: +' + B.CREDIT_GOLD + ' gold, and the applause heals him ' + B.APPLAUSE_HEAL + ' HP.',
       'the passive desc, word for word, numbers from the constants');
     // [heal QA-4] the plan's three applause lines claim the heal: their own pool (joined to the credit lines only when
@@ -1313,7 +1313,7 @@
     t.eq(B.APPLAUSE_LINES.length, 3, 'the plan\'s three applause lines');
     B.CREDIT_LINES.concat(B.APPLAUSE_LINES).forEach(function (l) { t.ok(l.length <= 70 && !/\b(she|her|hers|herself)\b/i.test(l), 'credit line: ' + l); });
 
-    // an ally's kill: +2 gold and +2 HP (src Buga, via lift:buga); the killing blow's preview shows +2 on a hurt Buga
+    // an ally's kill: +2 gold and +3 HP (src Buga, via lift:buga); the killing blow's preview shows +3 on a hurt Buga
     arena({ heroes: [buga([]), { id: 'test_knight', x: 4, y: 4 }], enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 8, y: 8 }] });
     let b = unit('buga');
     const k = unit('test_knight');
@@ -1324,12 +1324,12 @@
     const hp0 = b.hp, heals0 = healsBy(b);
     const prev = DD.Combat.preview(k, slotOf(k, 'test_slash'), 5, 4);
     let calls = healCalls(function () { t.ok(use(k, 'test_slash', { x: 5, y: 4 }) && !at(5, 4), 'the knight kills the grunt'); });
-    t.ok(gold() - g0 === 2 && b.hp - hp0 === 2, 'an ally\'s kill: +2 gold and +2 HP (' + (b.hp - hp0) + ')');
-    t.eq(healsBy(b) - heals0, 2, 'the heal\'s src is Buga (his heals stat +2)');
-    t.eq(prev && prev.perUnit[b.id] && prev.perUnit[b.id].heal, 2, 'the knight\'s killing-blow preview shows +2 on Buga');
-    t.ok(lifts(calls).length === 1 && lifts(calls)[0].src === b && lifts(calls)[0].target === b && lifts(calls)[0].n === 2, 'DD.Act.heal(Buga, Buga, 2, { via: \'lift:buga\' })');
+    t.ok(gold() - g0 === 2 && b.hp - hp0 === 3, 'an ally\'s kill: +2 gold and +3 HP (' + (b.hp - hp0) + ')');
+    t.eq(healsBy(b) - heals0, 3, 'the heal\'s src is Buga (his heals stat +3)');
+    t.eq(prev && prev.perUnit[b.id] && prev.perUnit[b.id].heal, 3, 'the knight\'s killing-blow preview shows +3 on Buga');
+    t.ok(lifts(calls).length === 1 && lifts(calls)[0].src === b && lifts(calls)[0].target === b && lifts(calls)[0].n === 3, 'DD.Act.heal(Buga, Buga, 3, { via: \'lift:buga\' })');
 
-    // a foe Buga bribed kills its friend: +2; his own kill: nothing; an enemy-side summon: nothing; downed: nothing
+    // a foe Buga bribed kills its friend: +3; his own kill: nothing; an enemy-side summon: nothing; downed: nothing
     arena({ enemyAi: true, order: ['buga', 'test_grunt'], heroes: [buga([], 1, 4), { id: 'test_knight', x: 0, y: 0 }],
       enemies: [{ id: 'test_grunt', x: 4, y: 4 }, { id: 'test_grunt', x: 5, y: 4 }] });
     b = unit('buga');
@@ -1338,7 +1338,7 @@
     at(5, 4).hp = 3;
     const gb = at(5, 4);
     calls = healCalls(function () { DD.Combat.endTurn(); });
-    t.ok(gb.dead && b.hp === b.maxHp - 8 && lifts(calls).length === 1, 'the grunt he bribed kills its friend: +2 HP (' + b.hp + '/' + b.maxHp + ')');
+    t.ok(gb.dead && b.hp === b.maxHp - 7 && lifts(calls).length === 1, 'the grunt he bribed kills its friend: +3 HP (' + b.hp + '/' + b.maxHp + ')');
     arena({ heroes: [buga([]), { id: 'test_knight', x: 4, y: 4 }], enemies: [{ id: 'test_grunt', x: 2, y: 5 }, { id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 8, y: 8 }] });
     b = unit('buga');
     b.hp = b.maxHp - 10;
@@ -1352,7 +1352,7 @@
     calls = healCalls(function () { DD.Act.damage(unit('test_knight'), at(5, 4), 99); });
     t.ok(b.downed && b.hp === 0 && lifts(calls).length === 0, 'Buga downed: no credit, no heal (never a revive)');
 
-    // three kills in one swing: three credits, +6 HP; the Chain of Office pays 3 gold, the applause still 2; full HP: 0
+    // three kills in one swing: three credits, +9 HP; the Chain of Office pays 3 gold, the applause still 3; full HP: 0
     arena({ heroes: [buga([], 2, 4, { items: ['buga_chain_of_office'] }), { id: 'test_knight', x: 4, y: 4, skills: [{ id: 'test_cleave', level: 1 }] }],
       enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 5, y: 3 }, { id: 'test_grunt', x: 5, y: 5 }, { id: 'test_grunt', x: 8, y: 8 }] });
     b = unit('buga');
@@ -1362,7 +1362,7 @@
     at(5, 4).hp = 2; at(5, 3).hp = 2; at(5, 5).hp = 2;
     g0 = gold();
     calls = healCalls(function () { t.ok(use(k3, 'test_cleave', { x: 5, y: 4 }) && !at(5, 4) && !at(5, 3) && !at(5, 5), 'the knight cleaves three grunts'); });
-    t.ok(b.hp === b.maxHp - 6 && lifts(calls).length === 3 && gold() - g0 === 9, 'three credits: +6 HP, and 3 × 3 gold with the Chain (' + b.hp + '/' + b.maxHp + ')');
+    t.ok(b.hp === b.maxHp - 3 && lifts(calls).length === 3 && gold() - g0 === 9, 'three credits: +9 HP, and 3 × 3 gold with the Chain (' + b.hp + '/' + b.maxHp + ')');
     b.hp = b.maxHp;
     calls = healCalls(function () { DD.Act.damage(k3, at(8, 8), 99); });
     t.ok(b.hp === b.maxHp && lifts(calls).length === 1 && lifts(calls)[0].healed === 0, 'at full HP: the heal is still called (0)');
@@ -1425,5 +1425,32 @@
     // text-tone-8: his last words are his own, not the shared "Tell X... I loved them..." template
     const downed = DD.getHero('buga').barks.downed;
     t.ok(downed.length >= 4 && !downed.some(function (l) { return /^Tell |I loved/.test(l); }), 'no "Tell X... I loved them..." downed bark');
+  });
+})();
+
+// ---- v3.7 lift (Fair Fights, "the healers": lift the others, never lower anyone) ----------------------------------------
+(function () {
+  'use strict';
+  const T = window.DD_TEST, DD = window.DD;
+  if (!T || !DD || !DD.getHero('buga')) return;
+  T.suite('hero_buga: v3.7 lift — the applause heals him 3 HP per credit (was 2)', function (t) {
+    const B = DD.Buga, h = DD.getHero('buga');
+    t.ok(B.APPLAUSE_HEAL === 3 && B.CREDIT_GOLD === 2, 'APPLAUSE_HEAL 3 (v3.6: 2), the gold unchanged');
+    t.ok(/\+2 gold, and the applause heals him 3 HP\.$/.test(h.passive.desc), 'the passive says 3: ' + h.passive.desc);
+    // an ally's killing blow: its preview shows +3 on a hurt Buga (what AutoPlay's dry run reads), and the kill heals 3
+    DD.Combat.sandbox({ w: 9, h: 9, seed: 7, enemyAi: false, heroes: [{ id: 'test_knight', x: 4, y: 4 }, { id: 'buga', x: 1, y: 4, level: 1 }],
+      enemies: [{ id: 'test_grunt', x: 5, y: 4 }, { id: 'test_grunt', x: 8, y: 8 }],
+      objective: { type: 'custom', text: 'Testing' }, encounter: { id: 'buga_lift', checkObjective: function () { return null; } } });
+    const s = DD.Combat.state, b = s.units.filter(function (u) { return u.defId === 'buga'; })[0];
+    const k = s.units.filter(function (u) { return u.defId === 'test_knight'; })[0];
+    t.ok(DD.Combat.current() === k, 'the knight acts first');
+    b.hp = b.maxHp - 10;
+    DD.Grid.unitAt(5, 4).hp = 2;
+    const sl = DD.Combat.slotsOf(k).filter(function (x) { return x.id === 'test_slash'; })[0];
+    const pv = DD.Combat.preview(k, sl, 5, 4);
+    t.eq(pv && pv.perUnit[b.id] && pv.perUnit[b.id].heal, 3, 'the killing blow\'s preview shows +3 on Buga');
+    const hp0 = b.hp;
+    t.ok(DD.Combat.useSkill(k, sl, 5, 4) && !DD.Grid.unitAt(5, 4), 'the knight kills the grunt');
+    t.eq(b.hp - hp0, 3, 'the applause heals him 3');
   });
 })();

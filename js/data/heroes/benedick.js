@@ -8,8 +8,10 @@
  * Passive A Sticky Situation: at his turn end, Snail Slime on the bare floor of every tile he crawled off (recorded while
  * he walks, laid at turn end so move Undo keeps working); grounded non-boss foes that walk onto it stop (the `stops` snag).
  * Snail Mail posts a parcel that bursts at the start of his next turn. Nov 18 "Moisturising Routine" (conditional
- * healing; D9's Serum heal moved into the passive): each foe that gets stuck in his slime heals him MUCIN_HEAL 5, and the
- * Snail Mucin Serum adds SERUM_HEAL 3 (8 in all), labelled 'lift:benedick'. His transform still never heals.
+ * healing; D9's Serum heal moved into the passive): a foe in his slime heals him MUCIN_HEAL 5, and the Snail Mucin Serum
+ * adds SERUM_HEAL 3 (8 in all), labelled 'lift:benedick'. v3.7 lift: not only a stuck foe but every grounded foe that
+ * enters his slime (walked, pushed, pulled or swapped in; bosses and spiders too) heals him, once per foe per round
+ * (moisturise; data.ben.mucin); the stop itself is unchanged. Max HP 28 -> 30. His transform still never heals.
  * Form state: statuses ben_in_shell / ben_dragon are the source of truth; unit.data.ben holds the bookkeeping (move bonus,
  * shown look, crawl steps, the Sign's charge). Registers: hero benedick, 13 skills (ben_*), statuses ben_in_shell and
  * ben_dragon, surface ben_slime, object ben_parcel, 3 hero items, loading tips. Test / debug API: DD.Benedick.
@@ -22,7 +24,8 @@
   const SHELL_ST = 'ben_in_shell', DRAGON = 'ben_dragon', SLIME = 'ben_slime', PARCEL = 'ben_parcel';
   const TEETH = 'ben_teeth', BURN = 'ben_slow_burn', SHELL = 'ben_shell', MAIL = 'ben_mail';
   const DRAGON_MOV = 3, DRAGON_TURNS = 2, SLIME_TURNS = 3;
-  // Nov 18: a foe stuck in his slime heals him MUCIN_HEAL; the Snail Mucin Serum adds SERUM_HEAL (its old value, now a bonus).
+  // Nov 18: a foe stuck in his slime heals him MUCIN_HEAL (v3.7 lift: any foe that enters it, once per foe per round); the
+  // Snail Mucin Serum adds SERUM_HEAL (its old value, now a bonus).
   // The conditional-healing balance pass raised MUCIN_HEAL 3 -> 5, the top of its range (T8: enemy paths detour around
   // slime, so stops are rare under AutoPlay; docs/notes/balance.md)
   const MUCIN_HEAL = 5, SERUM_HEAL = 3;
@@ -239,7 +242,7 @@
     const miss = (u.maxHp || 0) - (u.hp || 0);
     return miss > 0 ? Math.min(n, miss) * (miss > u.maxHp / 2 ? 1.5 : 0.8) : 0;
   }
-  /** What one stuck foe heals him (Nov 18): MUCIN_HEAL, + SERUM_HEAL with the Snail Mucin Serum. */
+  /** What one foe in his slime heals him (Nov 18): MUCIN_HEAL, + SERUM_HEAL with the Snail Mucin Serum. */
   function mucinOf(u) { return MUCIN_HEAL + (hasItem(u, SERUM) ? SERUM_HEAL : 0); }
 
   // ---- the slime -------------------------------------------------------------------------------------------
@@ -247,9 +250,43 @@
   function sticks(u) {
     return !!u && !u.dead && !u.downed && G().effectiveSide(u) === 'enemy' && !A().isBoss(u) && G().feelsFloor(u) && !A().immuneTo(u, 'root');
   }
+  /** v3.7 lift: does this foe heal him by entering his slime? Grounded and hostile to the heroes; bosses and spiders too. Pure. */
+  function slimeFoe(u) {
+    return !!u && !u.dead && !u.downed && G().effectiveSide(u) === 'enemy' && G().feelsFloor(u);
+  }
+  // the ways in that count (DD.Act.enterTile's causes; a splash or a spawn is nobody entering)
+  const ENTERS = { move: true, push: true, teleport: true };
+  /**
+   * [v37:lifts-a:review] AutoPlay's heal terms: can this foe walk onto his slime on its own turn at all? A movement of 0
+   * (the Dungeon Master, a Strangler Vine) never does, so no heal is priced for it. Pure.
+   */
+  function walker(f) {
+    const m = DD.Combat && typeof DD.Combat.effectiveMov === 'function' ? DD.Combat.effectiveMov(f) : (f && f.mov) || 0;
+    return +m > 0;
+  }
+  /**
+   * v3.7 lift (Moisturising Routine, wider): `foe` entered the slime on `tile`. When the slime is a standing Benedick's,
+   * he heals mucinOf (always called: 0 at full HP), once per foe per round (data.ben.mucin = { round, ids }); a call that
+   * heals 0 does not use up that foe's round. Returns the HP healed.
+   */
+  function moisturise(foe, tile) {
+    const s = S();
+    const owner = byId(tile && tile.surface && tile.surface.data ? tile.surface.data.src : null);
+    if (!s || !slimeFoe(foe) || !active(owner) || owner.defId !== HERO || owner.kind !== 'hero') return 0;
+    const d = dataOf(owner);
+    if (!d.mucin || d.mucin.round !== s.round) d.mucin = { round: s.round, ids: {} };
+    if (d.mucin.ids[foe.id]) return 0;
+    const healed = A().heal(owner, owner, mucinOf(owner), { via: 'lift:benedick' });
+    if (healed > 0) {
+      d.mucin.ids[foe.id] = true;
+      DD.FX.text(owner, 'Moisturised!', { color: GOO, size: 14 });
+      A().log(owner.name + ' moisturises.', 'hero');
+    }
+    return healed;
+  }
   /**
    * A foe walked onto his slime: the walk ends here; the owner may bark. Nov 18 (Moisturising Routine): when the slime is
-   * a standing Benedick's, he heals MUCIN_HEAL (+ SERUM_HEAL with the Serum), always called (0 at full HP).
+   * a standing Benedick's, he heals (moisturise: once per foe per round since the v3.7 lift).
    */
   function stuck(foe, tile) {
     if (!active(foe)) return;
@@ -260,18 +297,18 @@
     DD.FX.sound('splash');
     A().log(foe.name + ' gets stuck in ' + (owner ? owner.name + '\'s' : 'snail') + ' slime.', 'hero');
     if (!active(owner)) return;
-    let healed = 0;
-    if (owner.defId === HERO && owner.kind === 'hero') {
-      healed = A().heal(owner, owner, mucinOf(owner), { via: 'lift:benedick' });
-      if (healed > 0) {
-        DD.FX.text(owner, 'Moisturised!', { color: GOO, size: 14 });
-        A().log(owner.name + ' moisturises.', 'hero');
-      }
-    }
+    const healed = moisturise(foe, tile);
     // [heal QA-4] the 'moisturised' lines claim the heal: half the stops that really healed him use them; the 'stuck'
     // pool keeps its old lines for every stop
     const glow = healed > 0 && !A().simulating && DD.rng.next() < 0.5;
     A().maybeBark(owner, glow ? 'moisturised' : 'stuck', 0.35);
+  }
+  /** v3.7 lift: a foe entered his slime without stopping (pushed, pulled, swapped in; a boss or a spider walking). */
+  function slipThrough(foe, tile) {
+    const healed = moisturise(foe, tile);
+    if (!(healed > 0)) return;
+    const owner = byId(tile.surface.data.src);
+    if (!A().simulating && DD.rng.next() < 0.5) A().maybeBark(owner, 'moisturised', 0.35);
   }
   /**
    * Bare floor for slime: no other surface (his own slime is refreshed), walkable for walkers, no pit, no liquid. A unit
@@ -504,18 +541,20 @@
     if (!active(u) || !p || !DD.Combat || !DD.Combat.state) return 0;
     const foes = DD.Combat.foesOf(u).filter(active);
     if (!foes.some(function (f) { return dist(f, p) <= 4; })) return 0;
-    let n = 0;
+    let n = 0, m = 0;
     foes.forEach(function (f) {
-      if (dist(f, p) > 3 || !sticks(f)) return;
+      if (dist(f, p) > 3 || !slimeFoe(f)) return;
       if (DD.Combat.foesOf(f).some(function (h) { return active(h) && dist(h, f) === 1; })) return;
-      n++;
+      if (walker(f)) m++;   // [review] a foe that cannot walk never heals him by walking in
+      if (sticks(f)) n++;
     });
     const fresh = (ctx.tiles || []).filter(function (q) {
       const t = G().tile(q.x, q.y);
       return slimeable(q.x, q.y) && !(t.surface && t.surface.id === SLIME);
     }).length;
-    // Nov 18: each likely stop also heals him (on the foe's turn: no dry run sees it), half-priced for the odds
-    return Math.min(7, 1.5 * n + 0.3 * fresh) + n * healWorth(u, mucinOf(u)) * 0.5;
+    // Nov 18: each likely stop also heals him (on the foe's turn: no dry run sees it), half-priced for the odds; v3.7 lift:
+    // a boss or a spider walking through heals him too (m: every foe that can, n: those it stops)
+    return Math.min(7, 1.5 * n + 0.3 * fresh) + m * healWorth(u, mucinOf(u)) * 0.5;
   }
   /** One of his Snail Slime tiles inside the box between the foe and him (neither end tile): its walk crosses it. Pure. */
   function slimeBetween(u, f) {
@@ -553,8 +592,9 @@
   /**
    * AutoPlay's worth of ending his turn on (x, y) (passive.autoplayEnd, engine hook E1; Nov 18 deviation: the plan's own
    * terms alone left the heal at ~0.2 fires a fight in the sanity sim). The slime he lays at turn end there heals him when
-   * a foe walks onto it on its turn, which no dry run sees. A fresh trail tile is a likely stop when a foe that sticks can
-   * reach it next turn and it lies on its way to a hero-side unit: the tile it comes to stand on to hit that unit (0.5),
+   * a foe walks onto it on its turn, which no dry run sees. A fresh trail tile is a likely stop when a foe that heals him
+   * there (slimeFoe; v3.7: bosses and spiders too) can reach it next turn and it lies on its way to a hero-side unit: the
+   * tile it comes to stand on to hit that unit (0.5),
    * or one its straight-line walk there crosses (0.4). Worth healWorth(him, mucin) per likely stop (at most 1.5 stops):
    * only the heal is priced (0 at full HP; a stop's own worth stays Spit Shine's and I'll Wait's).
    */
@@ -568,7 +608,8 @@
       return slimeable(p.x, p.y) && !(sf && sf.id === SLIME && sf.data && sf.data.src === unit.id);
     });
     if (!fresh.length) return 0;
-    const foes = s.units.filter(function (f) { return f !== unit && sticks(f) && G().hostile(unit, f) && !A().isStunned(f); });
+    // v3.7 lift: every foe that heals him by entering (slimeFoe: bosses and spiders walk through it, and still count)
+    const foes = s.units.filter(function (f) { return f !== unit && slimeFoe(f) && G().hostile(unit, f) && !A().isStunned(f); });
     const side = s.units.filter(function (h) { return active(h) && !G().hostile(unit, h); });
     let stops = 0;
     fresh.forEach(function (p) {
@@ -589,12 +630,14 @@
   }
   /**
    * I'll Wait's aiScore (both passes, pure; Nov 18): a taunted foe that walks at him across his slime stops there and
-   * heals him (on its turn: no dry run sees it). 1 + healWorth(him, mucin) × 0.6 when it can stick, else 0.
+   * heals him (on its turn: no dry run sees it). 1 + healWorth(him, mucin) × 0.6 when it can stick, else 0. v3.7 lift: a
+   * boss or a spider walks on through but still heals him: healWorth × 0.6 alone; a foe that cannot walk (movement 0): 0.
    */
   function waitScore(ctx) {
     const u = ctx && ctx.user, f = ctx && ctx.targetUnit;
-    if (!active(u) || !foeOf(u, f) || !sticks(f) || !slimeBetween(u, f)) return 0;
-    return 1 + healWorth(u, mucinOf(u)) * 0.6;
+    // [review] a foe that cannot walk (movement 0: the Dungeon Master, a vine) never crosses it: nothing to price
+    if (!active(u) || !foeOf(u, f) || !slimeFoe(f) || !walker(f) || !slimeBetween(u, f)) return 0;
+    return (sticks(f) ? 1 : 0) + healWorth(u, mucinOf(u)) * 0.6;
   }
 
   // ---- sprites and painters --------------------------------------------------------------------------------
@@ -949,7 +992,11 @@
     // QA HERO-2: root-proof foes walk through (sticks); the only one registered is the act-1 Cellar Spider (a suite pins it)
     desc: 'Grounded foes (not bosses or spiders) that walk onto it stop there. Heroes and flyers don\'t mind it. Fire dries it up.',
     react: { fire: { surface: null } },
-    onEnter: function (unit, tile, cause) { if (cause === 'move' && sticks(unit)) stuck(unit, tile); },
+    // a walker it stops gets stuck (and heals him); v3.7 lift: any other foe that enters it heals him without stopping
+    onEnter: function (unit, tile, cause) {
+      if (cause === 'move' && sticks(unit)) stuck(unit, tile);
+      else if (ENTERS[cause] && slimeFoe(unit)) slipThrough(unit, tile);
+    },
     draw: drawSlime,
   });
   DD.registerObject({
@@ -1277,14 +1324,14 @@
   const PASSIVE = {
     name: 'A Sticky Situation',
     desc: 'At the end of his turn, Benedick leaves Snail Slime on the bare floor of every tile he crawled off (' + SLIME_TURNS +
-      ' rounds). Grounded foes, bosses and spiders aside, that walk onto it stop there, and each one that does heals him ' +
-      MUCIN_HEAL + ' HP.',
+      ' rounds). Grounded foes, bosses and spiders aside, that walk onto it stop there. Each grounded foe that enters it, ' +
+      'bosses and spiders too, heals him ' + MUCIN_HEAL + ' HP (once per foe per round).',
     // Nov 18 (engine hook E1): what ending his turn on a tile is worth for the slime he lays there (slimeEnd, pure)
     autoplayEnd: function (unit, x, y) { return slimeEnd(unit, x, y); },
     hooks: {
       onCombatStart: function (u) {
         const d = dataOf(u);
-        d.steps = []; d.pos = { x: u.x, y: u.y }; d.dnd = false; d.dndNow = false;
+        d.steps = []; d.pos = { x: u.x, y: u.y }; d.dnd = false; d.dndNow = false; d.mucin = null;
         syncForm(u);
       },
       onRoundStart: function (u) { syncForm(u); },
@@ -1363,7 +1410,7 @@
       'He is the slowest hero in the dungeon, his slime trail stops monsters in their tracks, and he always gets there. ' +
       'Give him a turn in his shell and out bursts a fire-breathing Dragonsnail. Please don\'t mention salt.',
     color: MINT, unlock: null,
-    stats: { hp: 28, ap: 3, mov: 2, armor: 2, init: -2 }, growth: { hp: 4 }, flags: {},
+    stats: { hp: 30, ap: 3, mov: 2, armor: 2, init: -2 }, growth: { hp: 4 }, flags: {},   // v3.7 lift: 28 -> 30 HP
     sprite: SNAIL_SPRITE,
     basic: TEETH, signature: 'ben_inevitable',
     passive: PASSIVE,
@@ -1421,9 +1468,9 @@
   DD.registerItem({
     id: SERUM, name: 'Snail Mucin Serum', slot: 'trinket', rarity: 'rare', icon: '🧴', hero: HERO,
     stats: {},
-    desc: 'Whenever a foe gets stuck in Benedick\'s Snail Slime, he heals ' + SERUM_HEAL + ' HP more (' + (MUCIN_HEAL + SERUM_HEAL) + ' in all).',
+    desc: 'Whenever a foe in Benedick\'s Snail Slime heals him, he heals ' + SERUM_HEAL + ' HP more (' + (MUCIN_HEAL + SERUM_HEAL) + ' in all).',
     flavor: 'Ninety-six percent snail mucin. Dermatologists love him. Monsters do not.',
-    hooks: {},   // stuck() reads it: Nov 18, the bonus on A Sticky Situation's own heal (D9's heal moved into the passive)
+    hooks: {},   // moisturise() reads it (mucinOf): Nov 18, the bonus on A Sticky Situation's own heal (D9's heal moved into the passive)
   });
   DD.registerItem({
     id: STRIPES, name: 'Racing Stripes', slot: 'armor', rarity: 'rare', icon: '🏁', hero: HERO,
@@ -1466,6 +1513,7 @@
     'Benedick\'s slime stops any grounded foe (not a boss or a spider) that walks onto it. Taunt one across it with I\'ll Wait and it stops short.',
     'Act first, then tuck Benedick into his shell with his last AP: next turn the Dragonsnail bursts out, flying.',
     'Snail Mail lands at the start of Benedick\'s next turn, on the tile, not the foe. Post it on something that can\'t leave.',
+    'Shove a foe into Benedick\'s slime and he heals. Bosses and spiders walk right through it, and it still moisturises him.',
   ]);
 
   // ---- test / debug API -------------------------------------------------------------------------------------------
@@ -1489,6 +1537,7 @@
   DD.Benedick = {
     SHELL_ST: SHELL_ST, DRAGON: DRAGON, SLIME: SLIME, PARCEL: PARCEL, DRAGON_MOV: DRAGON_MOV, DRAGON_TURNS: DRAGON_TURNS,
     SLIME_TURNS: SLIME_TURNS, SERUM_HEAL: SERUM_HEAL, MUCIN_HEAL: MUCIN_HEAL, mucinOf: mucinOf, waitScore: waitScore, slimeBetween: slimeBetween,
+    slimeFoe: slimeFoe, moisturise: moisturise, ENTERS: ENTERS, walker: walker,
     slimeEnd: slimeEnd, trailFor: trailFor,
     SLOW_BURN: SLOW_BURN, DRAGON_GATE: DRAGON_GATE, DRAGON_GATE_NONE: DRAGON_GATE_NONE,
     SNAIL_SPRITE: SNAIL_SPRITE, SHELL_SPRITE: SHELL_SPRITE, DRAGON_SPRITE: DRAGON_SPRITE,

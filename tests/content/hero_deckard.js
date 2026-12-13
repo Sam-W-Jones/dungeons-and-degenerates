@@ -1,7 +1,7 @@
 /* Dungeons and Degenerates — tests/content/hero_deckard.js
  * Suites "hero_deckard: ..." for js/data/heroes/deckard.js (owner: HERO-DECKARD; spec .tmp/h23/addendum-deckard.md section 14,
  * plan D9 / D17 / D18): the hero def and pool, each skill at every level (desc == execute), the Dread form (a BUFF on him:
- * +2 damage, 1 less taken), fear (a foe-held debuff: it flees and never attacks him, half damage; he is never afraid), Dread Dividend
+ * +2 damage, 2 less taken since the v3.7 lift), fear (a foe-held debuff: it flees and never attacks him, half damage; he is never afraid), Dread Dividend
  * (his one conditional heal: the D9 guard), the signature, the items, no betrayal (no ally is ever hurt or moved by him),
  * the voice lints, v2 edge cases, AutoPlay, combos with the cast (skipped when a hero file isn't loaded), the cosmetic doubt,
  * the sprite painters at five yaws, the D18 counters and the zz sim (sim=1 only).
@@ -356,7 +356,7 @@
   });
 
   // ---- 3. the form ---------------------------------------------------------------------------------------------------------
-  T.suite('hero_deckard: the Dread form - a BUFF on him: duration, +2 damage, 1 less taken, previews, never afraid', function (t) {
+  T.suite('hero_deckard: the Dread form - a BUFF on him: duration, +2 damage, 2 less taken, previews, never afraid', function (t) {
     if (!ready(t)) return;
     // duration math: cast on turn N, gone at the end of turn N+1 (III and the cane: one more)
     [[1, 2, []], [2, 2, []], [3, 3, []], [1, 3, ['dec_cane']], [3, 4, ['dec_cane']]].forEach(function (row) {
@@ -395,13 +395,13 @@
     t.eq(hpB - g0.hp, 3, 'a damage-over-time tick gets no +2');
     A().damage(Dk(), g0, 3, { cause: 'terrain' });
     t.eq(hpB - g0.hp, 6, 'neither does a terrain hit');
-    // -1 per skill hit taken, not statuses
+    // -2 per skill hit taken (v3.7 lift: was -1), not statuses
     fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4 }] });
     f = foe(0);
     const base = lost(Dk(), function () { foeHit(f, Dk(), 5); });
     enter(Dk());
     const formed = lost(Dk(), function () { foeHit(f, Dk(), 5); });
-    t.eq(base - formed, 1, 'a skill hit on him deals 1 less in the form (' + base + ' vs ' + formed + ')');
+    t.eq(base - formed, 2, 'v3.7 lift: a skill hit on him deals 2 less in the form (' + base + ' vs ' + formed + ')');
     const dot = lost(Dk(), function () { A().damage(f, Dk(), 5, { cause: 'status', tags: ['poison'] }); });
     t.eq(dot, 5, 'a status tick is not reduced');
     // previews see the form: +2 and the fear
@@ -417,7 +417,7 @@
     t.ok(!has(f, 'dec_fear') && Dk().hp === Dk().maxHp && f.hp === f.maxHp, 'a preview never leaks into the real state');
     // a down wipes the form (core); Drop the Smile's own desc lists only gains
     const dd0 = DD.getStatus('dec_dread').desc({});
-    t.ok(!AFRAID.test(dd0) && !/\bweak|cost|lose|fewer|less (?:max|armor)/i.test(dd0.replace(/1 less damage from every skill hit he takes/, '')), 'dec_dread desc lists only gains: ' + dd0);
+    t.ok(!AFRAID.test(dd0) && !/\bweak|cost|lose|fewer|less (?:max|armor)/i.test(dd0.replace(/2 less damage from every skill hit he takes/, '')), 'dec_dread desc lists only gains: ' + dd0);
     A().damage(f, Dk(), 99, { cause: 'other' });
     t.ok(Dk().downed && !has(Dk(), 'dec_dread'), 'going down wipes the form');
     // never afraid, never weakened: no form-related status on him but dec_dread; his stats unchanged
@@ -518,7 +518,7 @@
     // the form and fear stack: half of 8, minus 1
     enter(Dk(), 3);
     Dk().hp = Dk().maxHp;
-    t.eq(lost(Dk(), function () { foeHit(f, Dk(), 8); }), 3, 'in the form: half, then 1 less');
+    t.eq(lost(Dk(), function () { foeHit(f, Dk(), 8); }), 2, 'in the form: half, then 2 less (v3.7 lift)');
     // estimateDealt mirrors the halving (the AI is honest)
     const e = { attacker: f, target: Dk(), source: f, skill: null, base: 8, element: null, cause: 'skill', opportunity: false, mult: 1, flat: 0 };
     DD.Hooks.fire('estimateDealt', f, e);
@@ -1096,7 +1096,7 @@
   // ---- 15. review (h23): the adversarial reviewer's probes ---------------------------------------------------------------------
   T.suite('hero_deckard: review h23 - attacks of opportunity and wind-ups obey the form and the fear; previews equal real hits', function (t) {
     if (!ready(t)) return;
-    // an attack of opportunity on him: 1 less in the form, half when the foe is Frightened (both included)
+    // an attack of opportunity on him: 2 less in the form (v3.7 lift), half when the foe is Frightened (both included)
     function aoo(setup) {
       fight({ enemies: [{ id: 'test_grunt', x: 3, y: 4, hpMult: 5 }] });
       const u = Dk(), f = foe(0);
@@ -1108,11 +1108,11 @@
     const base = aoo(function () {});
     t.ok(base.provoked >= 1 && base.lost > 0, 'premise: the grunt makes an attack of opportunity (' + base.lost + ')');
     const formed = aoo(function (u) { enter(u, 3); });
-    t.eq(base.lost - formed.lost, 1, 'in the form the attack of opportunity deals 1 less (' + base.lost + ' -> ' + formed.lost + ')');
+    t.eq(base.lost - formed.lost, 2, 'in the form the attack of opportunity deals 2 less (' + base.lost + ' -> ' + formed.lost + ')');
     const scared = aoo(function (u, f) { fear(f); });
     t.eq(scared.lost, Math.floor(base.lost / 2) === scared.lost ? scared.lost : Math.round(base.lost / 2), 'a Frightened foe\'s attack of opportunity deals about half (' + base.lost + ' -> ' + scared.lost + ')');
     t.ok(scared.lost < base.lost, 'and less than unafraid');
-    // a wind-up (the Test Overlord\'s Meteor): 1 less in the form, half from a Frightened boss
+    // a wind-up (the Test Overlord\'s Meteor): 2 less in the form, half from a Frightened boss
     function meteor(setup) {
       fight({ enemies: [{ id: 'test_boss', x: 8, y: 8 }] });
       const u = Dk(), b = foe(0);
@@ -1125,7 +1125,7 @@
     const m0 = meteor(function () {});
     t.ok(m0.it && m0.lost > 0, 'premise: the meteor lands on him (' + m0.lost + ')');
     const m1 = meteor(function (u) { enter(u, 3); });
-    t.eq(m0.lost - m1.lost, 1, 'a wind-up hit deals 1 less in the form (' + m0.lost + ' -> ' + m1.lost + ')');
+    t.eq(m0.lost - m1.lost, 2, 'a wind-up hit deals 2 less in the form (' + m0.lost + ' -> ' + m1.lost + ')');
     const m2 = meteor(function (u, b) { fear(b); });
     t.ok(m2.lost < m0.lost && Math.abs(m2.lost - m0.lost / 2) <= 1, 'a Frightened boss\'s wind-up deals half (' + m0.lost + ' -> ' + m2.lost + ')');
 
@@ -1310,5 +1310,34 @@
     }
     t.log('deckard sim: ' + fights + ' fights, ' + wins + ' won, ' + fires + ' Dread Dividend fires, ' + hp + ' HP healed');
     t.ok(fights === runs, 'ran');
+  });
+
+  // ---- v3.7 lift (THE HEALERS, docs/notes/hero-deckard.md "v3.7 lift"): the form takes 2 less per skill hit ----------------
+  T.suite('hero_deckard: v3.7 lift - the Dread form takes 2 less from every skill hit (TAKEN -2): every text says 2, DD.AI.estimate agrees', function (t) {
+    if (!ready(t)) return;
+    const p0 = DD.problems.length;
+    t.eq(DD.Deckard.TAKEN, -2, 'TAKEN -2 (was -1)');
+    // every text that names the reduction says 2 (the status, the passive, Drop the Smile I-III and its preview)
+    t.ok(DD.getStatus('dec_dread').desc({}).indexOf(', 2 less damage from every skill hit he takes,') >= 0, 'the Dread status says 2 less: ' + DD.getStatus('dec_dread').desc({}));
+    t.ok(DD.Deckard.PASSIVE.desc.indexOf(', 2 less damage taken per skill hit,') >= 0, 'Form of Dread says 2 less: ' + DD.Deckard.PASSIVE.desc);
+    [1, 2, 3].forEach(function (lv) {
+      t.ok(desc('dec_drop_smile', lv).indexOf(', 2 less taken per skill hit,') >= 0, 'Drop the Smile ' + lv + ' says 2 less');
+    });
+    fight({ enemies: [{ id: 'test_grunt', x: 5, y: 4, hpMult: 5 }] });
+    const pv = DD.Targeting.preview(Dk(), give(Dk(), 'dec_drop_smile', 1), { x: Dk().x, y: Dk().y });
+    const own = pv && pv.perUnit && pv.perUnit[Dk().id];
+    t.ok(!!own && /2 less taken/.test(own.text || ''), 'the Drop the Smile preview says 2 less taken: ' + (own && own.text));
+    t.ok(!has(Dk(), 'dec_dread'), 'the preview leaks nothing');
+    t.ok(!/\b1 less\b/.test(DD.getStatus('dec_dread').desc({}) + DD.Deckard.PASSIVE.desc + desc('dec_drop_smile', 1)), 'no text still says 1 less');
+    // a 6-damage skill hit: the AI's estimate and the real loss, out of and in the form
+    const f = foe(0);
+    const est0 = DD.AI.estimate(f, Dk(), 6, null), base = lost(Dk(), function () { foeHit(f, Dk(), 6); });
+    Dk().hp = Dk().maxHp;
+    enter(Dk());
+    const est1 = DD.AI.estimate(f, Dk(), 6, null), formed = lost(Dk(), function () { foeHit(f, Dk(), 6); });
+    t.ok(est0 === base && est1 === formed, 'DD.AI.estimate predicts both hits (' + est0 + ' / ' + base + ', ' + est1 + ' / ' + formed + ')');
+    t.eq(base - formed, 2, 'the form takes 2 less (' + base + ' -> ' + formed + ')');
+    const errs = DD.problems.slice(p0).filter(function (w) { return /^Error in /.test(w); });
+    t.eq(errs.length, 0, 'no swallowed errors' + (errs.length ? ' - ' + errs[0].slice(0, 160) : ''));
   });
 })();

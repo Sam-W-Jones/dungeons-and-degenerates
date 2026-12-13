@@ -281,3 +281,15 @@ pool 0.61×): the lead's call; the probe that moved him most was beyond the list
 
 ## Lead tuning (Nov 28, the user: "buff him a bit")
 Old School 5 -> 6 and move 3 -> 4 (beyond the addendum knob list; the audit read his forced R_H 0.61). Guild name: Solhaven (the user, Nov 28; the blurb says "from Solhaven"). Not yet re-measured by the full gate.
+
+## v3.7 lift (THE HEALERS, Dec 13; v37:lifts-b, lift plan `.tmp/bal-v37/lifts/plan.md` §3)
+Why: the strongest no-healer hero now (60.9% on P+Q) and the least healer-dependent (0.38): a little, item only.
+### What changed
+- **The Moth-Eaten Guild Coat adds 3 to the Admin Fee** (was 2): `COAT_FEE` 2 -> 3 (`js/data/heroes/dorkhai.js` 32).
+  The coat's desc (1488) reads it: "+5 max HP. The Admin Fee heals Master Dorkhai 3 more HP (7 in all)."; `feeOf` (164)
+  and the live passive text say 7 with the coat. The Admin Fee itself stays 4.
+### Expected (plan)
+About 0.1 a fight overall (the coat is one item of three).
+### Tests
+`tests/content/hero_dorkhai.js`: the coat desc (298), the Admin Fee suite (855: `feeOf` 7, the live passive "heals him 7
+HP", a 7 heal with the coat; its title says 7), the items suite title (1014: the fee 7).

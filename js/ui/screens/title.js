@@ -16,9 +16,10 @@
     'The DM is fine. The DM has had four energy drinks.',
     'Based on a true campaign. Names unchanged to embarrass the guilty.',
     'Featuring a bard who will flirt with the final boss. Probably.',
-    // v2: no telegraphs, only wind-ups (bosses and a few elites: playtest text-tone-17); fallback tips follow narrator tips.
+    // v2: no telegraphs, only wind-ups (bosses and a few elites: playtest text-tone-17; v3.7: and a few act 2-3 normal
+    // enemies, hence "a few others"); fallback tips follow narrator tips.
     // Review (finish): one line like the others (≤ 76 characters), or the rotating tagline jumps between one and two lines
-    'Nobody telegraphs. Bosses and a few elites wind up. You still stand in it.',
+    'Nobody telegraphs. Bosses and a few others wind up. You still stand in it.',
   ];
 
   // V3: rotates in only after the spoiler gate (Svammiel met once; V §13.4)

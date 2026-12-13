@@ -2252,13 +2252,13 @@
     t.eq(UI.DIFFICULTIES.filter(function (d) { return d.id === 'normal'; })[0].desc, 'Standard enemy HP and damage.', 'Normal stays plain');
   });
 
-  T.suite('ui: finish text-tone-17 / balance audit — the title quips say bosses AND a few elites wind up; brutal\'s fallback text matches DD.Balance', function (t) {
+  T.suite('ui: finish text-tone-17 / balance audit — the title quips say bosses AND a few others wind up; brutal\'s fallback text matches DD.Balance', function (t) {
     const sc = DD.UI.screens && DD.UI.screens.title;
     const tl = sc && sc.taglines;
     t.ok(Array.isArray(tl) && tl.length > 5, 'the title screen exposes its quips (' + (tl && tl.length) + ')');
     const tele = (tl || []).filter(function (s) { return /telegraph|wind[- ]?up/i.test(s); });
     t.ok(tele.length > 0, 'the telegraph quip is still there');
-    tele.forEach(function (s) { t.ok(/elite/i.test(s), 'a quip about who telegraphs names the few elites too: ' + s); });
+    tele.forEach(function (s) { t.ok(/few others/i.test(s), 'a quip about who telegraphs names the few others too (elites and, v3.7, a few normal enemies): ' + s); });
     // the fallback desc (shown only without a DD.Balance row) says the same numbers as the row
     const brutal = DD.UI.DIFFICULTIES.filter(function (d) { return d.id === 'brutal'; })[0];
     if (!DD.Balance || !DD.Balance.difficulty || !DD.Balance.difficulty.brutal || !brutal) { t.skip('no DD.Balance'); return; }

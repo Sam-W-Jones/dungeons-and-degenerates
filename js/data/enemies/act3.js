@@ -1,28 +1,41 @@
 /* Dungeons and Degenerates — js/data/enemies/act3.js
  * Act 3 "Behind the DM Screen": regular enemies, three elite mini-bosses and the act's encounters
- * (hellscape, hoard, dm_table). v2: every enemy decides and acts at once on its initiative turn (no telegraphs); only
- * each elite's one signature move winds up (announced, lands at the start of its next turn). Each def states in
+ * (hellscape, hoard, dm_table). v2: every enemy decides and acts at once on its initiative turn (no telegraphs); each
+ * elite's one signature move winds up (announced, lands at the start of its next turn; v3.7: three normal enemies'
+ * moves too, see below). Each def states in
  * def.passive (the inspect panel) what it does on its turn and how it picks its target, and its codex desc sums it up:
- *   Imp Influencer (init +3, the act's diver) — blinks up to 5 tiles instead of walking and livestreams the weakest
- *     hero it can reach; Go Live! Marks them (+3 on the next hit).
+ *   Imp Influencer (init +3, the act's diver) — blinks up to 5 tiles instead of walking, next to the weakest hero it
+ *     can reach for a point-blank Hot Take; or stays put and goes live (Go Live! Marks them, +3 on the next hit).
  *   Hell Hound (+2) — fire-immune; runs, then bites (Ankle Biter) or leaps on a hero up to 4 tiles away (Lap Dog); Hot Dog Breath leaves the floor burning.
  *   Mind Flayer Life Coach (+1) — keeps its distance; Unsolicited Life Advice charms, Hustle Culture cone confuses.
- *   Floating Eyeball Intern (+2) — keeps its distance; beams pierce coworkers too; the overtime beam, then a nap.
+ *   Floating Eyeball Intern (+2) — keeps its distance; beams pierce coworkers too; the ⏳ overtime beam, then a nap.
  *   Rules Lawyer (Devil, Esq.) (0) — OVERRULED! strips buffs + silences; Motion to Dismiss shoves (into pits).
- *   Natural 1 Golem (−2) — every swing is a d20 roll (1 hits itself, 20 doubles); lobs dice that double on doubles.
+ *   Natural 1 Golem (−2) — every swing is a d20 roll (1 hits itself, 20 doubles); ⏳ lobs dice that double on doubles.
  *   Kobold Dragonshield (+1) — Shield Wall: Block for itself and adjacent allies until their next turns.
  *   Succubus Dating Coach (0) — keeps her distance; Terrible Pickup Line charms; You Deserve Better! Inspires allies.
  *   Skeletal Backup Dancer (+2) — minion that shimmies in to kick; arrives with the Death Knight's intermission.
+ *   Bearded Devil from HR (0, v3.7) — a reach-2 brute: Exit Interview sweeps the 2 tiles in front (Bleed); hooks a hero
+ *     2-3 tiles away one tile closer (Can I See You in My Office?, from where he stands).
+ *   Minotaur Middle Manager (−1, v3.7) — the charger: Let's Touch Base up close; ⏳ Bull Market marks a 4-tile lane and
+ *     charges it next turn (12 + push 2 to the first hero on it), then he is winded for that turn.
  *   Elites (all Unshakeable after a stun lands: no stun-locks): Young Red Dragon (+1, Hoarder: guards its hoard and
  *   basks in it for Block at the end of its turns, gold pickers become hunted Thieves; wind-up: Hoard Breath), Death
  *   Knight (−1, Very Dramatic: wind-up Villain Monologue, interruptible by damage; chain + swing; intermission dancers),
  *   Pit Fiend Accountant (+1, compounding Infernal Debt; wind-up: Hostile Audit along a whole line).
+ * v3.7 "Fair Fights" (plan §2.0-2.1, B2): move or shoot — Go Live!, Piercing Stare and Terrible Pickup Line go off only
+ * from where the unit stands (DD.AI refuses a fromStand skill after a walk or a blink); every act-3 shot needs line of
+ * sight (only the golem's dice lob and the fiend's marked audit line don't); Hot Take is a point-blank hit (the imp
+ * dives in to deliver it); Go Live! / the pickup line reach 4 tiles (were 6), the fiend's invoice 6 (was 8). Normal enemies
+ * wind up too (⏳, marked tiles, a stun cancels): the Eyeball Intern's Unpaid Overtime Beam, the golem's Throw the Bones
+ * and the new Minotaur Middle Manager's Bull Market charge. New kinds: Bearded Devil from HR (a reach-2 glaive brute,
+ * Bleed) and Minotaur Middle Manager (the charger).
  * Targeting (DESIGN §8): brutes (default planner 'melee', custom planners aiStyle 'melee') stick to the hero next to
  * them, the flayer / eyeball / succubus keep their distance ('ranged'), the imp is the one diver ('assassin'). Walks
  * are move actions: every planner prices the attacks of opportunity a walk would provoke (api.aooCost; never a lethal
- * one); leaps, swoops, shimmies, blinks and pulls never provoke. Each enemy's first melee skill is its attack of
- * opportunity: the hound's bite, the lawyer's Motion, the golem's roll, the kobold's jab, the Death Knight's swing and
- * the fiend's smack (the rest make none).
+ * one); leaps, swoops, shimmies, blinks, charges and pulls never provoke. Each enemy's first melee skill is its attack of
+ * opportunity: the hound's bite, the lawyer's Motion, the golem's roll, the kobold's jab, the HR devil's glaive, the
+ * minotaur's Touch Base, the Death Knight's swing and the fiend's smack (the rest make none; the imp's point-blank Hot
+ * Take is flagged noOpportunity).
  * Extras: statuses a3_thief / a3_monologue / a3_debt / a3_unshakeable, objects a3_hoard_pile / a3_snack_bowl.
  * Planners share plan() (best attack for a chosen movement style, approach, act now or wind up) — every id is a3_.
  */
@@ -69,13 +82,18 @@
     if (ctx.target) DD.FX.projectile(ctx.user, ctx.target, Object.assign({ kind: kind, color: color }, extra || {}));
   }
   function attackBark(u, chance) { A().maybeBark(u, 'attack', chance === undefined ? 0.3 : chance); }
+  /**
+   * [v3.7 integrate] Damage options for a hit of ctx: a wind-up that lands deals the number its marked tiles showed, so
+   * no high-ground +25% (DD.AI.intentDmg, the HUD and AutoPlay leave it out; the doors' rule, ARCHITECTURE §5.6).
+   */
+  function landOpts(ctx, opts) { return ctx && ctx.intent && ctx.intent.windup ? Object.assign({}, opts || {}, { noHighGround: true }) : opts; }
   /** Damage every foe of the user on the skill's tiles (re-checked: earlier hits may have killed). */
   function hitFoes(ctx, dmg, opts) {
-    ctx.foes.forEach(function (f) { if (active(f)) A().damage(ctx.user, f, dmg, opts); });
+    ctx.foes.forEach(function (f) { if (active(f)) A().damage(ctx.user, f, dmg, landOpts(ctx, opts)); });
   }
   /** Damage every unit on the skill's tiles except the user (friends included). */
   function hitUnits(ctx, dmg, opts) {
-    ctx.units.forEach(function (u) { if (u !== ctx.user && active(u)) A().damage(ctx.user, u, dmg, opts); });
+    ctx.units.forEach(function (u) { if (u !== ctx.user && active(u)) A().damage(ctx.user, u, dmg, landOpts(ctx, opts)); });
   }
   function hitObject(src, p, dmg) {
     const t = G().tile(p.x, p.y);
@@ -130,7 +148,7 @@
   function addDebt(target, n, src) { if (active(target)) A().addStatus(target, 'a3_debt', { stacks: n }, src); }
 
   // ---- planner helpers (v2: an enemy decides and acts on its own turn) ----------------------------------------------
-  /** Its pending wind-up (of that skill, or any), else null. Only the elites' signature moves ever wind up. */
+  /** Its pending wind-up (of that skill, or any), else null (the elites' signatures and, v3.7, a few normal enemies'). */
   function windupOf(u, id) {
     const list = (u && u.intents) || [];
     for (let i = 0; i < list.length; i++) if (list[i] && list[i].windup && (!id || list[i].skillId === id)) return list[i];
@@ -239,7 +257,8 @@
 
   /**
    * One action on its turn: the best (move, skill, target) for some skills and a movement style, walk there, then use
-   * it at once — or wind it up (opts.windUp: wind-up options; only an elite's signature). Nothing in reach: approach
+   * it at once — or wind it up (opts.windUp: wind-up options). v3.7: a fromStand skill is never picked from a walked
+   * spot nor after the walk (DD.AI's move-or-shoot guard; wind-ups are exempt). Nothing in reach: approach
    * (keep tiles short) and try again from where it stands. opts: { skills, style, noMove, keep (false = don't approach),
    * within (destination filter), bonus (positional preference inside `within`), windUp, minScore (the action's own score
    * it must still reach after an interrupted walk) }.
@@ -443,9 +462,14 @@
   // =============================================================================================================
   eskill({
     id: 'a3_imp_golive', name: 'Go Live!', icon: '📱', kind: 'spell', tags: ['ranged', 'fire', 'mark'], anchor: 'unit', cooldown: 1,
-    // v2 (imps now dive the weakest hero): 6 + Mark 3 (was 7 + 4) keeps the act's most common minion in its 6-8 band
-    levels: [{ dmg: 6, mark: 3, r: 6 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: false },
-    desc: function (L) { return 'Deal ' + L.dmg + ' fire damage to a target up to ' + L.r + ' tiles away (no line of sight needed) and Mark it: the next damage it takes is +' + L.mark + '.'; },
+    // v2 (imps now dive the weakest hero): 6 + Mark 3 (was 7 + 4) keeps the act's most common minion in its 6-8 band.
+    // v3.7: 4 tiles (was 6), line of sight (was none), and only from where it hovers: a blink is its move
+    fromStand: true,
+    levels: [{ dmg: 6, mark: 3, r: 4 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
+    desc: function (L) {
+      return 'Deal ' + L.dmg + ' fire damage to a target up to ' + L.r + ' tiles away in line of sight and Mark it: the next damage it takes is +' + L.mark + '. ' +
+        'Only from where it hovers: it can\'t blink and go live in the same turn.';
+    },
     flavor: 'Smash that like button. With your face.',
     execute: function (ctx) {
       shoot(ctx, 'orb', '#ff5fa2');
@@ -462,12 +486,14 @@
   });
 
   eskill({
-    id: 'a3_imp_hottake', name: 'Hot Take', icon: '🌶️', kind: 'spell', tags: ['ranged', 'fire'], anchor: 'unit',
-    levels: [{ dmg: 7, r: 5 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
-    desc: function (L) { return 'Deal ' + L.dmg + ' fire damage to a target up to ' + L.r + ' tiles away.'; },
-    flavor: 'Controversial opinion: you, but on fire.',
+    // v3.7: point-blank (was 5 tiles): the imp blinks in next to its pick and slides into their DMs (the diver's hit)
+    id: 'a3_imp_hottake', name: 'Hot Take', icon: '🌶️', kind: 'spell', tags: ['melee', 'fire'], anchor: 'unit',
+    levels: [{ dmg: 7 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
+    desc: function (L) { return 'Slide into the DMs of a foe next to it: ' + L.dmg + ' fire damage.'; },
+    flavor: 'Controversial opinion: you, but on fire. Delivered in person, because the comments were turned off.',
     execute: function (ctx) {
-      shoot(ctx, 'fireball', '#ff6a1a', { size: 0.7 });
+      lunge(ctx);
+      DD.FX.particles(ctx.target, { kind: 'fire', count: 8 });
       attackBark(ctx.user, 0.2);
       hitFoes(ctx, ctx.L.dmg, { element: 'fire' });
     },
@@ -476,7 +502,9 @@
 
   /**
    * Best tile within BLINK_RANGE to attack from (the imp's own tile included): the diver's pick of target (the weakest
-   * hero it can reach, DD.AI 'assassin' targeting) from a spot about 3 tiles from the nearest hero (never next to one).
+   * hero it can reach, DD.AI 'assassin' targeting) from a spot about 3 tiles from the nearest hero (never next to one,
+   * v3.7: unless it blinks in to deliver a Hot Take). Spots off its tile count as walked (DD.AI move or shoot): from
+   * there only Hot Take scores, Go Live! only where it hovers.
    */
   function blinkSpot(unit, api) {
     const foes = api.foes(unit);
@@ -497,8 +525,9 @@
           const b = DD.AI.bestAttack(unit, { noMove: true });
           const near = nearestDist(unit, foes);
           let sc = b ? b.score : -Math.abs(near - 3) - 5;
-          if (near <= 1) sc -= 6;
-          else if (near === 2) sc -= 1;   // influencers film from a safe distance
+          const dm = !!b && b.skillId === 'a3_imp_hottake';   // in their DMs: next to them is the point
+          if (!dm && near <= 1) sc -= 6;
+          else if (!dm && near === 2) sc -= 1;   // influencers film from a safe distance
           if (!stay) sc -= 0.75;
           if (!best || sc > best.sc) best = { x: x, y: y, sc: sc };
         }
@@ -507,7 +536,10 @@
     return best && (best.x !== ox || best.y !== oy) ? best : null;
   }
 
-  /** Its turn: blink (a teleport: never provokes) to the best spot to shoot from (not while Rooted / held), then shoot. */
+  /**
+   * Its turn: blink (a teleport: never provokes) to the best spot (not while Rooted / held), then attack. v3.7: after a
+   * blink only Hot Take can follow (Go Live! is fromStand; plan's noMove bestAttack sees the walk).
+   */
   function impPlan(unit, api) {
     if (!A().cantMove(unit)) {
       const spot = blinkSpot(unit, api);
@@ -533,7 +565,8 @@
 
   DD.registerEnemy({
     id: 'a3_imp_influencer', name: 'Imp Influencer', act: 3, tier: 'minion', hp: 18, mov: 5, armor: 0, init: 3,
-    tags: ['devil', 'imp'], flags: { flying: true, noProvoke: true }, resist: { fire: 0.5 },
+    // v3.7 noOpportunity: Hot Take is point-blank now, but an influencer never swings at someone walking away
+    tags: ['devil', 'imp'], flags: { flying: true, noProvoke: true, noOpportunity: true }, resist: { fire: 0.5 },
     sprite: { base: 'flyer', scale: 0.78, shape: { body: 'imp' }, outfit: 'tunic',
       palette: { skin: '#e8485a', cloth: '#ff5fa2', cloth2: '#2a1d33', hair: '#2a1d33', eye: '#fff36b', accent: '#ff5fa2', wing: '#7a1f3a', metal: '#ffd23f' },
       head: { eyes: 'glow', mouth: 'grin', face: 'sunglasses', hair: 'mohawk' }, bling: ['chain'],
@@ -541,8 +574,10 @@
     // the act's diver: it picks on the weakest hero it can reach (DD.AI 'assassin' targeting); blinks never provoke
     skills: ['a3_imp_golive', 'a3_imp_hottake'], ai: impPlan, aiStyle: DIVER, xp: 3, gold: [1, 3],
     passive: { name: 'Blink', icon: '✨', desc: function () {
-      return 'Sneaky: on its turn it teleports up to ' + BLINK_RANGE + ' tiles instead of walking (never provoking; not while Rooted) to a spot out of melee reach ' +
-        '(3+ tiles from the heroes when it can), then shoots the weakest hero it can reach (the wounded and the squishy first). Go Live! needs no line of sight.';
+      const r = lvl('a3_imp_golive').r;
+      return 'Sneaky: on its turn it either goes live from where it hovers (Go Live! up to ' + r + ' tiles away in line of sight) or teleports up to ' +
+        BLINK_RANGE + ' tiles instead of walking (never provoking; not while Rooted) — next to the weakest hero it can reach (the wounded and the squishy ' +
+        'first) to slide into their DMs with a Hot Take, else to a spot about 3 tiles from the heroes. It can\'t blink and go live in the same turn.';
     } },
     barks: {
       spawn: ['Hey hellions, we\'re LIVE!', 'Don\'t forget to like and subscribe!', 'Ooh, this dungeon has great lighting.'],
@@ -550,8 +585,9 @@
       hurt: ['Ow! That\'s going in the vlog.', 'My ring light!', 'Unfollowed. Blocked. Reported.'],
       death: ['Stream... ending... smash... like...', 'Clear my search history!', 'I was about to get verified...'],
     },
-    desc: 'Sneaky: it blinks up to 5 tiles instead of walking (you can\'t pin it down) and livestreams the weakest hero it can reach; Go Live! ' +
-      'Marks them for the next hit. Always first to post (initiative +3). 2.3 million followers, every one of them another imp.',
+    desc: 'Sneaky: it blinks up to 5 tiles instead of walking (you can\'t pin it down) and slides into the weakest hero\'s DMs with a point-blank Hot Take; ' +
+      'or it stays put and goes live on a hero up to 4 tiles away in sight (Go Live! Marks them for the next hit), never both in one turn. ' +
+      'Always first to post (initiative +3). 2.3 million followers, every one of them another imp.',
   });
 
   // =============================================================================================================
@@ -683,8 +719,9 @@
 
   eskill({
     id: 'a3_flayer_advice', name: 'Unsolicited Life Advice', icon: '💬', kind: 'spell', tags: ['psychic', 'ranged', 'charm'], anchor: 'unit', cooldown: 1,
-    levels: [{ dmg: 8, r: 5 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: false },
-    desc: function (L) { return 'Deal ' + L.dmg + ' psychic damage to a target up to ' + L.r + ' tiles away (no line of sight needed) and Charm it for its next turn (it can\'t damage the Life Coach and has 1 less AP).'; },
+    // v3.7: line of sight (was none: advice through a wall)
+    levels: [{ dmg: 8, r: 5 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
+    desc: function (L) { return 'Deal ' + L.dmg + ' psychic damage to a target up to ' + L.r + ' tiles away in line of sight and Charm it for its next turn (it can\'t damage the Life Coach and has 1 less AP).'; },
     flavor: 'Have you considered simply not being stabbed?',
     execute: function (ctx) {
       shoot(ctx, 'orb', '#c48aff');
@@ -720,7 +757,7 @@
     skills: ['a3_flayer_blast', 'a3_flayer_advice'], ai: KITER, xp: 5, gold: [3, 6],
     passive: { name: 'Life Coaching', icon: '🧠', desc: function () {
       return 'On its turn it keeps 2 tiles from the heroes and coaches whoever is in range: Unsolicited Life Advice charms a hero up to ' +
-        lvl('a3_flayer_advice').r + ' tiles away (no line of sight needed), or Hustle Culture confuses everyone in its 3-deep cone. It makes no attacks of opportunity.';
+        lvl('a3_flayer_advice').r + ' tiles away in line of sight, or Hustle Culture confuses everyone in its 3-deep cone. It makes no attacks of opportunity.';
     } },
     barks: {
       spawn: ['Your brain is your greatest asset. I would know.', 'Let\'s unlock your potential. And your skull.'],
@@ -728,7 +765,7 @@
       hurt: ['This is a growth opportunity.', 'Rude. One star.'],
       death: ['My seminar... is non-refundable...', 'Remember... it\'s all... mindset...'],
     },
-    desc: 'Keeps its distance and charms a hero up to 5 tiles away (that hero can\'t hurt it and has 1 less AP next turn) or confuses everyone ' +
+    desc: 'Keeps its distance and charms a hero up to 5 tiles away in sight (that hero can\'t hurt it and has 1 less AP next turn) or confuses everyone ' +
       'in a big cone. Up at 4 AM every day (initiative +1). Sells a brain-boosting course. Ingredients: your brain.',
   });
 
@@ -757,8 +794,12 @@
 
   eskill({
     id: 'a3_eye_stare', name: 'Piercing Stare', icon: '👁️', kind: 'attack', tags: ['ranged', 'pierce'], anchor: 'unit',
+    fromStand: true,   // v3.7 move or shoot: it floats into position or it stares, not both
     levels: [{ dmg: 9, len: 5 }], target: { type: 'unit', range: [1, 5], filter: 'enemy', los: true }, area: { shape: 'custom', fn: rayTiles },
-    desc: function (L) { return 'A ' + L.len + '-tile ray toward a target up to 5 tiles away (stops at walls): ' + L.dmg + ' damage to every unit along it, coworkers included.'; },
+    desc: function (L) {
+      return 'A ' + L.len + '-tile ray toward a target up to 5 tiles away in line of sight (stops at walls): ' + L.dmg + ' damage to every unit along it, ' +
+        'coworkers included. Only from where it floats: it can\'t move and use it in the same turn.';
+    },
     flavor: 'It was told to "really look at" the problem.',
     execute: function (ctx) {
       const end = ctx.tiles[ctx.tiles.length - 1];
@@ -768,16 +809,20 @@
     },
   });
 
+  // v3.7 (plan §2.1): a wind-up (windupOnly; eyePlan winds it up with anchor 'ground'): the line is marked now and the
+  // beam lands on it at the start of the eye's next turn (a stun stops it); then the eye naps through that turn
   eskill({
     id: 'a3_eye_overtime', name: 'Unpaid Overtime Beam', icon: '⏰', kind: 'attack', tags: ['ranged', 'pierce'], anchor: 'self', cooldown: 3,
+    windupOnly: true,
     levels: [{ dmg: 12, len: 8 }], target: { type: 'dir' }, area: { shape: 'line', size: function (L) { return L.len; } },
     desc: function (L) {
-      return 'Fire an ' + L.len + '-tile beam in a straight line (stops at walls): ' + L.dmg + ' damage to every unit in it, coworkers included. ' +
-        'Then it passes out: Stunned for its next turn.';
+      return '⏳ Wind-up: mark a straight line up to ' + L.len + ' tiles long out from it (stops at walls). At the start of its next turn, ' + L.dmg +
+        ' damage to every unit on the marked tiles, coworkers included; then it passes out and loses that turn (Stunned). ' +
+        'Stun, Sleep, Freeze or Polymorph stop it.';
     },
     flavor: 'No lunch break, no weekends, no mercy. Then a nap under the desk.',
     execute: function (ctx) {
-      const end = ctx.tiles[ctx.tiles.length - 1];
+      const tiles = ctx.tiles || [], end = tiles[tiles.length - 1];
       if (end) DD.FX.beam(ctx.user, end, { color: '#ff1a4a', width: 9 });
       DD.FX.shake(7, 300);
       attackBark(ctx.user, 0.5);
@@ -808,17 +853,32 @@
     g.ellipse(0, -29.5, Math.abs(s) + 0.6, 1.2, '#3f8fd8', undefined);
   }
 
+  /**
+   * Its turn (v3.7): no beam pending and the overtime beam ready → wind it up at a straight line holding two or more
+   * heroes (or their summons), from where it floats or after a float (wind-ups are exempt from move or shoot); else the
+   * default sniper turn (keeps 3 tiles; the stare only from where it floats).
+   */
+  function eyePlan(unit, api) {
+    if (!windupOf(unit, 'a3_eye_overtime') && api.canUse(unit, 'a3_eye_overtime')) {
+      const r = plan(unit, api, { skills: ['a3_eye_overtime'], style: SNIPER, keep: false,
+        windUp: { label: 'Unpaid Overtime Beam', anchor: 'ground' } });
+      if (r.done || r.moved || incapacitated(unit)) return;
+    }
+    api.defaultTurn(unit, SNIPER);
+  }
+
   DD.registerEnemy({
     id: 'a3_eyeball_intern', name: 'Floating Eyeball Intern', act: 3, tier: 'normal', hp: 30, mov: 3, armor: 0, init: 2,
     tags: ['aberration'], flags: { flying: true }, resist: { lightning: 1.5 },
     sprite: { base: 'flyer', scale: 0.92, shape: { body: 'orb' },
       palette: { skin: '#f4ece6', eye: '#3fb06a', accent: '#3f8fd8' }, head: { mouth: 'none' },
       aura: { kind: 'glow', color: '#ff6a6a' }, overlay: eyeOverlay },
-    skills: ['a3_eye_stare', 'a3_eye_overtime'], ai: SNIPER, xp: 5, gold: [3, 6],
+    skills: ['a3_eye_stare', 'a3_eye_overtime'], ai: eyePlan, aiStyle: SNIPER, xp: 5, gold: [3, 6],
     passive: { name: 'Unpaid Overtime', icon: '⏰', desc: function () {
-      return 'On its turn it keeps 3 tiles from the heroes and stares at one in range: the ' + lvl('a3_eye_stare').len + '-tile ray pierces everyone on it, its ' +
-        'coworkers too. When it can line up two heroes (or their summons) in a straight line from it, it fires the ' + lvl('a3_eye_overtime').len +
-        '-tile overtime beam instead, then passes out for its next turn.';
+      return 'On its turn it keeps 3 tiles from the heroes and stares at one in line of sight from where it floats (it can\'t move and stare in the same turn): ' +
+        'the ' + lvl('a3_eye_stare').len + '-tile ray pierces everyone on it, its coworkers too. When it can line up two heroes (or their summons) in a straight ' +
+        'line, it winds up the ' + lvl('a3_eye_overtime').len + '-tile overtime beam instead: the line is marked and the beam fires along it at the start of ' +
+        'its next turn, then it passes out for that turn.';
     } },
     barks: {
       spawn: ['Hi! I\'m new! Where\'s the coffee?', 'Is this the beam meeting?'],
@@ -827,8 +887,9 @@
       death: ['Put this... in my... performance review...', 'I only ever had... one eye... on the job...'],
       overtime: ['*passes out on the keyboard*', 'Five... more... minutes...'],
     },
-    desc: 'Keeps its distance; its beams pierce everyone in the line, its coworkers too: never line up in front of it. When it can line up two heroes ' +
-      'in a straight line it pulls an overtime beam and then passes out for a turn. Over-caffeinated (initiative +2). Unpaid. Mostly vitreous humour.',
+    desc: 'Keeps its distance; its beams pierce everyone in the line, its coworkers too: never line up in front of it. It floats or stares, never both in a turn. ' +
+      'When it can line up two heroes it marks the line for an overtime beam that fires next turn (step off the glow), then passes out for a turn. ' +
+      'Over-caffeinated (initiative +2). Unpaid. Mostly vitreous humour.',
   });
 
   // =============================================================================================================
@@ -836,8 +897,9 @@
   // =============================================================================================================
   eskill({
     id: 'a3_lawyer_objection', name: 'OVERRULED!', icon: '☝️', kind: 'spell', tags: ['ranged', 'silence', 'dispel'], anchor: 'unit', cooldown: 2,
-    levels: [{ r: 6 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: false },
-    desc: function (L) { return 'Overrule a target up to ' + L.r + ' tiles away (no line of sight needed): it loses every buff (even Invulnerable) and is Silenced for its next turn (no spells).'; },
+    // v3.7: line of sight (was none: objections through a wall)
+    levels: [{ r: 6 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
+    desc: function (L) { return 'Overrule a target up to ' + L.r + ' tiles away in line of sight: it loses every buff (even Invulnerable) and is Silenced for its next turn (no spells).'; },
     flavor: 'Page 312, paragraph 4: your fun is not rules-as-written.',
     execute: function (ctx) {
       DD.FX.text(ctx.user, 'OVERRULED!', { color: '#ffe14a', size: 22 });
@@ -885,7 +947,7 @@
     passive: { name: 'Rules As Written', icon: '⚖️', desc: function (u) {
       const Lm = liveLvl('a3_lawyer_motion', u);
       return 'On his turn he walks up and files a Motion to Dismiss on the hero next to him (' + Lm.dmg + ' damage, pushed ' + Lm.push + ' tiles: into pits and lava ' +
-        'given the chance; he sticks to that one), or OVERRULES a hero up to ' + lvl('a3_lawyer_objection').r + ' tiles away: every buff gone and no spells ' +
+        'given the chance; he sticks to that one), or OVERRULES a hero up to ' + lvl('a3_lawyer_objection').r + ' tiles away in his line of sight: every buff gone and no spells ' +
         'next turn. Walk away from him and he files the Motion (attack of opportunity).';
     } },
     barks: {
@@ -895,7 +957,7 @@
       death: ['I demand... a retcon...', 'The errata... was on my side...'],
     },
     desc: 'Shoves the hero next to him 2 tiles (into pits and lava, given the chance), also when they try to walk away, or overrules a hero up to 6 ' +
-      'tiles away: every buff gone and no spells next turn. Silence him first: OVERRULED! is a spell. Bills in six-minute increments of your suffering.',
+      'tiles away in sight: every buff gone and no spells next turn. Silence him first: OVERRULED! is a spell. Bills in six-minute increments of your suffering.',
   });
 
   // =============================================================================================================
@@ -927,14 +989,19 @@
     },
   });
 
+  // v3.7 (plan §2.1): a wind-up (windupOnly; golemPlan winds it up from where it stands with anchor 'ground'): the target's
+  // tile and the 4 next to it are marked now, the dice land there at the start of the golem's next turn (a stun stops it).
+  // Still no line of sight: a lob flies over walls (the act's one shot that does)
   eskill({
     id: 'a3_golem_toss', name: 'Throw the Bones', icon: '🎲', kind: 'attack', tags: ['ranged', 'aoe', 'random'], anchor: 'unit', cooldown: 1,
+    windupOnly: true,
     levels: [{ dmg: 8, doubles: 16, r: 7 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: false }, area: { shape: 'circle', size: 1 },
     desc: function (L) {
-      return 'Lob a giant pair of dice at a target up to ' + L.r + ' tiles away (no line of sight needed): every unit within 1 tile of it (friends too, never the golem itself) takes ' +
-        L.dmg + ' damage, or ' + L.doubles + ' if the dice come up doubles (1 in 6).';
+      return '⏳ Wind-up: mark a foe up to ' + L.r + ' tiles away (no line of sight needed: the dice fly over walls) and the 4 tiles next to it. At the start of its ' +
+        'next turn the dice land: every unit on the marked tiles (friends too, never the golem itself) takes ' + L.dmg + ' damage, or ' + L.doubles +
+        ' if they come up doubles (1 in 6). Stun, Sleep, Freeze or Polymorph stop it.';
     },
-    flavor: 'Snake eyes or boxcars, someone is getting flattened.',
+    flavor: 'Snake eyes or boxcars, someone is getting flattened. It shakes them for a whole turn first, for luck.',
     execute: function (ctx) {
       const a = ctx.rng.int(1, 6), b = ctx.rng.int(1, 6), dbl = a === b;
       if (ctx.target) {
@@ -948,15 +1015,18 @@
     },
   });
 
-  /** Its turn: a hero within a step gets the d20 swing; else the dice lob when ready; else it lumbers closer (and swings). */
+  /**
+   * Its turn: a hero within a step gets the d20 swing; else (v3.7) it winds up the dice lob from where it stands when
+   * ready (marked tiles, lands next turn); else it lumbers closer (and swings).
+   */
   function golemPlan(unit, api) {
     let r = plan(unit, api, { skills: ['a3_golem_roll'], style: MELEE, keep: false });
     if (r.done || incapacitated(unit)) return;
-    let moved = r.moved;
-    if (api.canUse(unit, 'a3_golem_toss')) {
-      r = plan(unit, api, { skills: ['a3_golem_toss'], style: SNIPER, keep: false, noMove: moved });
+    const moved = r.moved;
+    if (!windupOf(unit, 'a3_golem_toss') && api.canUse(unit, 'a3_golem_toss')) {
+      r = plan(unit, api, { skills: ['a3_golem_toss'], style: SNIPER, keep: false, noMove: true,
+        windUp: { label: 'Throw the Bones', anchor: 'ground' } });
       if (r.done || incapacitated(unit)) return;
-      moved = moved || r.moved;
     }
     plan(unit, api, { skills: ['a3_golem_roll'], style: MELEE, keep: 1, noMove: moved });
   }
@@ -1010,7 +1080,8 @@
     passive: { name: 'Rolls for Everything', icon: '🎲', desc: function (u) {
       const Lr = liveLvl('a3_golem_roll', u);
       return 'On its turn it lumbers up and rolls a d20 at the 3 tiles in front (' + Lr.dmg + ' to each foe; a 20 deals ' + Lr.crit + ', a 1 hits itself and Stuns it), ' +
-        'sticking to the hero next to it; with nobody in reach it lobs dice instead. Walk away from it and it rolls at you (attack of opportunity).';
+        'sticking to the hero next to it; with nobody in reach it winds up a dice lob from where it stands instead (the landing tiles are marked; ' +
+        'the dice land next turn). Walk away from it and it rolls at you (attack of opportunity).';
     } },
     barks: {
       spawn: ['*rattle of cursed dice*', 'Statistically, I am a menace.'],
@@ -1021,7 +1092,8 @@
       crit: ['NAT 20! NAT 20!', 'CRITICAL HIT, BABY!'],
     },
     desc: 'Every swing is a d20 roll: 20 = double damage, a natural 1 hits itself and stuns it. It sticks to whoever is next to it (walking away ' +
-      'gets a roll too); out of reach it lobs dice that double on doubles. Lumbering (initiative −2). Built from every die that ever betrayed a player.',
+      'gets a roll too); out of reach it marks where its dice will land next turn (they double on doubles). Lumbering (initiative −2). ' +
+      'Built from every die that ever betrayed a player.',
   });
 
   // =============================================================================================================
@@ -1113,8 +1185,13 @@
   ];
   eskill({
     id: 'a3_succubus_line', name: 'Terrible Pickup Line', icon: '😘', kind: 'spell', tags: ['ranged', 'psychic', 'charm'], anchor: 'unit', cooldown: 1,
-    levels: [{ dmg: 8, r: 6 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
-    desc: function (L) { return 'Deal ' + L.dmg + ' psychic damage to a target up to ' + L.r + ' tiles away and Charm it for its next turn (it can\'t damage her and has 1 less AP).'; },
+    // v3.7: 4 tiles (was 6), and only from where she stands (move or shoot)
+    fromStand: true,
+    levels: [{ dmg: 8, r: 4 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true },
+    desc: function (L) {
+      return 'Deal ' + L.dmg + ' psychic damage to a target up to ' + L.r + ' tiles away in line of sight and Charm it for its next turn (it can\'t damage her ' +
+        'and has 1 less AP). Only from where she stands: she can\'t move and use it in the same turn.';
+    },
     flavor: 'It works on nobody. It works on everybody. It works on you.',
     execute: function (ctx) {
       A().bark(ctx.user, DD.util.pick(PICKUP_LINES, DD.rng));
@@ -1166,7 +1243,8 @@
     skills: ['a3_succubus_line', 'a3_succubus_pep'], ai: KITER, xp: 5, gold: [3, 6],
     passive: { name: 'Dating Coach', icon: '💘', desc: function () {
       const Lp = lvl('a3_succubus_pep');
-      return 'On her turn she keeps 2 tiles from the heroes and charms whoever she can see within ' + lvl('a3_succubus_line').r + ' with a terrible pickup line ' +
+      return 'On her turn she keeps 2 tiles from the heroes and, from where she stands (she can\'t move and flirt in the same turn), charms whoever she can see ' +
+        'within ' + lvl('a3_succubus_line').r + ' with a terrible pickup line ' +
         '(it can\'t hurt her and has 1 less AP next turn), or pep-talks every other ally within ' + Lp.r + ' into Inspired (+25% damage, ' + Lp.turns + ' turns). ' +
         'She makes no attacks of opportunity.';
     } },
@@ -1176,8 +1254,8 @@
       hurt: ['Ugh, red flag!', 'You are NOT ready for a relationship.'],
       death: ['I\'m... taking a break... from dating...', 'Swipe... left...'],
     },
-    desc: 'Keeps her distance and charms a hero with a terrible pickup line (it can\'t hurt her and has 1 less AP next turn), or pep-talks her ' +
-      'allies within 3 into Inspired (+25% damage). Five stars on Yelp (Hell). Zero successful matches.',
+    desc: 'Keeps her distance and, standing still, charms a hero within 4 in sight with a terrible pickup line (it can\'t hurt her and has 1 less AP ' +
+      'next turn), or pep-talks her allies within 3 into Inspired (+25% damage). Five stars on Yelp (Hell). Zero successful matches.',
   });
 
   // =============================================================================================================
@@ -1217,6 +1295,266 @@
     },
     desc: 'Moves up to 4 tiles and shimmies 2 more to kick a hero. Undead: holy damage hurts it more. Arrives when the Death Knight ' +
       'calls an intermission. Always on the beat (initiative +2). Has rhythm. No skin.',
+  });
+
+  // =============================================================================================================
+  // [v3.7] Bearded Devil from HR (normal, plan §2.1: a reach-2 brute) — Exit Interview glaive (Bleed), the office hook
+  // =============================================================================================================
+  eskill({
+    id: 'a3_hr_glaive', name: 'Exit Interview', icon: '🔱', kind: 'attack', tags: ['melee', 'line', 'bleed'], anchor: 'self',
+    levels: [{ dmg: 8, bleed: 2 }], target: { type: 'dir' }, area: { shape: 'line', size: 2 },
+    desc: function (L) {
+      return 'Sweep a glaive across the 2 tiles in front of him: ' + L.dmg + ' damage and Bleed ' + L.bleed + ' to each foe there (coworkers are spared).';
+    },
+    flavor: 'Two tiles of reach, because HR likes to keep a professional distance.',
+    // coworkers on the line are spared: give back what the default scoring docks for them (act 2's sparesFriends)
+    aiScore: function (ctx) {
+      let back = 0;
+      (ctx.friends || []).forEach(function (o) { if (o !== ctx.user && active(o)) back += DD.AI.estimate(ctx.user, o, ctx.L.dmg, null) * 1.2; });
+      return back;
+    },
+    execute: function (ctx) {
+      const first = (ctx.tiles || [])[0];
+      if (first) DD.FX.lunge(ctx.user, first);
+      attackBark(ctx.user, 0.25);
+      ctx.foes.forEach(function (f) {
+        if (!active(f)) return;
+        A().damage(ctx.user, f, ctx.L.dmg);
+        if (active(f)) A().addStatus(f, 'bleed', { stacks: ctx.L.bleed }, ctx.user);
+      });
+    },
+  });
+
+  eskill({
+    id: 'a3_hr_hook', name: 'Can I See You in My Office?', icon: '🪝', kind: 'attack', tags: ['ranged', 'pull'], anchor: 'unit', cooldown: 2,
+    fromStand: true,   // move or shoot: a summons from where he stands
+    levels: [{ dmg: 4, pull: 1 }], target: { type: 'unit', range: [2, 3], filter: 'enemy', los: true },
+    desc: function (L) {
+      return 'Hook a foe 2-3 tiles away in line of sight with the back of the glaive: ' + L.dmg + ' damage, then it is pulled ' + L.pull +
+        ' tile toward him. Only from where he stands: he can\'t move and use it in the same turn.';
+    },
+    flavor: 'Bring a union rep. Bring two.',
+    // worth it when the pull brings the foe into the glaive's 2 tiles
+    aiScore: function (ctx) {
+      const f = ctx.targetUnit;
+      return f && !A().isImmovable(f) && G().dist(ctx.user, f) - ctx.L.pull <= 2 ? 2 : 0;
+    },
+    execute: function (ctx) {
+      ctx.foes.forEach(function (f) {
+        if (!active(f)) return;
+        DD.FX.beam(ctx.user, f, { color: '#c9d2dc', width: 2 });
+        attackBark(ctx.user, 0.25);
+        A().damage(ctx.user, f, ctx.L.dmg);
+        if (active(f)) A().pull(ctx.user, f, ctx.user, ctx.L.pull);
+      });
+    },
+  });
+
+  /** The glaive (drawn here: no stock weapon has a blade on a pole), an HR lanyard and a tie. */
+  function hrOverlay(g, t) {
+    const h = (g.hands && g.hands.front) || { x: 10.8, y: -9 };
+    const R = g.pose === 'attack' ? 0.95 : g.pose === 'hurt' ? -0.5 : g.pose === 'downed' ? 1.4 : 0.08;
+    const c = g.ctx;
+    c.save();
+    c.translate(h.x, h.y);
+    c.rotate(R);
+    g.limb(0, 10, 0, -23, 1.6, '#4a3020');
+    g.path(function (p) { p.moveTo(0.6, -33); p.quadraticCurveTo(8.5, -27, 6.4, -19.5); p.lineTo(0.6, -21.5); p.closePath(); }, '#c9d2dc');
+    g.line(2, -30.5, 5.6, -21.5, 'rgba(255,255,255,0.7)', 0.7);
+    g.rect(-1.3, -23.5, 2.6, 2.2, '#7a1f2b', undefined, 0.4);
+    c.restore();
+    // tie, lanyard, badge
+    g.poly([[-0.3, -17.5], [1.7, -17.5], [1.3, -15.2], [2.4, -9.5], [0.7, -7.8], [-1, -9.5], [0, -15.2]], '#e0a020', undefined);
+    g.line(-3.5, -17.5, -3.2, -12, '#4fa3e0', 0.9);
+    g.line(-6.5, -17, -3.2, -12, '#4fa3e0', 0.9);
+    g.rect(-6, -12.2, 5.4, 4.2, '#ffffff', undefined, 0.8);
+    g.rect(-6, -12.2, 5.4, 1.4, '#4fa3e0', null);
+    const sway = Math.sin(t * 2) * 0.4;
+    g.text('HR', -3.3 + sway * 0.2, -9.4, 2.6, '#7a1f2b');
+  }
+
+  DD.registerEnemy({
+    id: 'a3_hr_devil', name: 'Bearded Devil from HR', act: 3, tier: 'normal', pronoun: 'he', hp: 38, mov: 3, armor: 1, init: 0,
+    tags: ['devil'], resist: { fire: 0.5 },
+    sprite: { base: 'humanoid', scale: 1.06, build: 'stocky', outfit: 'coat',
+      palette: { skin: '#c23b4e', cloth: '#56657d', cloth2: '#e8e4d8', hair: '#3a1a20', beard: '#d0612f', eye: '#ffe14a', accent: '#4fa3e0', metal: '#c9d2dc', horn: '#efe2c6' },
+      head: { horns: 'demon', hair: 'none', beard: 'wild', face: 'glasses', eyes: 'angry', mouth: 'fangs' }, tail: 'devil',
+      extras: ['collar'], overlay: hrOverlay },
+    // a brute: the glaive is listed first, so it is his attack of opportunity (the adjacent tile only)
+    skills: ['a3_hr_glaive', 'a3_hr_hook'], ai: MELEE, aiStyle: MELEE, xp: 5, gold: [3, 7],
+    passive: { name: 'Professional Distance', icon: '📋', desc: function (u) {
+      const Lg = liveLvl('a3_hr_glaive', u), Lh = liveLvl('a3_hr_hook', u);
+      return 'On his turn he walks up and sweeps his glaive across the 2 tiles in front of him (' + Lg.dmg + ' damage and Bleed ' + Lg.bleed +
+        ' to each foe there), sticking to the hero next to him; or, from where he stands, he hooks a hero 2-3 tiles away in his line of sight ' +
+        '(' + Lh.dmg + ' damage, pulled ' + Lh.pull + ' tile closer). Walk away from him and he sweeps at you (attack of opportunity).';
+    } },
+    barks: {
+      spawn: ['This is a safe space. For me.', 'I\'m from HR. I\'m here to help. The company.', 'Per my last email...'],
+      attack: ['Let\'s circle back to your conduct.', 'This will go in your file.', 'Consider this a formal warning.', 'We\'re restructuring. You.'],
+      hurt: ['That is a hostile work environment!', 'I\'m documenting this!', 'Ow! Workers\' comp!'],
+      death: ['Tell... legal...', 'My beard... was... business casual...', 'Remember to... fill out... the survey...'],
+    },
+    desc: 'A brute with reach: his glaive hits the 2 tiles in front of him (Bleed: walking hurts), so standing one tile back is no escape, and ' +
+      'from where he stands he can hook you in for a word in his office. The beard is tentacles. Nobody has filed a complaint. Nobody has survived filing one.',
+  });
+
+  // =============================================================================================================
+  // [v3.7] Minotaur Middle Manager (normal, plan §2.1: a charger) — Let's Touch Base, ⏳ Bull Market line charge
+  // =============================================================================================================
+  /**
+   * The Bull Market lane: up to len tiles straight out from the user (ctx.dir), through units (the charge stops at the
+   * first one when it lands) and stopping at walls, drops, hazards and steps it can't take.
+   */
+  function bullTiles(ctx) {
+    const u = ctx.user, d = ctx.dir, out = [];
+    if (!u || !d || (!d.x && !d.y) || !S()) return out;
+    const len = (ctx.L && ctx.L.len) || 4;
+    let cur = { x: u.x, y: u.y };
+    for (let k = 0; k < len; k++) {
+      const nx = cur.x + d.x, ny = cur.y + d.y;
+      if (!G().inBounds(nx, ny)) break;
+      const t = G().tile(nx, ny), td = G().terrain(t);
+      if (td.walkable === false || td.pit || td.liquid === 'deep' || td.liquid === 'lava') break;
+      if (t.obj && G().objBlocksMove(t.obj)) break;
+      if (G().hazardAt(nx, ny, u) || !G().canStep(u, cur, { x: nx, y: ny })) break;
+      out.push({ x: nx, y: ny });
+      cur = { x: nx, y: ny };
+    }
+    return out;
+  }
+  /** The first living unit on the lane (in order), or null. */
+  function firstOnLane(tiles, user) {
+    for (let i = 0; i < tiles.length; i++) {
+      const o = G().unitAt(tiles[i].x, tiles[i].y);
+      if (o && o !== user && !o.dead) return { unit: o, i: i };
+    }
+    return null;
+  }
+
+  eskill({
+    id: 'a3_mino_touchbase', name: 'Let\'s Touch Base', icon: '☕', kind: 'attack', tags: ['melee'], anchor: 'self',
+    levels: [{ dmg: 9 }], target: { type: 'unit', range: [1, 1], filter: 'enemy' },
+    desc: function (L) { return 'Deal ' + L.dmg + ' damage to an adjacent target.'; },
+    flavor: 'A quick sync. With the horns.',
+    execute: function (ctx) {
+      lunge(ctx);
+      attackBark(ctx.user, 0.25);
+      hitFoes(ctx, ctx.L.dmg);
+    },
+  });
+
+  // a wind-up only (windupOnly; minoPlan winds it up with anchor 'ground'): the lane is marked now, the charge runs it at
+  // the start of his next turn (a stun stops it), then he is winded for that turn
+  eskill({
+    id: 'a3_mino_bull', name: 'Bull Market', icon: '📈', kind: 'attack', tags: ['melee', 'charge'], anchor: 'self', cooldown: 2,
+    windupOnly: true,
+    levels: [{ dmg: 12, len: 4, push: 2 }], target: { type: 'dir' }, area: { shape: 'custom', fn: bullTiles },
+    desc: function (L) {
+      return '⏳ Wind-up: mark a straight lane up to ' + L.len + ' tiles long out from him (walls, drops and hazards end it). At the start of his next turn ' +
+        'he charges down the marked tiles (provoking nothing) to the first unit on them: a foe takes ' + L.dmg + ' damage and is pushed ' + L.push +
+        ' tiles; a coworker just stops him; nobody there, he runs the whole lane. Then he is winded and does nothing else that turn. Moved off his ' +
+        'starting tile, Rooted or held, he calls it off. Stun, Sleep, Freeze or Polymorph stop it.';
+    },
+    flavor: 'Line goes up. Then it goes through you.',
+    // worth winding up when the first unit on the lane is a foe 2+ tiles away (next to him he would rather touch base)
+    aiScore: function (ctx) {
+      const hit = firstOnLane(ctx.tiles || [], ctx.user);
+      return hit && hit.i >= 1 && active(hit.unit) && G().hostile(ctx.user, hit.unit) ? 2 : -100;
+    },
+    execute: function (ctx) {
+      const user = ctx.user, L = ctx.L, tiles = ctx.tiles || [];
+      if (!active(user) || !tiles.length) return;
+      const s = S();
+      // [v3.7 review] the lane must still start right in front of him (ctx.dir: the marked direction). Being next to its
+      // first tile is not enough: shoved sideways or pulled onto the lane, he used to charge at a right angle or backwards
+      const d = ctx.dir || { x: 0, y: 0 };
+      if ((!d.x && !d.y) || tiles[0].x !== user.x + d.x || tiles[0].y !== user.y + d.y || A().cantMove(user)) {
+        DD.FX.text(user, 'Meeting cancelled', { color: '#dddddd', size: 14 });
+        A().log(user.name + ' calls off the charge. Let\'s take it offline.', 'enemy');
+        return;
+      }
+      const dir = { x: d.x, y: d.y };
+      const hit = firstOnLane(tiles, user);
+      const path = tiles.slice(0, hit ? hit.i : tiles.length);
+      DD.FX.text(user, '📈 BULL MARKET!', { color: '#ffd23f', size: 17 });
+      if (path.length) A().moveAlong(user, path);
+      if (!active(user)) return;
+      user.data.a3_winded = s ? s.round : 0;
+      const v = hit && hit.unit;
+      if (!v || !active(v) || !G().hostile(user, v) || G().dist(user, v) !== 1) return;
+      DD.FX.lunge(user, v);
+      DD.FX.shake(6, 260);
+      attackBark(user, 0.5);
+      A().damage(user, v, L.dmg, landOpts(ctx, {}));
+      if (active(v)) A().push(user, v, dir, L.push);
+    },
+  });
+
+  /**
+   * His turn: winded right after a charge (nothing else that turn); a hero next to him → Let's Touch Base; Bull Market
+   * ready → wind it up at a lane whose first unit is a hero 2+ tiles away, walking to a spot for it first if he must
+   * (wind-ups are exempt from move or shoot); else walk up and touch base. A brute: he sticks to the hero next to him.
+   */
+  function minoPlan(unit, api) {
+    const s = S();
+    if (s && unit.data && unit.data.a3_winded === s.round) {
+      DD.FX.text(unit, '💨 Winded', { color: '#dddddd', size: 13 });
+      return;
+    }
+    let r = plan(unit, api, { skills: ['a3_mino_touchbase'], style: MELEE, noMove: true });
+    if (r.done || incapacitated(unit)) return;
+    if (!windupOf(unit, 'a3_mino_bull') && api.canUse(unit, 'a3_mino_bull')) {
+      // from where he stands if a lane works; else walk to a spot that lines one up
+      const bull = { skills: ['a3_mino_bull'], style: MELEE, keep: false, windUp: { label: 'Bull Market', anchor: 'ground' } };
+      r = plan(unit, api, Object.assign({ noMove: true }, bull));
+      if (r.done || incapacitated(unit)) return;
+      r = plan(unit, api, bull);
+      if (r.done || r.moved || incapacitated(unit)) return;
+    }
+    plan(unit, api, { skills: ['a3_mino_touchbase'], style: MELEE, keep: 1 });
+  }
+
+  /** Snout + nose ring, a tie, and a coffee mug in the back hand. */
+  function minoOverlay(g, t) {
+    const hd = g.head || { x: 0, y: -30, r: 7 };
+    const sx = hd.x + hd.r * 0.55, sy = hd.y + hd.r * 0.42;
+    g.ellipse(sx, sy, hd.r * 0.55, hd.r * 0.38, '#c9a487', undefined, 0.8);
+    g.circle(sx + hd.r * 0.2, sy - hd.r * 0.05, hd.r * 0.09, '#3a2316', null);
+    g.circle(sx - hd.r * 0.12, sy - hd.r * 0.05, hd.r * 0.09, '#3a2316', null);
+    g.arc(sx + 0.2, sy + hd.r * 0.28, hd.r * 0.2, 0.2, Math.PI - 0.2, '#ffd23f', 1.1);
+    g.poly([[-0.3, -19.5], [1.9, -19.5], [1.5, -17], [2.7, -10.5], [0.8, -8.5], [-1.1, -10.5], [0.1, -17]], '#c0102a', undefined);
+    const b = (g.hands && g.hands.back) || { x: -10, y: -9 };
+    const steam = Math.sin(t * 3) * 0.6;
+    g.rect(b.x - 2.6, b.y - 5, 5.2, 5.6, '#f4f1e8', undefined, 0.8);
+    g.arc(b.x - 3, b.y - 2.4, 1.6, Math.PI * 0.5, Math.PI * 1.5, '#f4f1e8', 1);
+    g.line(b.x - 0.5 + steam, b.y - 6, b.x + 0.5 - steam, b.y - 9, 'rgba(255,255,255,0.6)', 0.7);
+  }
+
+  DD.registerEnemy({
+    id: 'a3_mino_manager', name: 'Minotaur Middle Manager', act: 3, tier: 'normal', pronoun: 'he', hp: 40, mov: 3, armor: 1, init: -1,
+    tags: ['beast', 'minotaur'], resist: {},
+    sprite: { base: 'humanoid', scale: 1.12, build: 'huge', outfit: 'coat',
+      palette: { skin: '#7a4a32', cloth: '#2c3e5a', cloth2: '#f2eee2', hair: '#3a2316', eye: '#ff5a3c', accent: '#c0102a', metal: '#ffd23f', horn: '#efe6d0', book: '#2c5aa0' },
+      head: { horns: 'demon', ears: 'goblin', hair: 'short', eyes: 'angry', mouth: 'none' }, tail: 'cat', mainhand: 'book',
+      overlay: minoOverlay },
+    // Let's Touch Base is listed first: his attack of opportunity (the charge is a wind-up, never a reaction)
+    skills: ['a3_mino_touchbase', 'a3_mino_bull'], ai: minoPlan, aiStyle: MELEE, xp: 5, gold: [4, 7],
+    passive: { name: 'Bull Market', icon: '📈', desc: function (u) {
+      const Lt = liveLvl('a3_mino_touchbase', u), Lb = liveLvl('a3_mino_bull', u);
+      return 'On his turn he touches base with the hero next to him (' + Lt.dmg + ' damage; he sticks to that one). With his charge ready (every third turn ' +
+        'at most) and a hero 2+ tiles down a straight line, he marks a lane up to ' + Lb.len + ' tiles long instead (walking to a spot for it first if he must) ' +
+        'and charges it at the start of his next turn: the first unit on the marked tiles stops him, a foe there takes ' + Lb.dmg + ' and is pushed ' +
+        Lb.push + ' tiles (moved off his tile, Rooted or held, he calls it off). Then he is winded for that turn. Else he walks up to touch base. Walk away from him and he touches base anyway ' +
+        '(attack of opportunity). Step off the lane.';
+    } },
+    barks: {
+      spawn: ['Quick sync, everyone. This won\'t take long.', 'Let\'s align on deliverables. You are the deliverable.', 'I have a hard stop. On you.'],
+      attack: ['Per my calendar invite!', 'Let\'s take this offline. Permanently.', 'Synergy!', 'Moving forward. Through you.'],
+      hurt: ['That\'s not a growth mindset!', 'I\'ll escalate this!', 'Who approved this?!'],
+      death: ['Put it... on the agenda...', 'I never... got... my promotion...', 'Out of... office...'],
+    },
+    desc: 'Charges at most every third turn: he marks a straight lane and runs it at the start of his next turn, goring the first hero on it (12 and pushed 2). ' +
+      'Step off the marked tiles, or put a coworker of his in the way. Up close he just touches base. Has not seen his hooves since the reorg.',
   });
 
   // =============================================================================================================
@@ -1455,10 +1793,10 @@
 
   eskill({
     id: 'a3_dk_grip', name: 'Come Hither, Darling', icon: '⛓️', kind: 'spell', tags: ['ranged', 'pull', 'frost'], anchor: 'unit', cooldown: 2,
-    // a spectral chain: no line of sight needed
-    levels: [{ dmg: 9, pull: 3 }], target: { type: 'unit', range: [2, 6], filter: 'enemy', los: false },
+    // v3.7: line of sight (was none: a spectral chain round corners); the pull is kept
+    levels: [{ dmg: 9, pull: 3 }], target: { type: 'unit', range: [2, 6], filter: 'enemy', los: true },
     desc: function (L) {
-      return 'A spectral chain grabs a target 2-6 tiles away (no line of sight needed): ' + L.dmg + ' frost damage, then it is pulled up to ' +
+      return 'A spectral chain grabs a target 2-6 tiles away in line of sight: ' + L.dmg + ' frost damage, then it is pulled up to ' +
         L.pull + ' tiles toward him.';
     },
     flavor: 'Every great scene needs a captive audience. Literally.',
@@ -1604,7 +1942,7 @@
     passive: {
       name: 'Very Dramatic', icon: '🎭',
       desc: 'On his turn he swings at the 3 tiles in front of him, sticking to the hero next to him; walk away from him and he swings (attack of ' +
-        'opportunity). Nobody in reach: he chains a hero 2-6 tiles away and swings if they land next to him. With 2+ heroes within 2 tiles of a spot ' +
+        'opportunity). Nobody in reach: he chains a hero he can see 2-6 tiles away and swings if they land next to him. With 2+ heroes within 2 tiles of a spot ' +
         'he can reach, he stops there and winds up his monologue. The first time his turn starts at half HP or less he calls an INTERMISSION: two ' +
         'Skeletal Backup Dancers join the fight. ' + unshakeableLine('his'),
     },
@@ -1629,7 +1967,7 @@
       intermission: ['INTERMISSION! Dancers!', 'Cue the music!'],
     },
     desc: 'Very Dramatic: his monologue winds up for a turn and then blasts everyone within 2, unless you deal him ' + MONO_BREAK + '+ damage first ' +
-      '(he is left Vulnerable, +' + MONO_HYPE + ' Hype) or stun or silence him. His chain reels in heroes 2-6 tiles away, straight into his swing, and ' +
+      '(he is left Vulnerable, +' + MONO_HYPE + ' Hype) or stun or silence him. His chain reels in heroes he can see 2-6 tiles away, straight into his swing, and ' +
       'nobody walks away from him unpunished. At half HP: an intermission, with backup dancers. Fashionably late (initiative −1). Shrugs off ' +
       'back-to-back stuns. Weak to holy.',
   });
@@ -1638,10 +1976,14 @@
   // ELITE: Pit Fiend Accountant — Infernal Debt (compounding, paid off by hitting him), wind-up: Hostile Audit
   // =============================================================================================================
   eskill({
-    // v2: cooldown 2 (was 1): acting at once, a sight-free cross every other turn buried the party under Debt
+    // v2: cooldown 2 (was 1): acting at once, a sight-free cross every other turn buried the party under Debt.
+    // v3.7: 6 tiles (was 8) and line of sight (was none)
     id: 'a3_fiend_invoice', name: 'Itemized Invoice', icon: '🧾', kind: 'spell', tags: ['fire', 'aoe', 'ranged'], anchor: 'unit', cooldown: 2,
-    levels: [{ dmg: 13, debt: 2, r: 8 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: false }, area: { shape: 'cross', size: 1 },
-    desc: function (L) { return 'Rain flaming paperwork on a target up to ' + L.r + ' tiles away (no line of sight needed) and the 4 tiles around it: ' + L.dmg + ' fire damage and ' + L.debt + ' Infernal Debt to every foe there.'; },
+    levels: [{ dmg: 13, debt: 2, r: 6 }], target: { type: 'unit', range: function (L) { return [1, L.r]; }, filter: 'enemy', los: true }, area: { shape: 'cross', size: 1 },
+    desc: function (L) {
+      return 'Rain flaming paperwork on a target up to ' + L.r + ' tiles away in line of sight and the 4 tiles around it: ' + L.dmg + ' fire damage and ' +
+        L.debt + ' Infernal Debt to every foe there.';
+    },
     flavor: 'Line 47: "Breathing (premium tier)."',
     execute: function (ctx) {
       attackBark(ctx.user, 0.3);
@@ -1668,7 +2010,7 @@
       DD.FX.shake(8, 350);
       ctx.foes.forEach(function (f) {
         if (!active(f)) return;
-        A().damage(ctx.user, f, ctx.L.dmg);
+        A().damage(ctx.user, f, ctx.L.dmg, landOpts(ctx, {}));
         addDebt(f, ctx.L.debt, ctx.user);
       });
     },
@@ -1735,7 +2077,7 @@
       name: 'Infernal Debt', icon: '🧾',
       desc: 'His hits add Infernal Debt: at the start of each of its turns an indebted hero loses its Debt in HP, then the Debt grows by 1 (max ' + DEBT_MAX +
         '). Every skill hit on him pays off ' + DEBT_PAYOFF + '. Forgiven when he dies. On his turn he marks an audit line when it is ready, then smacks the hero ' +
-        'next to him (he sticks to that one) or invoices a hero up to 8 tiles away. Walk away from him and he smacks you (attack of opportunity). ' +
+        'next to him (he sticks to that one) or invoices a hero up to 6 tiles away in his line of sight. Walk away from him and he smacks you (attack of opportunity). ' +
         unshakeableLine('his'),
     },
     hooks: withTenacity({
@@ -1788,9 +2130,11 @@
 
   enc({
     id: 'a3_self_help_seminar', act: 3, kind: 'normal', name: 'Mandatory Self-Help Seminar', weight: 0.8, minDepth: 1,
-    intro: 'Welcome to "Unlock Your Inner Lich: A Five-Round Journey". Attendance is mandatory. The exits are on fire.',
+    intro: 'Welcome to "Unlock Your Inner Lich: A Five-Round Journey". Attendance is mandatory, HR is taking names, and the exits are on fire.',
     map: { theme: 'dm_table', w: 11, h: 11, features: ['cheeto', 'water'], density: 1 },
-    enemies: [{ id: 'a3_mind_flayer', n: 1 }, { id: 'a3_succubus_coach', n: 2 }, { id: 'a3_eyeball_intern', n: 1 }, { id: 'a3_kobold_shield', n: 1 }],
+    // v3.7 (plan §2.1): one succubus (was two) and the Bearded Devil from HR: a brute up front instead of a second charmer
+    enemies: [{ id: 'a3_mind_flayer', n: 1 }, { id: 'a3_succubus_coach', n: 1 }, { id: 'a3_hr_devil', n: 1 }, { id: 'a3_eyeball_intern', n: 1 },
+      { id: 'a3_kobold_shield', n: 1 }],
     objective: { type: 'survive', rounds: 5 },
     reinforcements: [{ round: 3, enemies: [{ id: 'a3_imp_influencer', n: 2 }], edge: 'N', text: 'Two imps arrive late to the seminar and livestream the Q&A.' }],
   });
@@ -1894,11 +2238,14 @@
 
   enc({
     id: 'a3_intern_orientation', act: 3, kind: 'normal', name: 'Intern Orientation Day', weight: 1, minDepth: 3,
-    intro: 'Three eyeball interns are being shown around the hoard by HR (a devil lawyer). Their beams do not care who is in the way.',
+    intro: 'Two eyeball interns are being shown around the hoard by Legal (a devil lawyer) and the office hell hound. Their beams do not care who is in the way.',
     map: { theme: 'hoard', w: 12, h: 12, features: ['pillars', 'open'], density: 1 },
-    enemies: [{ id: 'a3_eyeball_intern', n: 3 }, { id: 'a3_rules_lawyer', n: 1 }, { id: 'a3_kobold_shield', n: 1 }],
+    // v3.7 (plan §2.1): two eyeballs (was three) and a hell hound; the round-3 visitor is the Minotaur Middle Manager
+    // (was an imp from Marketing): the act's charger gets a fight with room to run
+    enemies: [{ id: 'a3_eyeball_intern', n: 2 }, { id: 'a3_hell_hound', n: 1 }, { id: 'a3_rules_lawyer', n: 1 }, { id: 'a3_kobold_shield', n: 1 }],
     objective: { type: 'killAll' },
-    reinforcements: [{ round: 3, enemies: [{ id: 'a3_imp_influencer', n: 1 }], edge: 'E', text: 'An imp from Marketing crashes the orientation. It brought a ring light.' }],
+    reinforcements: [{ round: 3, enemies: [{ id: 'a3_mino_manager', n: 1 }], edge: 'E',
+      text: 'Middle management crashes the orientation to "say a few words". He brought a mug and a five-year plan.' }],
   });
 
   // ---- elites ------------------------------------------------------------------------------------------------

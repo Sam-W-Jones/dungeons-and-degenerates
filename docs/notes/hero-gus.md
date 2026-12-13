@@ -412,3 +412,23 @@ qa-fix note above, `docs/notes/h19-digest.md` §7). No number changed.
 - **Balance (`h19-digest.md` §3 and §4, the balance fixer's sections)**: §3's Phat Gus passive line ("stress eating: the
   first time each turn a foe is next to him after he eats") and §4's Phat Gus bullet ("the first time each turn an active
   foe is next to him after an Eat skill") → the "once per turn" rule above.
+
+## v3.7 lift (Fair Fights, Dec 13; v37:lifts-a; plan `.tmp/bal-v37/lifts/plan.md` §3 SMALL)
+The user (Dec 7): the healers are outliers; "bring other characters up rather than nerf winrate across the board".
+### What changed
+- **Stress eating heals 4 (was 3)**: `STRESS_HEAL` 3 -> 4 (`js/data/heroes/gus.js` 24). `stressOf` (4; 6 with the Winter
+  Coat (Built In), whose `COAT_HEAL` 2 is unchanged), the passive and its liveDesc ("... he heals 4 HP.") and the Winter
+  Coat's desc ("... 2 more HP (6 in all).") read it. Still his one conditional heal (via 'lift:gus'), once per turn,
+  self only; a meal at full HP still heals 0 and leaves the turn's heal unused.
+- HUD preview, AutoPlay: the heal resolves with the eating skill, so the preview shows +4 and the exact pass reads it;
+  the quick pass (`stressQuick`) prices `healWorth(him, stressOf)`. DD.AI.estimate: nothing to estimate.
+### Why (lifts plan §1)
+1.03x, 57.9% no-healer: a small lift. Expected: ~+1 a fight.
+### Tests
+`tests/content/hero_gus.js`: every pin of the old 3 / 5 (the passive word for word, the live passive with Cheeks of
+Holding, the preview and the dry run, the stress-eating suite, the Winter Coat, charmed, the polish suite's live text)
+and the suite "hero_gus: v3.7 lift — stress eating heals 4 (was 3; 6 with the Winter Coat, was 5)".
+### Deviations
+- None.
+### Requests
+- None (he is not in `docs/notes/v2-digest.md` §2).

@@ -11,6 +11,8 @@
  * summons before their hero, signatures at 100 Hype, the next-turn buff term and deterrents (the Polearm pins a foe).
  * Conditional-healing lift (Nov 18, last block): a hero passive's autoplayEnd end-tile value (E1: plain moves, the dry
  * run's state, a throwing hook) and AutoPlay.healWorth (E2).
+ * v3.7 "Fair Fights" (last block, 'autoplay: v3.7 — …'): the telegraph-miss knob AutoPlay.tgMiss (the sims' tgmiss=) and
+ * the sim's fairness tallies (tests/sim/sim.js fair=1) on fixture fights worked out by hand.
  */
 (function () {
   'use strict';
@@ -1736,5 +1738,243 @@
       });
       t.ok(calls > 0, 'an open record: the terms are read (' + calls + ' calls)');
     } finally { Q.gainOf = gain0; Q.endValue = end0; }
+  });
+})();
+
+// ---- v3.7 "Fair Fights" (v37:tooling, plan W1): the telegraph-miss knob (AutoPlay.tgMiss, the sims' tgmiss=) and the sim's
+// fairness tallies (tests/sim/sim.js fair=1, DD_SIM.fair*) ---------------------------------------------------------------
+(function () {
+  'use strict';
+  const T = window.DD_TEST;
+  const DD = window.DD;
+  if (!T) return;
+  function S() { return DD.Combat.state; }
+  function A() { return DD.Act; }
+  function unitOf(defId, n) { return S().units.filter(function (u) { return u.defId === defId && !u.dead; })[n || 0] || null; }
+  function key(p) { return p.x + ',' + p.y; }
+  function missing(t, ids) {
+    const gone = ids.filter(function (id) { return !DD.getHero(id) && !DD.getEnemy(id) && !DD.getSkill(id); });
+    if (gone.length) { t.skip('needs ' + gone.join(', ')); return true; }
+    return false;
+  }
+  function arena(cfg) {
+    DD.Combat.sandbox(Object.assign({
+      w: 10, h: 10, seed: 'autoplay-v37', noPlan: true, enemyAi: false, theme: 'cellar', cameo: false,
+      objective: { type: 'custom', text: 'AutoPlay test' }, encounter: { id: 'ap_v37', checkObjective: function () { return null; } },
+    }, cfg));
+    return S();
+  }
+  function hero(id, x, y, level) { return { id: id, x: x, y: y, level: level || 3, skills: [] }; }
+  /** A wind-up of the fixture's Lobbed Rock on explicit tiles (as the first block's bomb). */
+  function bomb(enemy, tiles, dmg) {
+    return DD.AI.windUp(enemy, 'test_lob', tiles[0], { anchor: 'ground', tiles: tiles, dmg: dmg, noCooldown: true });
+  }
+  function inTiles(u, tiles) { return tiles.some(function (p) { return p.x === u.x && p.y === u.y; }); }
+  /** Run fn and record every real (not simulated) skill use and move: [{ who, id, kind, x, y }]. */
+  function watch(fn) {
+    const C = DD.Combat, log = [];
+    const use = C.useSkill, move = C.move;
+    C.useSkill = function (u, slot, x, y) {
+      const ok = use.apply(this, arguments);
+      if (ok && !A().simulating) log.push({ who: u.defId, kind: 'skill', id: slot && slot.id, x: x, y: y });
+      return ok;
+    };
+    C.move = function (u, x, y) {
+      const ok = move.apply(this, arguments);
+      if (ok && !A().simulating) log.push({ who: u.defId, kind: 'move', x: x, y: y });
+      return ok;
+    };
+    try { fn(); } finally { C.useSkill = use; C.move = move; }
+    return log;
+  }
+  /**
+   * The mage at 4,5 and the boss at 9,9 (its meteor spent: on cooldown, no intent). On a blank board the mage walks to
+   * 8,5 and shoots. marks: a 14-damage Lobbed Rock is marked on every tile within 4 of the mage on the boss's side
+   * (x >= 4, the mage's own tile and 8,5 included).
+   */
+  function rockScene(marks) {
+    const c = { x: 4, y: 5 };
+    arena({ heroes: [hero('test_mage', c.x, c.y)], enemies: [{ id: 'test_boss', x: 9, y: 9 }] });
+    const m = unitOf('test_mage'), boss = unitOf('test_boss');
+    DD.AI.windUp(boss, 'test_boss_meteor', m, {});
+    boss.intents.length = 0;
+    const red = [];
+    for (let y = 0; y < 10; y++) for (let x = c.x; x < 10; x++) if (Math.abs(x - c.x) + Math.abs(y - c.y) <= 4) red.push({ x: x, y: y });
+    if (marks) bomb(boss, red, 14);
+    return { m: m, boss: boss, red: red, c: c };
+  }
+  function moves(log) { return log.map(function (e) { return e.who + ':' + (e.id || e.kind) + '@' + e.x + ',' + e.y; }).join(' '); }
+
+  T.suite('autoplay: v3.7 — the telegraph-miss knob (AutoPlay.tgMiss): 0 plans as today, 1 plans as if the marked tiles were blank', function (t) {
+    if (missing(t, ['test_mage', 'test_boss', 'test_boss_meteor'])) return;
+    const AP = DD.AutoPlay, p0 = AP.tgMiss, rng0 = DD.RNG, rnd0 = Math.random;
+    t.eq(p0, 0, 'off by default (only tests/sim/sim.js sets it, from tgmiss=)');
+    let draws = 0;
+    try {
+      DD.RNG = function (seed) { if (/^tgmiss:/.test(String(seed))) draws++; return rng0.apply(this, arguments); };
+      // 0: today's plan, no draw at all
+      AP.tgMiss = 0;
+      let sc = rockScene(true);
+      t.eq(AP.incomingAt(sc.m, sc.c.x, sc.c.y).dmg, 14, 'tgMiss 0: its red tile carries the marked rock\'s 14');
+      const log0 = moves(watch(function () { AP.takeTurn(); })), st0 = S().rng.getState();
+      t.ok(!inTiles(sc.m, sc.red), 'tgMiss 0: it steps out of the red (' + key(sc.m) + ')');
+      t.eq(draws, 0, 'tgMiss 0: no telegraph-miss RNG is ever made');
+      delete AP.tgMiss;   // absent (a page without tgmiss=)
+      sc = rockScene(true);
+      const logU = moves(watch(function () { AP.takeTurn(); }));
+      t.eq(logU, log0, 'knob absent: the same moves as tgMiss 0 (' + log0 + ')');
+      t.eq(S().rng.getState(), st0, 'and the same combat-RNG state after the turn');
+      t.eq(draws, 0, 'absent: no draw either');
+      // 1: the plan of the same board without the marks
+      AP.tgMiss = 0;
+      const bl = rockScene(false);
+      const inBlank = AP.incomingAt(bl.m, bl.c.x, bl.c.y).dmg;
+      const logBlank = moves(watch(function () { AP.takeTurn(); }));
+      AP.tgMiss = 1;
+      sc = rockScene(true);
+      t.ok(AP.tgMissed(sc.m), 'tgMiss 1: every unit-turn misses the marks');
+      t.ok(inBlank < 14 && AP.incomingAt(sc.m, sc.c.x, sc.c.y).dmg === inBlank, 'tgMiss 1: the red tile reads as on the blank board (' + inBlank + ', not 14)');
+      const log1 = moves(watch(function () { AP.takeTurn(); }));
+      t.eq(log1, logBlank, 'tgMiss 1: the same moves as on the board without the marks (' + logBlank + ')');
+      t.eq(sc.boss.intents.length, 1, 'the wind-up itself is untouched (only AutoPlay looks away)');
+      t.ok(log0 !== logBlank, 'the marks matter on this board (with them it plays otherwise)');
+      t.log('tgMiss 0: ' + log0 + ' · the blank board: ' + logBlank + ' · tgMiss 1: ' + log1);
+      // a share: one answer per unit-turn, from its own RNG (never state.rng, never Math.random)
+      AP.tgMiss = 0.5;
+      sc = rockScene(true);
+      const r0 = S().round, s0 = S().rng.getState();
+      let rnd = 0;
+      Math.random = function () { rnd++; return rnd0(); };
+      t.eq(AP.tgMissed(sc.m), AP.tgMissed(sc.m), '0.5: the same unit-turn gets the same answer every time (dry runs agree)');
+      let miss = 0;
+      draws = 0;
+      for (let r = 1; r <= 400; r++) { S().round = r; if (AP.tgMissed(sc.m)) miss++; }
+      Math.random = rnd0;
+      S().round = r0;
+      t.ok(miss > 160 && miss < 240, '0.5: about half of 400 unit-turns miss (' + miss + ')');
+      t.eq(draws, 400, 'one DD.RNG(\'tgmiss:<fight seed>:<round>:<unit slot>\') per unit-turn asked');
+      t.eq(S().rng.getState(), s0, 'state.rng untouched');
+      t.eq(rnd, 0, 'Math.random untouched');
+      // [v3.7 integrate] the same fight gets the same answers whatever the page made before (unit ids come from a
+      // page-wide counter; the draw keys on the unit's slot in the fight)
+      const seq = function () { const out = []; for (let r = 1; r <= 40; r++) { S().round = r; out.push(AP.tgMissed(sc.m) ? 1 : 0); } return out.join(''); };
+      const id0 = sc.m.id, a1 = seq();
+      sc = rockScene(true);
+      const a2 = seq();
+      t.ok(sc.m.id !== id0 && a2 === a1, '0.5: a rebuilt fight (new unit ids ' + id0 + ' → ' + sc.m.id + ') draws the same misses: ' + a1);
+      S().round = r0;
+    } finally { DD.RNG = rng0; Math.random = rnd0; AP.tgMiss = typeof p0 === 'number' ? p0 : 0; }
+  });
+
+  T.suite('autoplay: v3.7 — the sim\'s fairness tallies (fair=1) on fixture fights, worked out by hand', function (t) {
+    if (missing(t, ['test_knight', 'test_mage', 'test_cleric', 'test_rogue', 'test_grunt', 'test_archer', 'test_boss', 'test_minion', 'test_lob', 'test_boss_slam'])) return;
+    const SIM = window.DD_SIM;
+    if (!SIM || typeof SIM.fairInstall !== 'function') { t.ok(false, 'tests/sim/sim.js exposes the fairness tallies (DD_SIM.fairInstall)'); return; }
+    const fire0 = DD.Hooks.fire, rs0 = DD.Combat.resolveSkill, ex0 = DD.AI.executeIntent, was = SIM.fair();
+    SIM.reset();
+    const off = SIM.fairInstall();
+    try {
+      // (1) a normal act-2 fight. Party max: the knight's 32 + the mage's 22 = 54 (level 1). The grunt stands next to the
+      // knight, the archer 4 tiles from the mage. No difficulty factor, no Block: the hits below are the raw numbers.
+      arena({ heroes: [hero('test_knight', 2, 5, 1), hero('test_mage', 2, 1, 1)], enemies: [{ id: 'test_grunt', x: 3, y: 5 }, { id: 'test_archer', x: 6, y: 1 }] });
+      S().difficulty = null;
+      const k = unitOf('test_knight'), m = unitOf('test_mage'), g = unitOf('test_grunt'), a = unitOf('test_archer');
+      k.block = 0; m.block = 0;
+      t.eq(k.maxHp + m.maxHp, 54, 'party max 32 + 22 = 54');
+      S().round = 1;
+      SIM.fairBegin(S(), 2, 'normal', 'ap_arena');
+      A().damage(a, m, 4);   // 4 from 4 tiles (d4-5), before the first hero hit, round 1; the mage's own pre-hit HP
+      A().damage(g, k, 5);   // 5 - armor 1 = 4 from 1 tile (d1), before, round 1; the knight's own pre-hit HP
+      A().damage(k, g, 3);   // the first hero hit, and the knight's own first hit
+      S().round = 2;
+      DD.AI.executeIntent(a, bomb(a, [{ x: 2, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 1 }], 5));   // the lob lands: 5 on the mage (d4-5, round 2); 3 tiles, 1 with a hero
+      const tr = DD.AI.windUp(a, 'test_arrow', m, { track: true });   // a tracked shot ...
+      A().teleport(m, 2, 9);                                          // ... whose target leaves its range (12 > 6) ...
+      t.eq(DD.AI.executeIntent(a, tr), false, 'the tracked shot lost its target ("Lost track of them!")');   // ... a landing that missed, no tiles
+      S().round = 3;
+      A().damage(null, m, 2, { cause: 'surface' });   // 2 with no enemy source (env), round 3; the mage never hits
+      SIM.fairEnd();
+      const mp = SIM.fairMap(), P = 'k.a2.normal.';
+      t.eq([mp[P + 'n'], mp[P + 'max']].join(' '), '1 54', 'one fight, party max 54');
+      t.eq(mp[P + 'pre'], +(8 / 54).toFixed(6), 'before the first hero hit: 4 + 4 = 8 of 54');
+      t.eq(mp[P + 'r12'], +(13 / 54).toFixed(6), 'rounds 1-2: 4 + 4 + 5 = 13 of 54 (the round-3 surface hit is out)');
+      t.eq([mp[P + 'hit.d1'], mp[P + 'hit.d4-5'], mp[P + 'hit.env'], mp[P + 'hit.d6+'] || 0].join(' '), '4 9 2 0', 'by distance: d1 4, d4-5 4 + 5 = 9, env 2');
+      t.eq([mp[P + 'h.r1.n'], mp[P + 'h.r1.pre'], mp[P + 'h.r1.never'] || 0].join(' '), '1 0.125 0', 'the knight (r1): 4 of 32 before his first hit');
+      t.eq([mp[P + 'h.r3.n'], mp[P + 'h.r3.pre'], mp[P + 'h.r3.never']].join(' '), '1 0.5 1', 'the mage (r5 basic): 4 + 5 + 2 = 11 of 22, no hit of the mage\'s own');
+      t.eq([mp[P + 'sp.r1'], mp[P + 'sp.r5+']].join(' '), '1 1', 'units by reach: the grunt r1, the archer r5+ (its r6 arrow)');
+      t.eq(['land', 'hit', 'tiles', 'onHero'].map(function (f) { return mp[P + 'wu.' + f]; }).join(' '), '2 1 3 1', 'wind-ups: 2 landings (the lost tracked shot is one), 1 hit a hero; 1 of the lob\'s 3 tiles with a hero');
+      const txt = SIM.fairText(mp).join('\n');
+      t.ok(txt.indexOf('  a2 normal  n    1 · units 2, ranged 50.0% · HP taken from 2+ tiles 60.0%, 4+ 60.0% (d1 26.7% d2-3 0.0% d4-5 60.0% d6+ 0.0% dX 0.0% env 13.3%; ' +
+        '15.0 HP a fight) · before the first hero hit 14.8% (14.8-14.8) · rounds 1-2 24.1% (24.1-24.1)') >= 0, 'the row: 9 of 15 HP from 2+ (and 4+) tiles, 8/54, 13/54');
+      t.ok(txt.indexOf('             melee n 1: own HP before own first hit 12.5%, never 0.0% (r1 n 1: own HP before own first hit 12.5%, never 0.0%) · ' +
+        'ranged n 1: own HP before own first hit 50.0%, never 100.0% · wind-up landings 2: hit a hero 50.0% (1), landing tiles with a hero 33.3% (1/3)') >= 0,
+        'the heroes\' row: 4/32, 11/22 and never; the wind-ups 1/2 and 1/3');
+
+      // (2) a boss fight (act 3): the boss's own at-once hit, its wind-up, a rule's hit, a status tick, an add, friendly fire
+      arena({ heroes: [hero('test_knight', 2, 5, 1), hero('test_mage', 2, 1, 1)], enemies: [{ id: 'test_boss', x: 5, y: 3 }, { id: 'test_minion', x: 3, y: 5 }] });
+      S().difficulty = null;
+      const k2 = unitOf('test_knight'), m2 = unitOf('test_mage'), boss = unitOf('test_boss'), add = unitOf('test_minion');
+      k2.block = 0; m2.block = 0;
+      S().round = 1;
+      SIM.fairBegin(S(), 3, 'boss', 'test_boss_fight');
+      A().beginSkill(boss, DD.getSkill('test_boss_slam'));
+      try { A().damage(boss, k2, 6); } finally { A().endSkill(); }   // at once (Assertion Slam): 6 - 1 = 5
+      const w2 = bomb(boss, [{ x: 2, y: 1 }, { x: 1, y: 1 }], 5);    // a wind-up started ...
+      S().round = 2;
+      DD.AI.executeIntent(boss, w2);                                  // ... and landed: 5 on the mage, 1 of 2 marked tiles with a hero
+      A().damage(boss, k2, 3, { cause: 'status', tags: ['gaze'] });   // positional (a rule's hit, no status of that name): 3, armor ignored
+      A().damage(boss, m2, 2, { cause: 'status', tags: ['burn'] });   // statuses: a Burn tick, 2
+      A().damage(add, k2, 4);                                         // adds: 4 - 1 = 3
+      A().damage(m2, k2, 2);                                          // friendly fire: 2 - 1 = 1
+      S().round = 4;
+      SIM.fairEnd();
+      const mb = SIM.fairMap(), B = 'b.test_boss_fight.';
+      t.eq(['n', 'max', 'rounds', 'actSum'].map(function (f) { return mb[B + f]; }).join(' '), '1 54 4 3', 'one boss fight: party max 54, 4 rounds, act 3');
+      t.eq(['atonce', 'windup', 'positional', 'dot', 'adds', 'friendly'].map(function (c) { return mb[B + 'cls.' + c]; }).join(' '), '5 5 3 2 3 1',
+        'at once 5, wind-up 5, positional 3, statuses 2, adds 3, friendly 1');
+      t.eq(mb[B + 'sk.test_boss_slam'], 5, 'the at-once skill: Assertion Slam 5');
+      t.eq(['start', 'land', 'hit', 'tiles', 'onHero'].map(function (f) { return mb[B + 'wu.' + f]; }).join(' '), '1 1 1 2 1', 'its wind-ups: 1 started, 1 landed and hit, 1 of 2 tiles');
+      t.ok(SIM.fairText(mb).join('\n').indexOf('  test_boss_fight      a3 n   1 · rounds 4.0 · party max 54.0 · all 35.2%: at once 9.3% · wind-up 9.3% · positional 5.6% · ' +
+        'statuses 3.7% · adds 5.6% · friendly 1.9% · biggest test_boss_slam 9.3% · mechanic share 53.3% · wind-ups 1.00 started, 1.00 landed a fight: ' +
+        'hit a hero 100.0% (1/1), landing tiles with a hero 50.0% (1/2)') >= 0, 'the boss row: 19/54 in all, 5/54 at once, (5 + 3) / 15 from the mechanics');
+
+      // (3) the gate's healer groups and the hero shares, through finishRun with fair on (one run stalled)
+      SIM.fair(true);
+      const run = function (party, won, cleared, stalls) {
+        SIM.startRun(party);
+        return SIM.finishRun({ seed: 1, party: party, won: won, stalls: stalls || 0, endedOnStall: false, act: won ? 4 : cleared + 1, cleared: cleared, startAct: 1, lastEnc: 'x' });
+      };
+      run(['ellaria', 'josiah', 'valdris', 'test_knight'], true, 4);
+      run(['ellaria', 'test_mage', 'test_knight', 'test_rogue'], false, 1);
+      run(['valdris', 'test_mage', 'test_knight', 'test_cleric'], false, 0);
+      run(['test_mage', 'test_knight', 'test_cleric', 'test_rogue'], true, 4);
+      t.eq(run(['josiah', 'test_mage', 'test_cleric', 'test_rogue'], true, 4, 1), 'stall', 'the fifth run is a stalled run');
+      const gt = SIM.fairText(SIM.fairMap()).join('\n');
+      [
+        '  healer (Ellaria or Josiah) runs    3 · wins 50.0% (1/2, 9.5-90.5) (+1 stalled) · act-1 loss 0.0% (0/3, 0.0-56.2)',
+        '  no healer                  runs    2 · wins 50.0% (1/2, 9.5-90.5) · act-1 loss 50.0% (1/2, 9.5-90.5)',
+        '  Ellaria parties            runs    2 · wins 50.0% (1/2, 9.5-90.5) · act-1 loss 0.0% (0/2, 0.0-65.8)',
+        '  Josiah parties             runs    2 · wins 100.0% (1/1, 20.7-100.0) (+1 stalled) · act-1 loss 0.0% (0/2, 0.0-65.8)',
+        '  Josiah, no Ellaria         runs    1 · wins - (0/0) (+1 stalled) · act-1 loss 0.0% (0/1, 0.0-79.3)',
+        '  both healers               runs    1 · wins 100.0% (1/1, 20.7-100.0) · act-1 loss 0.0% (0/1, 0.0-79.3)',
+        '  Valdris parties            runs    2 · wins 50.0% (1/2, 9.5-90.5) · act-1 loss 50.0% (1/2, 9.5-90.5)',
+        '  Valdris, no healer         runs    1 · wins 0.0% (0/1, 0.0-79.3) · act-1 loss 100.0% (1/1, 20.7-100.0)',
+        '  all runs                   runs    5 · wins 50.0% (2/4, 15.0-85.0) (+1 stalled) · act-1 loss 20.0% (1/5, 3.6-62.4)',
+        '  no healer / healer: 1.00x',
+        '  median hero 50.0%',
+        '  test_knight 50.0% (2/4, 15.0-85.0)       1.00x · melee',
+        '  test_mage  33.3% (1/3, 6.1-79.2)        0.67x · ranged',
+      ].forEach(function (l) { t.ok(gt.indexOf(l + '\n') >= 0, 'prints "' + l + '"'); });
+      t.ok(/\n {2}josiah {5}100\.0% \(1\/1, 20\.7-100\.0\)/.test(gt) && gt.indexOf('josiah') < gt.indexOf('test_mage  33.3%'), 'heroes by share: Josiah 1/1 first, the mage 1/3 last');
+      t.ok(/\nR\tfair\.grp\.healer\.runs\t3\n/.test(gt) && /\nR\tfair\.grp\.nohealer\.a1c\t1\n/.test(gt), 'raw: R fair.grp.<group>.<field> lines');
+      // the report: the section right before "== errors" with fair on, nothing with it off
+      const rep = SIM.reportText([]);
+      t.ok(rep.indexOf('\n== fairness (') > 0 && rep.indexOf('\n== fairness (') < rep.indexOf('\n== errors'), 'fair on: "== fairness" sits right before "== errors"');
+      SIM.fair(false);
+      SIM.reset();
+      SIM.finishRun({ seed: 2, party: ['ellaria', 'test_knight'], won: true, stalls: 0, act: 4, cleared: 4, startAct: 1, lastEnc: 'x' });
+      t.ok(!SIM.tally().fair && SIM.reportText([]).indexOf('== fairness') < 0, 'fair off (the default): no tallies, no section');
+    } finally { off(); SIM.fair(was); SIM.reset(); }
+    t.ok(DD.Hooks.fire === fire0 && DD.Combat.resolveSkill === rs0 && DD.AI.executeIntent === ex0, 'the uninstall puts DD.Hooks.fire, DD.AI.executeIntent and DD.Combat.resolveSkill back');
   });
 })();
